@@ -14,6 +14,7 @@ import { checkMigrationList, connection, createRedactor, parseEnv, summary, synt
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const PINNED_CLI = '3.6.0'
+const PROJECT_ID = 'fitnessapp-integration'
 const APP_PORT = 4173
 const PORTS = [54420, 54421, 54422, 54424, 54425, 54426, APP_PORT]
 const MAIL_FALLBACK = 'http://127.0.0.1:54424'
@@ -170,8 +171,9 @@ async function main() {
   })
 
   await stage('4 all ten migrations applied to the clean database', async () => {
-    const r = supabase(['migration', 'list', '--local'], { timeout: 120_000 })
-    if (!r.ok) throw new Error('"supabase migration list" failed')
+    // Ask the database itself, not the CLI's table: the history table is what "applied" means.
+    const r = exec('docker', ['exec', `supabase_db_${PROJECT_ID}`, 'psql', '-U', 'postgres', '-d', 'postgres', '-tA', '-c', 'select version from supabase_migrations.schema_migrations order by version'], { timeout: 120_000 })
+    if (!r.ok) throw new Error(`could not read the migration history from the database container:\n${r.out.split('\n').slice(-8).join('\n')}`)
     checkMigrationList(r.out)
     await waitFor('the auth service', async () => (await fetch(`${conn.api}/auth/v1/health`, { headers: { apikey: conn.anon } })).ok, { seconds: 90 })
     await waitFor('the REST service', async () => (await fetch(`${conn.api}/rest/v1/exercises?select=key&limit=1`, { headers: { apikey: conn.anon } })).ok, { seconds: 90 })

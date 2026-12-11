@@ -335,7 +335,7 @@ Since Phase 8, React, Supabase and the animation library are separate chunks, wh
 | 1 prerequisites | Node, pinned CLI, `docker info`, Chromium, free ports. Fails naming the missing piece and the fix |
 | 2 start | Removes any old stack of this project, then `supabase start` on a clean database |
 | 3 connection | URLs and keys read from `supabase status -o env` at run time; nothing is hard-coded |
-| 4 migrations | All ten applied (`supabase migration list --local`), then Auth, REST and the test inbox answer |
+| 4 migrations | All ten applied (versions read from `supabase_migrations.schema_migrations` in the database container), then Auth, REST and the test inbox answer |
 | 5 app | Builds the app against this stack into a temporary folder and serves it on 4173 (not 5173) |
 | 6 functions | Real `supabase functions serve`, no AI settings. Ready only when both functions return their own 401 |
 | 7 journey | Sign up; unverified sign-in refused; open the emailed verification link; onboarding; log out and in; request a reset and open the emailed link; set a new password; old rejected, new accepted (API and UI); grouped workout with a timed set saved; rows read back from the real database (`exercise_sets.linked`); second browser profile shows the same order, grouping and seconds and "Superset A" in history; Coach with no token, bad token and no provider (503 `not_configured`); offline fallback |
@@ -346,7 +346,7 @@ Since Phase 8, React, Supabase and the animation library are separate chunks, wh
 - **Secrets:** passwords are random per run and held in memory and in a temporary folder that is deleted afterwards. Passwords, keys, JWTs, `token=`/`code=` link parameters and email links are redacted from every log line and from the summary (unit-tested in `tests/integration-lib.test.ts`). The workflow uploads only the redacted logs and `summary.md`: no traces, videos or screenshots. Email links are only ever passed to the browser.
 - **Cleanup:** the orchestrator always stops its child processes, runs `supabase stop --no-backup` for its project id and deletes its temporary folder; the workflow repeats the stop in an `always()` step.
 - **Not covered:** cancelling an in-flight Coach request (needs a provider reachable from the function container), a real AI answer, hosted Supabase, email delivery to real addresses.
-- **Unverified assumptions, first run may need small fixes:** the browser steps reuse the selectors and flow from earlier manual checks but have never run under Playwright; Mailpit's search API and the CLI's `status -o env` and `migration list` output formats are as documented for CLI 3.6.0 but were not seen here.
+- **Unverified assumptions, first run may need small fixes:** the browser steps reuse the selectors and flow from earlier manual checks but have never run under Playwright; Mailpit's search API and the CLI's `status -o env` output format is as documented for CLI 3.6.0 but was not seen here.
 
 **Checks actually run on this machine (no Docker):**
 
@@ -357,6 +357,13 @@ Since Phase 8, React, Supabase and the animation library are separate chunks, wh
 | Syntax check of the orchestrator and both suites; workflow file parsed as YAML | passed |
 | `npm run integration:preflight` | failed as designed, naming: CLI not installed, no Docker, no Chromium |
 | `npm run integration` (real stack) | **not run: pending** |
+
+**CI runs so far (`hirenmp10/aura-up`, none passed, real-stack still pending):**
+
+| Run | Commit | First failing stage | Cause and fix |
+| --- | --- | --- | --- |
+| [#1](https://github.com/hirenmp10/aura-up/actions/runs/48847557501) | `a5257da` | 2 start clean Supabase stack | `[inbucket]` in `supabase/config.toml` is rejected by CLI 3.6.0; renamed to `[local_smtp]` (`264f28c`) |
+| [#2](https://github.com/hirenmp10/aura-up/actions/runs/48848091808) | `264f28c` | 4 migrations | Stack started and all ten migrations ran, but the check parsed `migration list` output wrongly; it now reads the history table from the database |
 
 **First CI run:** in GitHub, Actions → "Integration (real Supabase stack)" → Run workflow. If it fails, read the "Integration check" step summary for the failed stage, then the `integration-logs` artifact.
 

@@ -29,9 +29,10 @@ export function connection(env, fallbackMailUrl) {
   return { api: origin(api), anon, service, mail: origin(mail) }
 }
 
-/** Throws unless every migration shows as applied locally and on the database (`supabase migration list --local`). */
+/** Throws unless every migration version is in `output`: one version per line, read from the database's own migration history table. */
 export function checkMigrationList(output, versions = MIGRATION_VERSIONS) {
-  const missing = versions.filter((v) => !new RegExp(`${v}\\s*\\|\\s*${v}`).test(output))
+  const applied = new Set(output.split(/\r?\n/).map((l) => l.trim()))
+  const missing = versions.filter((v) => !applied.has(v))
   if (missing.length) throw new Error(`migrations not applied to the database: ${missing.join(', ')}`)
 }
 
