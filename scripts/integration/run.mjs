@@ -16,7 +16,8 @@ const root = fileURLToPath(new URL('../..', import.meta.url))
 const PINNED_CLI = '3.6.0'
 const PROJECT_ID = 'fitnessapp-integration'
 const APP_PORT = 4173
-const PORTS = [54420, 54421, 54422, 54424, 54425, 54426, APP_PORT]
+const STUB_PORT = 54430
+const PORTS = [54420, 54421, 54422, 54424, 54425, 54426, STUB_PORT, APP_PORT]
 const MAIL_FALLBACK = 'http://127.0.0.1:54424'
 const preflightOnly = process.argv.includes('--preflight')
 const logDir = join(root, 'integration-logs')
@@ -43,7 +44,8 @@ const STAGE_NAMES = [
   '1 prerequisites', '2 start clean Supabase stack', '3 read connection details from the running stack',
   '4 all ten migrations applied to the clean database', '5 build the app against this stack and serve it',
   '6 serve the real Edge Functions (no AI provider configured)', '7 real Auth, sync, Coach without a provider',
-  '8 restart Edge Functions with a placeholder provider (no outbound calls)', '9 consent, isolation and account deletion',
+  '8 restart Edge Functions pointed at a local provider stub (no outbound calls)', '9 consent, isolation and account deletion',
+  '10 stopping a Coach answer cancels the provider request',
 ]
 
 /** Runs a command to completion; output is redacted, kept in the stage log and returned. */
@@ -150,7 +152,7 @@ async function main() {
   const supabase = (args, options) => exec(npxBin, ['--no-install', 'supabase', ...args], options)
   let conn
   const runId = randomBytes(4).toString('hex')
-  const secrets = { passwordA: syntheticPassword(), passwordA2: syntheticPassword(), passwordB: syntheticPassword() }
+  const secrets = { passwordA: syntheticPassword(), passwordA2: syntheticPassword(), passwordB: syntheticPassword(), passwordC: syntheticPassword() }
   redact.add(...Object.values(secrets))
 
   await stage('2 start clean Supabase stack', async () => {
@@ -194,16 +196,31 @@ async function main() {
     IT_API_URL: conn.api, IT_ANON_KEY: conn.anon, IT_SERVICE_KEY: conn.service, IT_MAIL_URL: conn.mail,
     IT_APP_URL: `http://127.0.0.1:${APP_PORT}`, IT_RUN_ID: runId, IT_STATE: join(work, 'state.json'),
     IT_PASSWORD_A: secrets.passwordA, IT_PASSWORD_A2: secrets.passwordA2, IT_PASSWORD_B: secrets.passwordB,
+    IT_PASSWORD_C: secrets.passwordC, IT_STUB_PORT: String(STUB_PORT),
   })
 
-  /** Serves the real Edge Functions. `ai` adds a placeholder provider pointed at a closed local port, so no request can leave the machine. */
+  /**
+   * Where the Edge Functions container can reach this machine. On Linux that is the Supabase network's gateway address,
+   * which does not depend on host.docker.internal being defined. IT_STUB_HOST overrides it.
+   */
+  const stubHost = () => {
+    if (process.env.IT_STUB_HOST) return process.env.IT_STUB_HOST
+    if (process.platform === 'linux') {
+      const r = exec('docker', ['network', 'inspect', `supabase_network_${PROJECT_ID}`, '--format', '{{range .IPAM.Config}}{{.Gateway}} {{end}}'], { timeout: 30_000 })
+      const ip = r.ok ? r.out.trim().split(/\s+/).find((x) => /^\d+\.\d+\.\d+\.\d+$/.test(x)) : undefined
+      if (ip) return ip
+    }
+    return 'host.docker.internal'
+  }
+
+  /** Serves the real Edge Functions. `ai` adds a placeholder provider whose base URL is a local stub: nothing is listening there except during suite 3, and no request can leave the machine. */
   async function serveFunctions(name, ai) {
     kill(functions)
     if (functions) await functions.exited
     const envFile = join(work, `functions-${name}.env`)
     writeFileSync(envFile, [
       `ALLOWED_ORIGIN=http://127.0.0.1:${APP_PORT}`,
-      ...(ai ? ['AI_ENABLED=true', 'AI_PROVIDER=anthropic', 'AI_API_KEY=synthetic-placeholder-not-a-key', 'AI_MODEL=synthetic-model', 'AI_RETRIES=0', 'ANTHROPIC_BASE_URL=http://127.0.0.1:9'] : []),
+      ...(ai ? ['AI_ENABLED=true', 'AI_PROVIDER=anthropic', 'AI_API_KEY=synthetic-placeholder-not-a-key', 'AI_MODEL=synthetic-model', 'AI_RETRIES=0', `ANTHROPIC_BASE_URL=http://${stubHost()}:${STUB_PORT}`] : []),
     ].join('\n'))
     functions = background(`functions-${name}`, npxBin, ['--no-install', 'supabase', 'functions', 'serve', '--env-file', envFile, '--no-verify-jwt'])
     await waitFor('the Edge Functions', async () => {
@@ -226,8 +243,9 @@ async function main() {
 
   await stage('6 serve the real Edge Functions (no AI provider configured)', () => serveFunctions('plain', false))
   await stage('7 real Auth, sync, Coach without a provider', () => vitest('integration/01-auth-and-sync.itest.mjs'))
-  await stage('8 restart Edge Functions with a placeholder provider (no outbound calls)', () => serveFunctions('ai', true))
+  await stage('8 restart Edge Functions pointed at a local provider stub (no outbound calls)', () => serveFunctions('ai', true))
   await stage('9 consent, isolation and account deletion', () => vitest('integration/02-functions-and-deletion.itest.mjs'))
+  await stage('10 stopping a Coach answer cancels the provider request', () => vitest('integration/03-coach-cancellation.itest.mjs'))
 }
 
 let failed = false

@@ -15,8 +15,10 @@ export const cfg = {
   api: need('IT_API_URL'), anon: need('IT_ANON_KEY'), service: need('IT_SERVICE_KEY'), mail: need('IT_MAIL_URL'),
   app: need('IT_APP_URL'), runId: need('IT_RUN_ID'), stateFile: need('IT_STATE'),
   passwordA: need('IT_PASSWORD_A'), passwordA2: need('IT_PASSWORD_A2'), passwordB: need('IT_PASSWORD_B'),
+  // Suite 3 only: the provider stub's port and account C's password.
+  stubPort: Number(process.env.IT_STUB_PORT ?? 0), passwordC: process.env.IT_PASSWORD_C ?? '',
 }
-export const emails = { a: syntheticEmail(cfg.runId, 'a'), b: syntheticEmail(cfg.runId, 'b') }
+export const emails = { a: syntheticEmail(cfg.runId, 'a'), b: syntheticEmail(cfg.runId, 'b'), c: syntheticEmail(cfg.runId, 'c') }
 
 /** Values shared between the two suites (account ids). Lives in a temporary folder that is deleted after the run. */
 export const state = {

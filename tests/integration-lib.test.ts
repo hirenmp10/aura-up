@@ -94,3 +94,61 @@ describe('real-stack integration check: configuration', () => {
     expect(workflow).not.toMatch(/path:[\s\S]*(trace|\.zip|\.webm|\.png)/)
   })
 })
+
+describe('Coach cancellation check: local pieces', () => {
+  it('the provider stub reports receive, abort and answer as events', async () => {
+    const { createProviderStub, STUB_ANSWER } = await import('../integration/provider-stub.mjs')
+    const stub = createProviderStub({ holdLimitMs: 5000 })
+    await stub.listen(0, '127.0.0.1')
+    const url = `http://127.0.0.1:${(stub.address() as { port: number }).port}/v1/messages`
+    try {
+      // Held request: received, never answered, then cancelled by the client.
+      const controller = new AbortController()
+      const held = fetch(url, { method: 'POST', body: '{}', signal: controller.signal }).catch((e) => e.name)
+      await stub.wait('received', 1, 3000)
+      expect(stub.count).toMatchObject({ received: 1, aborted: 0, answered: 0 })
+      controller.abort()
+      expect(await held).toBe('AbortError')
+      await stub.wait('aborted', 1, 3000)
+      // A wait for an event that never comes ends at its limit, with the counts in the message.
+      await expect(stub.wait('answered', 1, 100)).rejects.toThrow(/no "answered" event within 100 ms/)
+      // Answer mode: a normal provider reply in the shape the function's adapter parses.
+      stub.setMode('answer')
+      const reply = await (await fetch(url, { method: 'POST', body: '{}' })).json()
+      expect(reply.stop_reason).toBe('end_turn')
+      expect(JSON.parse(reply.content[0].text).text).toBe(STUB_ANSWER)
+      await stub.wait('answered', 1, 3000)
+      expect(stub.count).toMatchObject({ received: 2, aborted: 1, answered: 1, expired: 0 })
+    } finally {
+      await stub.close()
+    }
+  })
+
+  it('the two test questions are open questions that reach an AI and pass the safety screens', async () => {
+    const { askCoach } = await import('../src/services/ai')
+    const { DEFAULT_PROFILE } = await import('../src/data/profileDefaults')
+    const { constraintsFor } = await import('../src/engine/generator')
+    const { ensurePlan, trainingInput, currentPlan } = await import('../src/store/training')
+    const { initial } = await import('../src/store/useStore')
+    const day = '2026-12-07'
+    const d = { ...initial, profile: { ...DEFAULT_PROFILE, trainingDays: [0, 2, 4], daysPerWeek: 3 } }
+    const full = { ...d, ...ensurePlan(d, day) }
+    const input = trainingInput(full, day)!
+    const state = { input, constraints: constraintsFor(input), plan: currentPlan(full, day), session: currentPlan(full, day)!.days.find((x) => x.date === day)!.session!, readiness: null }
+    for (const question of ['tell me about foam rolling for beginners', 'tell me about stretching routines']) {
+      let asked = 0
+      const provider = { complete: async () => { asked++; return { version: 1, text: 'from the stub', followUps: [], actions: [] } } }
+      const answer = await askCoach(question, state, { consent: true, provider })
+      expect([asked, answer.source]).toEqual([1, 'ai'])
+    }
+  })
+
+  it('suite 3 is wired into the run, with its own account and a closed-by-default stub port', () => {
+    const run = read('scripts/integration/run.mjs')
+    expect(run).toContain("vitest('integration/03-coach-cancellation.itest.mjs')")
+    expect(run).toContain('STUB_PORT')
+    expect(run).toMatch(/ANTHROPIC_BASE_URL=http:\/\/\$\{stubHost\(\)\}:\$\{STUB_PORT\}/)
+    expect(run).not.toMatch(/api\.anthropic\.com/)
+    expect(read('integration/03-coach-cancellation.itest.mjs')).not.toMatch(/api\.anthropic\.com/)
+  })
+})

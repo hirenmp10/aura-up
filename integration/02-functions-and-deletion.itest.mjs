@@ -1,5 +1,5 @@
 // Suite 2: consent enforcement, account isolation and account deletion against the real Edge Functions and database.
-// The functions run with a placeholder provider pointed at a closed local port, so no request can leave the machine.
+// The functions run with a placeholder provider whose base URL is the local stub port, closed during this suite, so no request can leave the machine.
 import { describe, expect, it } from 'vitest'
 import { admin, callFunction, cfg, coachRequest, emails, rejectedSignIn, rowsOwnedBy, signedIn, state } from './helpers.mjs'
 
@@ -24,7 +24,7 @@ describe('consent enforcement in the real Coach function', () => {
     expect([r.status, r.body.error]).toEqual([403, 'no_consent'])
   })
 
-  it('passes the consent check once granted, then fails at the unreachable placeholder provider', async () => {
+  it('passes the consent check once granted, then fails at the provider (nothing listens on the stub port during this suite)', async () => {
     const { error } = await a.client.from('ai_consent_records').insert({ user_id: a.id, version: 1, granted: true })
     expect(error).toBeNull()
     const r = await callFunction('coach', { token: a.token, body: coachRequest() })
