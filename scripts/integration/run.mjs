@@ -46,7 +46,8 @@ const STAGE_NAMES = [
   '4 all eleven migrations applied to the clean database', '5 build the app against this stack and serve it',
   '6 serve the real Edge Functions (no AI provider configured)', '7 real Auth, sync, Coach without a provider',
   '8 restart Edge Functions pointed at a local provider stub (no outbound calls)', '9 consent, isolation and account deletion',
-  '10 Coach Stop: UI ends at once, provider call is cancelled, no late reply',
+  '10 diagnostics: held request vs other requests (timings only)',
+  '11 Coach Stop: UI ends at once, provider call is cancelled, no late reply',
 ]
 
 /** Runs a command to completion; output is redacted, kept in the stage log and returned. */
@@ -251,7 +252,8 @@ async function main() {
   await stage('7 real Auth, sync, Coach without a provider', () => vitest('integration/01-auth-and-sync.itest.mjs'))
   await stage('8 restart Edge Functions pointed at a local provider stub (no outbound calls)', () => serveFunctions('ai', true))
   await stage('9 consent, isolation and account deletion', () => vitest('integration/02-functions-and-deletion.itest.mjs'))
-  await stage('10 Coach Stop: UI ends at once, provider call is cancelled, no late reply', () => vitest('integration/03-coach-cancellation.itest.mjs'))
+  await stage('10 diagnostics: held request vs other requests (timings only)', () => vitest('integration/04-hold-diagnostics.itest.mjs'))
+  await stage('11 Coach Stop: UI ends at once, provider call is cancelled, no late reply', () => vitest('integration/03-coach-cancellation.itest.mjs'))
 }
 
 let failed = false

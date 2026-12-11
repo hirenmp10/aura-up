@@ -159,6 +159,6 @@ describe('Coach Stop check', () => {
     expect(run).not.toContain('AI_TIMEOUT_MS')
     const suite = read('integration/03-coach-cancellation.itest.mjs')
     expect(Number(/CANCEL_WITHIN_MS = (\d+)/.exec(suite)?.[1])).toBeLessThan(10_000)
-    expect(suite).toContain("cancel: rows[0].request_id")
+    expect(read('integration/04-hold-diagnostics.itest.mjs')).toContain('cancels the real request id')
   })
 })
