@@ -1,0 +1,37 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-ink: #0f1112;
+  --color-panel: #181b1d;
+  --color-raised: #222628;
+  --color-line: #2c3134;
+  --color-fog: #9aa3a8;
+  --color-chalk: #f2f4ef;
+  --color-lime: #c8f542;
+  --color-aqua: #52d6f4;
+  --color-ember: #ff8a4c;
+  --color-iris: #a99bff;
+  --font-sans: 'Manrope Variable', system-ui, sans-serif;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+}
+
+html { color-scheme: dark; background: var(--color-ink); }
+body { margin: 0; color: var(--color-chalk); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+button, a, select { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: not-allowed; opacity: 0.4; }
+:focus-visible { outline: 2px solid var(--color-lime); outline-offset: 2px; }
+input, select { font: inherit; }
+input[type='number']::-webkit-inner-spin-button { appearance: none; }
+input[type='number'] { appearance: textfield; }
+
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 0.95;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}

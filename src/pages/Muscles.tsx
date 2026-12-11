@@ -1,0 +1,95 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { LimitNote, useConstraints } from '../components/LimitNote'
+import { MuscleMap } from '../components/MuscleMap'
+import { Card, Chip, DemoBanner, Empty, PageHeader, Segmented } from '../components/ui'
+import { EXERCISES, exerciseById, isCustomId } from '../data/exercises'
+import { GROUP_IDS, MUSCLE_GROUPS, musclesFor } from '../data/muscles'
+import { isAllowed } from '../engine/constraints'
+import { currentSoreness, muscleStats } from '../engine/strength'
+import { toUnit } from '../lib/calc'
+import { dayLabel, todayKey } from '../lib/date'
+import { useStore } from '../store/useStore'
+import type { MuscleGroup } from '../types'
+
+const SORENESS = ['None', 'Slight', 'Moderate', 'Sore', 'Very sore']
+
+export default function Muscles() {
+  const { workouts, soreness, customExercises, profile, update } = useStore()
+  const today = todayKey()
+  const [side, setSide] = useState<'front' | 'back'>('front')
+  const [selected, setSelected] = useState<MuscleGroup | null>(null)
+  const stats = muscleStats(workouts, today)
+  const most = Math.max(1, ...GROUP_IDS.map((g) => stats[g].weeklySets))
+  const intensity = Object.fromEntries(GROUP_IDS.map((g) => [g, stats[g].weeklySets / most]))
+  const unit = profile!.unit
+  const stat = selected && stats[selected]
+  const sore = selected && currentSoreness(soreness, selected, today)
+  const constraints = useConstraints()
+  const relevant = selected
+    ? [...customExercises.filter((c) => !c.archived).map((c) => c.id), ...EXERCISES.map((e) => e.id)].filter((id) => musclesFor(id).primary.includes(selected))
+    : []
+  const exercises = relevant.filter((id) => isAllowed(exerciseById(id), constraints))
+  const mineHeldBack = relevant.filter((id) => isCustomId(id) && !exercises.includes(id))
+
+  const report = (level: number) =>
+    update((d) => ({ soreness: [...d.soreness.filter((s) => !(s.date === today && s.muscle === selected)), { date: today, muscle: selected!, level }].slice(-500) }))
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <PageHeader eyebrow="Training" title="Muscle map" />
+      <DemoBanner />
+      <Segmented id="side" options={['front', 'back'] as const} value={side} onChange={setSide} />
+      <Card className="mt-4">
+        <MuscleMap side={side} intensity={intensity} selected={selected} onSelect={setSelected} />
+        <p className="mt-2 text-center text-xs text-fog">Brighter means more sets in the last 7 days, from your logged workouts. It does not measure recovery.</p>
+      </Card>
+      <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto py-1">
+        {GROUP_IDS.map((g) => <Chip key={g} active={g === selected} onClick={() => setSelected(g)}>{MUSCLE_GROUPS[g]}</Chip>)}
+      </div>
+
+      {!selected || !stat ? <div className="mt-4"><Empty>Tap a muscle to see your training for it.</Empty></div> : (
+        <Card className="mt-4">
+          <h2 className="display text-3xl">{MUSCLE_GROUPS[selected]}</h2>
+          <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+            {[
+              ['Sets, last 7 days', String(stat.weeklySets)],
+              ['Volume, last 7 days', stat.weeklyVolumeKg ? `${Math.round(toUnit(stat.weeklyVolumeKg, unit)).toLocaleString()} ${unit}` : 'No weighted sets'],
+              ['Days per week (4-week average)', String(stat.daysPerWeek)],
+              ['Last trained', stat.lastTrained ? dayLabel(stat.lastTrained) : 'Not recorded'],
+            ].map(([k, v]) => (
+              <div key={k} className="rounded-2xl bg-raised p-3"><dt className="text-xs text-fog">{k}</dt><dd className="display text-2xl">{v}</dd></div>
+            ))}
+          </dl>
+          <p className="mt-1 text-xs text-fog">Sets where this muscle only assists count as half.</p>
+
+          <h3 className="mb-2 mt-5 text-xs font-bold uppercase text-fog">How sore is it today? (your own report)</h3>
+          <div className="flex flex-wrap gap-2">
+            {SORENESS.map((label, level) => <Chip key={label} active={sore?.date === today && sore.level === level} onClick={() => report(level)}>{label}</Chip>)}
+          </div>
+          {sore && sore.date !== today && <p className="mt-2 text-sm text-fog">You reported “{SORENESS[sore.level]}” {dayLabel(sore.date).toLowerCase()}.</p>}
+          {sore && sore.level >= 3 && <p className="mt-2 text-sm text-ember">Consider training something else today. Sharp or lasting pain is worth showing to a doctor or physiotherapist.</p>}
+
+          <h3 className="mb-2 mt-5 text-xs font-bold uppercase text-fog">Recent training</h3>
+          {!stat.recent.length && <p className="text-sm text-fog">Nothing logged yet.</p>}
+          <ul className="space-y-1 text-sm">
+            {stat.recent.map((r, i) => <li key={i} className="flex justify-between gap-2"><span>{exerciseById(r.exerciseId).name}</span><span className="text-fog">{r.sets} sets · {dayLabel(r.date)}</span></li>)}
+          </ul>
+
+          <h3 className="mb-2 mt-5 text-xs font-bold uppercase text-fog">Suggested exercises</h3>
+          {!exercises.length && <p className="text-sm text-fog">{relevant.length ? 'None of the exercises for this muscle match your current limits and equipment.' : 'No exercise in the library mainly trains this. You can add your own.'}</p>}
+          <ul className="flex flex-wrap gap-2 text-sm">
+            {exercises.map((id) => <li key={id} className="rounded-full border border-line px-3 py-1">{exerciseById(id).name}</li>)}
+          </ul>
+          {mineHeldBack.length > 0 && (
+            <>
+              <h3 className="mb-1 mt-4 text-xs font-bold uppercase text-fog">Yours, not suggested</h3>
+              <ul className="space-y-1 text-sm">{mineHeldBack.map((id) => <li key={id}>{exerciseById(id).name}<LimitNote id={id} /></li>)}</ul>
+            </>
+          )}
+          <Link to="/builder" className="mt-3 inline-block text-sm font-bold text-lime underline">Build a workout</Link>
+        </Card>
+      )}
+    </div>
+  )
+}

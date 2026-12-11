@@ -1,0 +1,83 @@
+import type { Muscle, MuscleGroup } from '../types'
+import { customExercise, exerciseById, isCustomId } from './exercises'
+
+export const MUSCLE_GROUPS: Record<MuscleGroup, string> = {
+  chest: 'Chest', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms',
+  upper_back: 'Upper back', lats: 'Lats', lower_back: 'Lower back', abs: 'Abdominals', obliques: 'Obliques',
+  glutes: 'Glutes', quads: 'Quadriceps', hamstrings: 'Hamstrings', calves: 'Calves',
+}
+export const GROUP_IDS = Object.keys(MUSCLE_GROUPS) as MuscleGroup[]
+
+/** Which library category a group belongs to, for custom exercises. */
+export const GROUP_CATEGORY: Record<MuscleGroup, Muscle> = {
+  chest: 'Chest', shoulders: 'Shoulders', biceps: 'Arms', triceps: 'Arms', forearms: 'Arms', upper_back: 'Back', lats: 'Back',
+  lower_back: 'Back', abs: 'Core', obliques: 'Core', glutes: 'Legs', quads: 'Legs', hamstrings: 'Legs', calves: 'Legs',
+}
+
+type G = MuscleGroup
+/** [main muscles, assisting muscles]. A general guide, not a measurement of activation. */
+const MAP: Record<string, [G[], G[]]> = {
+  bench: [['chest'], ['triceps', 'shoulders']],
+  pushup: [['chest'], ['triceps', 'shoulders', 'abs']],
+  'incline-db': [['chest'], ['shoulders', 'triceps']],
+  'db-fly': [['chest'], ['shoulders']],
+  deadlift: [['glutes', 'hamstrings', 'lower_back'], ['upper_back', 'quads', 'forearms']],
+  'lat-pull': [['lats'], ['biceps', 'upper_back']],
+  'db-row': [['lats', 'upper_back'], ['biceps', 'forearms']],
+  pullup: [['lats'], ['biceps', 'upper_back', 'forearms']],
+  superman: [['lower_back'], ['glutes']],
+  squat: [['quads', 'glutes'], ['hamstrings', 'lower_back', 'abs']],
+  goblet: [['quads', 'glutes'], ['abs']],
+  rdl: [['hamstrings', 'glutes'], ['lower_back', 'forearms']],
+  lunge: [['quads', 'glutes'], ['hamstrings', 'calves']],
+  'leg-press': [['quads'], ['glutes']],
+  'bw-squat': [['quads', 'glutes'], []],
+  ohp: [['shoulders'], ['triceps', 'upper_back', 'abs']],
+  'db-press': [['shoulders'], ['triceps']],
+  lateral: [['shoulders'], []],
+  pike: [['shoulders'], ['triceps']],
+  curl: [['biceps'], ['forearms']],
+  pushdown: [['triceps'], []],
+  dips: [['triceps'], ['chest', 'shoulders']],
+  plank: [['abs'], ['obliques', 'shoulders']],
+  deadbug: [['abs'], []],
+  'leg-raise': [['abs'], ['forearms', 'obliques']],
+  twist: [['obliques'], ['abs']],
+  run: [[], ['quads', 'hamstrings', 'calves', 'glutes']],
+  cycle: [[], ['quads', 'glutes', 'calves']],
+  burpee: [[], ['quads', 'chest', 'shoulders', 'abs']],
+  climber: [['abs'], ['shoulders', 'quads']],
+  march: [[], ['quads', 'calves']],
+  'glute-bridge': [['glutes'], ['hamstrings']],
+  'wall-pushup': [['chest'], ['triceps']],
+  'band-row': [['upper_back'], ['lats', 'biceps']],
+  'bird-dog': [['lower_back'], ['abs', 'glutes']],
+  'reverse-lunge': [['quads', 'glutes'], ['hamstrings']],
+  'split-squat': [['quads', 'glutes'], ['hamstrings']],
+  'wall-sit': [['quads'], ['glutes']],
+  'good-morning': [['hamstrings'], ['glutes', 'lower_back']],
+  'single-bridge': [['glutes'], ['hamstrings', 'obliques']],
+  'incline-pushup': [['chest'], ['triceps', 'shoulders']],
+  'knee-pushup': [['chest'], ['triceps', 'shoulders']],
+  'diamond-pushup': [['triceps'], ['chest']],
+  'wall-triceps': [['triceps'], ['chest']],
+  'prone-y': [['upper_back'], ['shoulders']],
+  'snow-angel': [['upper_back'], ['shoulders', 'lats']],
+  'prone-w': [['upper_back'], ['shoulders']],
+  'side-plank': [['obliques'], ['abs', 'shoulders']],
+  'shoulder-tap': [['abs'], ['shoulders', 'obliques']],
+  'shadow-box': [[], ['shoulders', 'triceps', 'obliques']],
+  'step-jack': [[], ['calves', 'shoulders']],
+  'jumping-jack': [[], ['calves', 'shoulders', 'quads']],
+  situp: [['abs'], []],
+}
+
+/** Stretches and mobility drills count towards no muscle. */
+export function musclesFor(exerciseId: string): { primary: MuscleGroup[]; secondary: MuscleGroup[] } {
+  if (isCustomId(exerciseId)) return { primary: customExercise(exerciseId)?.muscles ?? [], secondary: [] }
+  const [primary, secondary] = MAP[exerciseId] ?? [[], []]
+  return { primary, secondary }
+}
+
+export const primaryLabel = (exerciseId: string) =>
+  musclesFor(exerciseId).primary.map((g) => MUSCLE_GROUPS[g]).join(', ') || exerciseById(exerciseId)?.muscle

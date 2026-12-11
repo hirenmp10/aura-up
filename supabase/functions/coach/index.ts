@@ -1,0 +1,57 @@
+/**
+ * Supabase Edge Function entry point (Deno). Not deployed, and not part of the app build.
+ * Secrets are set with `supabase secrets set` and never reach the browser.
+ */
+// deno-lint-ignore-file
+import Anthropic from 'npm:@anthropic-ai/sdk'
+import { createClient } from 'npm:@supabase/supabase-js@2'
+import { anthropicProvider } from '../_shared/anthropic.ts'
+import { handle, readConfig, type Deps, type Provider, type Reservation } from '../_shared/gateway.ts'
+
+declare const Deno: { env: { toObject(): Record<string, string> }; serve(h: (r: Request) => Promise<Response>): void }
+
+const env = Deno.env.toObject()
+const config = readConfig(env)
+
+/** Add a provider here to make it selectable with AI_PROVIDER. */
+const providers: Record<string, (apiKey: string, model: string) => Provider> = {
+  anthropic: (apiKey, model) => anthropicProvider(new Anthropic({ apiKey }) as never, model),
+}
+
+// Tokens held while a request is in flight, so parallel requests can't overshoot a budget.
+const hold = config?.limits.maxOutputTokens ?? 0
+
+// Both are provided by Supabase to every Edge Function.
+const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+
+const deps: Deps = {
+  config,
+  provider: config && providers[config.provider] ? providers[config.provider](config.apiKey, config.model) : null,
+  allowedOrigin: env.ALLOWED_ORIGIN ?? 'http://localhost:5173',
+  async authenticate(token) {
+    const { data, error } = await admin.auth.getUser(token)
+    return error ? null : (data.user?.id ?? null)
+  },
+  async hasConsent(userId, version) {
+    const { data, error } = await admin
+      .from('ai_consent_records').select('granted, version').eq('user_id', userId)
+      .order('id', { ascending: false }).limit(1)
+    if (error) throw error
+    return !!data?.[0]?.granted && data[0].version === version
+  },
+  async reserve(userId, limits) {
+    const { data, error } = await admin.rpc('ai_reserve_usage', {
+      p_user: userId, p_per_minute: limits.perMinute, p_per_day: limits.perDay,
+      p_user_tokens: limits.monthlyTokensPerUser, p_total_tokens: limits.monthlyTokensTotal, p_reserve: hold,
+    })
+    if (error) throw error
+    return data as Reservation
+  },
+  async recordTokens(userId, tokens) {
+    // Replace the held amount with what was actually used.
+    const { error } = await admin.rpc('ai_add_tokens', { p_user: userId, p_tokens: tokens - hold })
+    if (error) throw error
+  },
+}
+
+Deno.serve((request) => handle(request, deps))

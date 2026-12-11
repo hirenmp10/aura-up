@@ -1,0 +1,73 @@
+# Local Supabase stack, used by `npm run integration` and the "Integration (real Supabase stack)" workflow.
+# Disposable only: nothing here points at a hosted project, and no secrets are stored in this file.
+# Ports are away from the defaults so this can run beside another local stack, and from the app's port 5173.
+project_id = "fitnessapp-integration"
+
+[api]
+enabled = true
+port = 54421
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54422
+shadow_port = 54420
+major_version = 17
+
+[db.pooler]
+enabled = false
+
+[db.seed]
+enabled = false
+
+[studio]
+enabled = false
+
+[analytics]
+enabled = false
+
+[realtime]
+enabled = false
+
+[storage]
+enabled = false
+
+# Local test inbox (Mailpit). Confirmation and reset emails land here, never leave the machine.
+[inbucket]
+enabled = true
+port = 54424
+
+[edge_runtime]
+enabled = true
+policy = "oneshot"
+
+# The functions check the caller's token themselves (see supabase/functions/*/index.ts).
+[functions.coach]
+verify_jwt = false
+
+[functions.account]
+verify_jwt = false
+
+[auth]
+enabled = true
+# The app build served by the integration run.
+site_url = "http://127.0.0.1:4173"
+additional_redirect_urls = ["http://127.0.0.1:4173", "http://127.0.0.1:4173/**"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+enable_signup = true
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = true
+secure_password_change = false
+max_frequency = "1s"
+
+# The default of 2 emails an hour is too low for a run that signs up and resets a password.
+[auth.rate_limit]
+email_sent = 100
+sign_in_sign_ups = 100
+token_refresh = 300

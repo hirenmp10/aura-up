@@ -1,0 +1,74 @@
+import { Clock, Play, Plus, Repeat, ScanLine } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ExerciseBrowser } from '../components/ExerciseBrowser'
+import { ExerciseDetail } from '../components/ExerciseDetail'
+import { ToolLinks } from '../components/ToolLinks'
+import { Button, PageHeader, Photo, Segmented, Sheet } from '../components/ui'
+import { PLANS } from '../data/plans'
+import { useStore } from '../store/useStore'
+import type { Exercise } from '../types'
+
+export default function Workouts() {
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'exercises' ? 'exercises' : 'plans'
+  const [open, setOpen] = useState<Exercise | null>(null)
+  const { activePlanId, session, startCustom, addExercise } = useStore()
+  const navigate = useNavigate()
+  const close = useCallback(() => setOpen(null), [])
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Train" title="Workouts"
+        action={<Button variant="ghost" onClick={() => { if (!session) startCustom(); navigate('/session') }}>
+          {session ? <><Play size={15} /> Resume</> : <><Plus size={15} /> Empty workout</>}
+        </Button>}
+      />
+      <ToolLinks />
+      <Link to="/live" className="mb-5 flex items-center gap-4 rounded-3xl border border-lime/40 bg-lime/10 p-4">
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-lime text-ink"><ScanLine size={22} /></span>
+        <span>
+          <span className="display block text-2xl">Live Trainer</span>
+          <span className="block text-sm text-fog">Count reps with your camera, on your device.</span>
+        </span>
+      </Link>
+      <div className="mb-5 max-w-sm">
+        <Segmented id="wtab" options={['plans', 'exercises'] as const} value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} />
+      </div>
+
+      {tab === 'plans' ? (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {PLANS.map((p) => (
+            <Link key={p.id} to={`/workouts/${p.id}`} className="group relative flex h-56 flex-col justify-end overflow-hidden rounded-3xl p-5">
+              <Photo src={p.image} alt="" className="absolute inset-0 transition duration-500 group-hover:scale-105" />
+              <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/60 to-transparent" />
+              {p.id === activePlanId && <span className="absolute right-4 top-4 rounded-full bg-lime px-3 py-1 text-xs font-extrabold text-ink">Current plan</span>}
+              <div className="relative">
+                <h2 className="display text-4xl italic">{p.name}</h2>
+                <p className="mt-1 flex flex-wrap gap-x-3 text-xs font-bold capitalize text-chalk/80">
+                  <span>{p.level}</span><span>{p.equipment}</span>
+                  <span className="flex items-center gap-1"><Repeat size={12} />{p.perWeek}×/week</span>
+                  <span className="flex items-center gap-1"><Clock size={12} />{p.minutes} min</span>
+                </p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <ExerciseBrowser onSelect={setOpen} />
+      )}
+
+      <Sheet open={!!open} onClose={close} title={open?.name ?? ''}>
+        {open && (
+          <>
+            <ExerciseDetail exercise={open} />
+            <Button className="mt-6 w-full" onClick={() => { if (session) addExercise(open.id); else startCustom(open.id); navigate('/session') }}>
+              <Plus size={16} /> {session ? 'Add to current workout' : 'Start workout with this'}
+            </Button>
+          </>
+        )}
+      </Sheet>
+    </>
+  )
+}

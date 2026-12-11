@@ -1,0 +1,62 @@
+/**
+ * Browser side of the AI gateway. It holds no provider key: requests go to the `coach`
+ * Edge Function with the signed-in user's session. Without Supabase, or before the
+ * function is deployed and configured, the app is simply offline.
+ */
+import { CONSENT_VERSION } from '../../supabase/functions/_shared/protocol'
+import { CoachUnavailable, type CoachProvider } from './ai'
+import { supabase } from './supabase'
+
+export type GatewayStatus = 'connected' | 'offline'
+
+const MESSAGES: Record<string, string> = {
+  unauthorised: 'Your session expired. Sign in again.',
+  not_configured: 'No AI provider is set up.',
+  no_consent: 'The server has no record of your consent. Switch it off and on again.',
+  rate_limited: 'Too many requests. Wait a minute.',
+  quota_exceeded: 'You’ve reached the AI usage limit.',
+  timeout: 'The AI took too long.',
+  refused: 'The AI declined to answer that.',
+  invalid_response: 'The AI’s answer didn’t pass the app’s checks.',
+  unsafe_response: 'The AI’s answer didn’t pass the app’s safety checks.',
+}
+
+async function signedIn() {
+  return !!(await supabase?.auth.getSession())?.data.session
+}
+
+export async function gatewayStatus(): Promise<GatewayStatus> {
+  try {
+    if (!(await signedIn())) return 'offline'
+    const { data, error } = await supabase!.functions.invoke('coach', { method: 'GET' })
+    return !error && data?.configured === true ? 'connected' : 'offline'
+  } catch {
+    return 'offline'
+  }
+}
+
+export const gatewayProvider: CoachProvider = {
+  async complete(request, signal) {
+    if (!supabase) throw new CoachUnavailable('No AI provider is set up.')
+    const { data, error } = await supabase.functions.invoke('coach', { body: request, signal })
+    if (!error) return data
+    const body = await (error as { context?: Response }).context?.json?.().catch(() => null)
+    throw new CoachUnavailable(MESSAGES[body?.error] ?? 'The AI service couldn’t be reached.')
+  },
+}
+
+/**
+ * Keeps the server's consent record in step with the switch. The server refuses requests
+ * without one. Returns false if it couldn't be saved.
+ */
+export async function recordConsent(granted: boolean): Promise<boolean> {
+  try {
+    if (!supabase) return true
+    const user = (await supabase.auth.getSession()).data.session?.user
+    if (!user) return true
+    const { error } = await supabase.from('ai_consent_records').insert({ user_id: user.id, version: CONSENT_VERSION, granted })
+    return !error
+  } catch {
+    return false
+  }
+}

@@ -1,0 +1,222 @@
+import { motion } from 'framer-motion'
+import { History, Plus, RotateCcw, Send, Shield, Square, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { PrivacySheet } from '../components/coach/PrivacySheet'
+import { ProposalCard } from '../components/coach/ProposalCard'
+import { useTraining } from '../components/training/useTraining'
+import { Button, DemoBanner, PageHeader, Sheet, cx, inputClass } from '../components/ui'
+import { QUICK_QUESTIONS, type CoachAction } from '../engine/coach'
+import { dayLabel, todayKey } from '../lib/date'
+import { NUTRITION_QUESTIONS } from '../nutrition/coach'
+import { estimateNutrition } from '../nutrition/estimate'
+import { askCoach, MAX_QUESTION } from '../services/ai'
+import { gatewayProvider, gatewayStatus, type GatewayStatus } from '../services/aiGateway'
+import { buildContext } from '../services/coachContext'
+import { addMessage, deleteConversation, editMessage, hasAiConsent, removeMessage, type ChatMessage, type Conversation } from '../store/coach'
+import { planContext } from '../store/nutrition'
+import { uid, useStore } from '../store/useStore'
+
+const SUGGESTIONS = ['Give me my weekly report', 'Suggest a recovery session', ...QUICK_QUESTIONS, ...NUTRITION_QUESTIONS, 'I had 2 idli and sambar for breakfast']
+
+const lastId = (c: Conversation) => c.messages.at(-1)?.id ?? c.id
+
+export default function Coach() {
+  const t = useTraining()
+  const conversations = useStore((s) => s.coach.conversations)
+  const consent = useStore(hasAiConsent)
+  const recent = [...conversations].sort((a, b) => lastId(b).localeCompare(lastId(a)))
+  const [activeId, setActiveId] = useState(() => recent[0]?.id ?? uid())
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  /** why the last question has no answer */
+  const [failed, setFailed] = useState('')
+  const [status, setStatus] = useState<GatewayStatus>('offline')
+  const [sheet, setSheet] = useState<'history' | 'privacy' | null>(null)
+  const abort = useRef<AbortController | null>(null)
+  const navigate = useNavigate()
+  const end = useRef<HTMLDivElement>(null)
+
+  const messages = conversations.find((c) => c.id === activeId)?.messages ?? []
+  const last = messages.at(-1)
+  const today = todayKey()
+  const usingAi = status === 'connected' && consent
+
+  useEffect(() => {
+    let live = true
+    void gatewayStatus().then((s) => live && setStatus(s))
+    return () => {
+      live = false
+      abort.current?.abort()
+    }
+  }, [])
+  useEffect(() => {
+    if (messages.length) end.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [messages.length, busy])
+
+  const update = useStore.getState().update
+  const post = (conversationId: string, m: Omit<ChatMessage, 'id' | 'date'>) =>
+    update((d) => addMessage(d, conversationId, { ...m, id: uid(), date: todayKey() }))
+
+  /** Answers the last question in a conversation. */
+  const answer = async (conversationId: string, question: string) => {
+    setBusy(true)
+    setFailed('')
+    const controller = new AbortController()
+    abort.current = controller
+    const s = useStore.getState()
+    const ctx = planContext(s)
+    const nutrition = ctx ? { today: todayKey(), food: s.food, water: s.water, menus: s.menus, ctx, showCalories: estimateNutrition(s.profile!, s.nutritionPrefs).showCalories } : undefined
+    const earlier = s.coach.conversations.find((c) => c.id === conversationId)?.messages.slice(0, -1) ?? []
+    try {
+      const reply = await askCoach(question, { input: t.input, constraints: t.constraints, plan: t.plan, session: t.session, readiness: t.readiness, nutrition }, {
+        consent: hasAiConsent(s),
+        provider: status === 'connected' ? gatewayProvider : null,
+        context: buildContext(s, todayKey()),
+        // Offline answers can mention sample data, so they are never sent to an AI.
+        history: earlier.filter((m) => m.role === 'user' || m.source === 'ai').map((m) => ({ role: m.role, text: m.text })),
+        signal: controller.signal,
+      })
+      // The conversation may have been deleted while waiting.
+      if (useStore.getState().coach.conversations.some((c) => c.id === conversationId)) {
+        post(conversationId, {
+          role: 'coach', text: reply.text, source: reply.source, notice: reply.notice, actions: reply.actions,
+          proposals: reply.proposals.map((action) => ({ action })), followUps: reply.followUps,
+        })
+      }
+    } catch (e) {
+      setFailed((e as Error).name === 'AbortError' ? 'Stopped.' : 'Something went wrong.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const send = (question: string) => {
+    const q = question.trim().slice(0, MAX_QUESTION)
+    if (!q || busy) return
+    setDraft('')
+    post(activeId, { role: 'user', text: q })
+    void answer(activeId, q)
+  }
+
+  const retry = () => {
+    const question = [...messages].reverse().find((m) => m.role === 'user')?.text
+    if (!question || busy) return
+    if (last?.role === 'coach') update((d) => removeMessage(d, activeId, last.id))
+    void answer(activeId, question)
+  }
+
+  const open = (id: string) => {
+    abort.current?.abort()
+    setActiveId(id)
+    setFailed('')
+    setSheet(null)
+  }
+
+  const run = (a: CoachAction, messageId: string) => {
+    const store = useStore.getState()
+    // One-off actions disappear once used.
+    const done = (text: string, actions?: CoachAction[]) => {
+      update((d) => editMessage(d, activeId, messageId, { actions: [] }))
+      post(activeId, { role: 'coach', text, actions, source: 'rules' })
+    }
+    if (a.type === 'ask') send(a.question)
+    else if (a.type === 'open') navigate(a.path)
+    else if (a.type === 'start') {
+      if (!store.session) store.startPlanned(a.session)
+      navigate('/session')
+    } else if (a.type === 'save-session') {
+      store.setDaySession(a.date, a.session)
+      done('Done. Today’s workout is updated.', [{ type: 'open', label: 'View on Home', path: '/' }])
+    } else if (a.type === 'save-menus') {
+      a.menus.forEach(store.saveMenu)
+      done('Done. Your meal plan is updated.', [{ type: 'open', label: 'View meal plan', path: '/nutrition?tab=plan' }])
+    } else {
+      done(store.reschedule(a.from, a.to) ?? 'Done. Your week is updated.')
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <PageHeader eyebrow={usingAi ? 'AI connected' : 'Offline · rule-based'} title="Coach" />
+      <DemoBanner />
+      <p className="mb-3 rounded-2xl border border-line bg-panel p-3 text-sm text-fog" data-testid="coach-mode">
+        {usingAi
+          ? 'Connected: training and food rules answer first; open questions go to an AI. Check anything important. This isn’t medical advice.'
+          : status === 'connected'
+            ? 'Offline answers from your own data and fixed rules. An AI is available if you allow it under Privacy. This isn’t medical advice.'
+            : 'Offline: answers come from your own data and fixed training rules. No AI model is connected, and this isn’t medical advice.'}
+      </p>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Button variant="ghost" onClick={() => open(uid())} disabled={!messages.length}><Plus size={16} /> New chat</Button>
+        <Button variant="ghost" onClick={() => setSheet('history')}><History size={16} /> History</Button>
+        <Button variant="ghost" onClick={() => setSheet('privacy')}><Shield size={16} /> Privacy</Button>
+      </div>
+
+      <div className="space-y-3" aria-live="polite">
+        {messages.map((m) => (
+          <motion.div key={m.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={cx('flex', m.role === 'user' && 'justify-end')}>
+            <div className={cx('max-w-[88%] rounded-3xl px-4 py-3 text-sm', m.role === 'user' ? 'bg-lime font-bold text-ink' : 'border border-line bg-panel')}>
+              <p className="whitespace-pre-line">{m.text}</p>
+              {m.source === 'ai' && <p className="mt-1 text-xs text-fog">AI answer</p>}
+              {m.notice && <p className="mt-1 text-xs text-ember">{m.notice}</p>}
+              {m.proposals?.map((_, i) => <ProposalCard key={i} conversationId={activeId} message={m} index={i} />)}
+              {!!m.actions?.length && m.date === today && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {m.actions.map((a) => <Button key={a.label} variant="ghost" className="!min-h-9 !px-4" onClick={() => run(a, m.id)}>{a.label}</Button>)}
+                </div>
+              )}
+              {m === last && m.role === 'coach' && !!m.followUps?.length && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {m.followUps.map((q) => <Button key={q} variant="ghost" className="!min-h-9 !px-4" onClick={() => send(q)}>{q}</Button>)}
+                </div>
+              )}
+            </div>
+          </motion.div>
+        ))}
+        {busy && (
+          <div className="flex items-center gap-3 text-sm text-fog" role="status">
+            <span className="animate-pulse">Thinking…</span>
+            <Button variant="ghost" className="!min-h-9 !px-4" onClick={() => abort.current?.abort()}><Square size={13} /> Stop</Button>
+          </div>
+        )}
+        {!busy && failed && <p role="alert" className="text-sm text-ember">{failed}</p>}
+        {!busy && last && (failed || last.role === 'user' || last.source) && (
+          <Button variant="ghost" className="!min-h-9 !px-4" onClick={retry}><RotateCcw size={14} /> Retry</Button>
+        )}
+        <div ref={end} />
+      </div>
+
+      <div className="no-scrollbar my-4 flex gap-2 overflow-x-auto py-1">
+        {SUGGESTIONS.map((q) => <Button key={q} variant="ghost" className="shrink-0" disabled={busy} onClick={() => send(q)}>{q}</Button>)}
+      </div>
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(draft) }}>
+        <input aria-label="Ask the coach" placeholder="Ask about training or food…" maxLength={MAX_QUESTION} value={draft} onChange={(e) => setDraft(e.target.value)} className={inputClass} />
+        <Button type="submit" aria-label="Send" disabled={!draft.trim() || busy}><Send size={17} /></Button>
+      </form>
+
+      <Sheet open={sheet === 'history'} onClose={() => setSheet(null)} title="Conversations">
+        {!recent.length && <p className="text-sm text-fog">No saved conversations yet.</p>}
+        <ul className="space-y-2">
+          {recent.map((c) => (
+            <li key={c.id} className={cx('flex items-center gap-2 rounded-2xl bg-raised px-3 py-2', c.id === activeId && 'ring-1 ring-lime')}>
+              <button type="button" className="min-w-0 flex-1 text-left text-sm" onClick={() => open(c.id)}>
+                <span className="block truncate font-bold">{c.title}</span>
+                <span className="text-xs text-fog">{dayLabel(c.startedOn)} · {c.messages.length} messages</span>
+              </button>
+              <button type="button" aria-label={`Delete conversation: ${c.title}`} className="grid size-10 shrink-0 place-items-center text-fog"
+                onClick={() => {
+                  if (!window.confirm('Delete this conversation?')) return
+                  update((d) => deleteConversation(d, c.id))
+                  if (c.id === activeId) { abort.current?.abort(); setActiveId(uid()) }
+                }}>
+                <Trash2 size={16} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
+      <PrivacySheet open={sheet === 'privacy'} onClose={() => setSheet(null)} status={status} />
+    </div>
+  )
+}

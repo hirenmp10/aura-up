@@ -1,0 +1,59 @@
+# Runs the app against a disposable local Supabase stack (real Auth, Edge Functions and database) on a Linux runner.
+# Manual only. It needs no secrets: no hosted Supabase project and no AI provider key are used or read.
+# The same check runs locally with `npm run integration` (needs Docker).
+name: Integration (real Supabase stack)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integration
+  cancel-in-progress: false
+
+jobs:
+  integration:
+    name: Real Supabase stack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+
+      # Installs the pinned Supabase CLI and Playwright from package-lock.json.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      # Fails here, naming the missing piece, if Docker, the CLI or the browser is unavailable.
+      - name: Check prerequisites
+        run: npm run integration:preflight
+
+      - name: Integration check
+        run: npm run integration
+
+      # Always runs, so a failed run does not leave containers behind.
+      - name: Stop the Supabase stack
+        if: always()
+        run: npx --no-install supabase stop --no-backup --project-id fitnessapp-integration || true
+
+      # Logs and the summary are redacted by the run itself: no passwords, keys, tokens or email links.
+      # Browser traces, videos and screenshots are deliberately not collected.
+      - name: Upload redacted logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-logs
+          path: |
+            integration-logs/*.log
+            integration-logs/summary.md
+          if-no-files-found: ignore
+          retention-days: 7

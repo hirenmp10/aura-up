@@ -1,0 +1,26 @@
+import { keepGroups } from '../engine/workouts'
+import { toKey } from '../lib/date'
+import type { Session, WorkoutLog } from '../types'
+
+/** After this long without a change, the user had stopped training. */
+const IDLE_MS = 3 * 3600_000
+
+export const lastActive = (s: Session) => s.updatedAt ?? s.startedAt
+
+/**
+ * The record a session turns into, or null with nothing done.
+ * A workout finished long after it was interrupted keeps its own day and real length.
+ */
+export function completedLog(session: Session, now: number, fallbackId: string): WorkoutLog | null {
+  const exercises = keepGroups(session.exercises.map((e) => ({ ...e, sets: e.sets.filter((s) => s.done) })), (e) => e.sets.length > 0)
+  if (!exercises.length) return null
+  const interrupted = now - lastActive(session) > IDLE_MS
+  const end = interrupted ? lastActive(session) : now
+  return {
+    // The session's own id, so finishing it twice can only ever produce one record.
+    id: session.id ?? fallbackId,
+    date: toKey(new Date(interrupted ? session.startedAt : now)),
+    name: session.name, planId: session.planId,
+    durationMin: Math.max(1, Math.round((end - session.startedAt) / 60000)), exercises,
+  }
+}

@@ -1,0 +1,1590 @@
+{
+  "version": 1,
+  "mediaRoot": "public/",
+  "exercises": [
+    {
+      "exerciseId": "bench",
+      "exerciseName": "Barbell Bench Press",
+      "primaryMuscles": [
+        "Chest"
+      ],
+      "secondaryMuscles": [
+        "Triceps",
+        "Shoulders"
+      ],
+      "requiredEquipment": [
+        "barbell",
+        "bench"
+      ],
+      "cameraAngle": "side",
+      "startPosition": "Lying on a bench, bar held over the chest with arms straight",
+      "endPosition": "Bar lightly at mid-chest, elbows bent",
+      "expectedMovement": "Lower the bar with control, then press it back up",
+      "demonstrationInstructions": [
+        "Set shoulder blades back and down",
+        "Lower the bar to mid-chest with control",
+        "Press up while keeping feet planted"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "pushup",
+      "exerciseName": "Push-Up",
+      "primaryMuscles": [
+        "Chest"
+      ],
+      "secondaryMuscles": [
+        "Triceps",
+        "Shoulders",
+        "Abdominals"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "High plank with arms straight",
+      "endPosition": "Chest just above the floor, elbows bent",
+      "expectedMovement": "Lower the whole body as one line, then press up",
+      "demonstrationInstructions": [
+        "Hands just wider than shoulders",
+        "Keep a straight line from head to heels",
+        "Chest to a fist above the floor"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "incline-db",
+      "exerciseName": "Incline Dumbbell Press",
+      "primaryMuscles": [
+        "Chest"
+      ],
+      "secondaryMuscles": [
+        "Shoulders",
+        "Triceps"
+      ],
+      "requiredEquipment": [
+        "dumbbells",
+        "bench"
+      ],
+      "cameraAngle": "side",
+      "startPosition": "On an incline bench, dumbbells above the chest",
+      "endPosition": "Dumbbells beside the upper chest",
+      "expectedMovement": "Lower both dumbbells, then press up and slightly together",
+      "demonstrationInstructions": [
+        "Bench at about 30 degrees",
+        "Elbows slightly tucked",
+        "Press up and slightly in"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "db-fly",
+      "exerciseName": "Dumbbell Fly",
+      "primaryMuscles": [
+        "Chest"
+      ],
+      "secondaryMuscles": [
+        "Shoulders"
+      ],
+      "requiredEquipment": [
+        "dumbbells",
+        "bench"
+      ],
+      "cameraAngle": "front",
+      "startPosition": "On a bench, dumbbells together above the chest",
+      "endPosition": "Arms open wide with soft elbows",
+      "expectedMovement": "Open the arms in an arc, then bring them back together",
+      "demonstrationInstructions": [
+        "Soft bend in the elbows",
+        "Open wide until you feel a stretch",
+        "Squeeze the chest to return"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "deadlift",
+      "exerciseName": "Deadlift",
+      "primaryMuscles": [
+        "Glutes",
+        "Hamstrings",
+        "Lower back"
+      ],
+      "secondaryMuscles": [
+        "Upper back",
+        "Quadriceps",
+        "Forearms"
+      ],
+      "requiredEquipment": [
+        "barbell"
+      ],
+      "cameraAngle": "side",
+      "startPosition": "Hinged with a flat back, hands on the bar over mid-foot",
+      "endPosition": "Standing tall with hips and knees straight",
+      "expectedMovement": "Push through the floor and extend the hips, then lower the same way",
+      "demonstrationInstructions": [
+        "Bar over mid-foot",
+        "Brace and keep a neutral spine",
+        "Push the floor away, then lock hips"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "lat-pull",
+      "exerciseName": "Lat Pulldown",
+      "primaryMuscles": [
+        "Lats"
+      ],
+      "secondaryMuscles": [
+        "Biceps",
+        "Upper back"
+      ],
+      "requiredEquipment": [
+        "cables"
+      ],
+      "cameraAngle": "front",
+      "startPosition": "Seated, arms overhead holding the bar",
+      "endPosition": "Bar near the upper chest, elbows by the ribs",
+      "expectedMovement": "Pull the elbows down, then let the bar rise slowly",
+      "demonstrationInstructions": [
+        "Chest tall, slight lean back",
+        "Drive elbows to your ribs",
+        "Control the way up"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "db-row",
+      "exerciseName": "One-Arm Dumbbell Row",
+      "primaryMuscles": [
+        "Lats",
+        "Upper back"
+      ],
+      "secondaryMuscles": [
+        "Biceps",
+        "Forearms"
+      ],
+      "requiredEquipment": [
+        "dumbbells",
+        "bench"
+      ],
+      "cameraAngle": "side",
+      "startPosition": "One knee and hand on a bench, dumbbell hanging",
+      "endPosition": "Dumbbell beside the hip",
+      "expectedMovement": "Row the elbow back, then lower to a straight arm",
+      "demonstrationInstructions": [
+        "Flat back, one hand on a bench",
+        "Pull toward the hip",
+        "Avoid rotating the torso"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "pullup",
+      "exerciseName": "Pull-Up",
+      "primaryMuscles": [
+        "Lats"
+      ],
+      "secondaryMuscles": [
+        "Biceps",
+        "Upper back",
+        "Forearms"
+      ],
+      "requiredEquipment": [
+        "pullup_bar"
+      ],
+      "cameraAngle": "front",
+      "startPosition": "Hanging from the bar with arms straight",
+      "endPosition": "Chin near bar height, elbows down",
+      "expectedMovement": "Pull the body up, then lower fully",
+      "demonstrationInstructions": [
+        "Start from a dead hang",
+        "Pull chest toward the bar",
+        "Lower all the way down"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "superman",
+      "exerciseName": "Superman Hold",
+      "primaryMuscles": [
+        "Lower back"
+      ],
+      "secondaryMuscles": [
+        "Glutes"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Face down, arms stretched forward",
+      "endPosition": "Chest, arms and thighs slightly off the floor",
+      "expectedMovement": "Lift gently and hold while breathing",
+      "demonstrationInstructions": [
+        "Lie face down, arms extended",
+        "Lift chest and thighs gently",
+        "Breathe and hold"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "squat",
+      "exerciseName": "Barbell Back Squat",
+      "primaryMuscles": [
+        "Quadriceps",
+        "Glutes"
+      ],
+      "secondaryMuscles": [
+        "Hamstrings",
+        "Lower back",
+        "Abdominals"
+      ],
+      "requiredEquipment": [
+        "barbell"
+      ],
+      "cameraAngle": "side",
+      "startPosition": "Standing with the bar on the upper back",
+      "endPosition": "Thighs about level, back braced",
+      "expectedMovement": "Sit down between the hips, then stand",
+      "demonstrationInstructions": [
+        "Brace before you descend",
+        "Knees track over toes",
+        "Drive up through mid-foot"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "goblet",
+      "exerciseName": "Goblet Squat",
+      "primaryMuscles": [
+        "Quadriceps",
+        "Glutes"
+      ],
+      "secondaryMuscles": [
+        "Abdominals"
+      ],
+      "requiredEquipment": [
+        "dumbbells"
+      ],
+      "cameraAngle": "side",
+      "startPosition": "Standing with a dumbbell held at the chest",
+      "endPosition": "Deep squat with heels down",
+      "expectedMovement": "Squat while keeping the chest up, then stand",
+      "demonstrationInstructions": [
+        "Hold the weight at your chest",
+        "Sit between your hips",
+        "Keep heels down"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "rdl",
+      "exerciseName": "Romanian Deadlift",
+      "primaryMuscles": [
+        "Hamstrings",
+        "Glutes"
+      ],
+      "secondaryMuscles": [
+        "Lower back",
+        "Forearms"
+      ],
+      "requiredEquipment": [
+        "dumbbells"
+      ],
+      "cameraAngle": "side",
+      "startPosition": "Standing with dumbbells in front of the thighs",
+      "endPosition": "Hips pushed back, dumbbells at shin height, back flat",
+      "expectedMovement": "Hinge at the hips with soft knees, then stand",
+      "demonstrationInstructions": [
+        "Soft knees, hips travel back",
+        "Weights stay close to legs",
+        "Squeeze glutes to stand"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "lunge",
+      "exerciseName": "Walking Lunge",
+      "primaryMuscles": [
+        "Quadriceps",
+        "Glutes"
+      ],
+      "secondaryMuscles": [
+        "Hamstrings",
+        "Calves"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Standing tall with feet together",
+      "endPosition": "Long split stance, both knees bent",
+      "expectedMovement": "Step forward, lower, then step through into the next",
+      "demonstrationInstructions": [
+        "Long, controlled step",
+        "Back knee toward the floor",
+        "Stay tall through the torso"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "leg-press",
+      "exerciseName": "Leg Press",
+      "primaryMuscles": [
+        "Quadriceps"
+      ],
+      "secondaryMuscles": [
+        "Glutes"
+      ],
+      "requiredEquipment": [
+        "machines"
+      ],
+      "cameraAngle": "side",
+      "startPosition": "Seated on the machine, legs nearly straight",
+      "endPosition": "Knees bent toward the chest, hips on the pad",
+      "expectedMovement": "Lower the platform, then press without locking the knees",
+      "demonstrationInstructions": [
+        "Feet shoulder width on the platform",
+        "Lower until hips stay on the pad",
+        "Do not lock knees hard"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "bw-squat",
+      "exerciseName": "Bodyweight Squat",
+      "primaryMuscles": [
+        "Quadriceps",
+        "Glutes"
+      ],
+      "secondaryMuscles": [],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Standing with feet shoulder width",
+      "endPosition": "Thighs about level, arms forward",
+      "expectedMovement": "Sit hips back and down, then stand",
+      "demonstrationInstructions": [
+        "Feet shoulder width",
+        "Reach hips back and down",
+        "Stand fully at the top"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "ohp",
+      "exerciseName": "Overhead Press",
+      "primaryMuscles": [
+        "Shoulders"
+      ],
+      "secondaryMuscles": [
+        "Triceps",
+        "Upper back",
+        "Abdominals"
+      ],
+      "requiredEquipment": [
+        "barbell"
+      ],
+      "cameraAngle": "front",
+      "startPosition": "Standing, bar at the front of the shoulders",
+      "endPosition": "Bar overhead with arms straight",
+      "expectedMovement": "Press straight up, then lower to the shoulders",
+      "demonstrationInstructions": [
+        "Squeeze glutes and brace",
+        "Press in a straight line",
+        "Finish with head through"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "db-press",
+      "exerciseName": "Seated Dumbbell Press",
+      "primaryMuscles": [
+        "Shoulders"
+      ],
+      "secondaryMuscles": [
+        "Triceps"
+      ],
+      "requiredEquipment": [
+        "dumbbells",
+        "bench"
+      ],
+      "cameraAngle": "front",
+      "startPosition": "Seated, dumbbells at shoulder height",
+      "endPosition": "Arms straight overhead",
+      "expectedMovement": "Press up, then lower to shoulder height",
+      "demonstrationInstructions": [
+        "Back supported",
+        "Elbows slightly forward",
+        "Press without arching"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "lateral",
+      "exerciseName": "Lateral Raise",
+      "primaryMuscles": [
+        "Shoulders"
+      ],
+      "secondaryMuscles": [],
+      "requiredEquipment": [
+        "dumbbells"
+      ],
+      "cameraAngle": "front",
+      "startPosition": "Standing, dumbbells by the sides",
+      "endPosition": "Arms out at shoulder height",
+      "expectedMovement": "Raise to the sides, then lower slowly",
+      "demonstrationInstructions": [
+        "Lead with the elbows",
+        "Stop at shoulder height",
+        "Lower slowly"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "pike",
+      "exerciseName": "Pike Push-Up",
+      "primaryMuscles": [
+        "Shoulders"
+      ],
+      "secondaryMuscles": [
+        "Triceps"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Inverted V with hips high and arms straight",
+      "endPosition": "Head lowered toward the floor between the hands",
+      "expectedMovement": "Bend the elbows to lower the head, then press up",
+      "demonstrationInstructions": [
+        "Hips high in an inverted V",
+        "Lower head between hands",
+        "Press back up"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "curl",
+      "exerciseName": "Dumbbell Curl",
+      "primaryMuscles": [
+        "Biceps"
+      ],
+      "secondaryMuscles": [
+        "Forearms"
+      ],
+      "requiredEquipment": [
+        "dumbbells"
+      ],
+      "cameraAngle": "side",
+      "startPosition": "Standing, arms straight with dumbbells",
+      "endPosition": "Dumbbells near the shoulders, elbows still",
+      "expectedMovement": "Curl up, then lower fully",
+      "demonstrationInstructions": [
+        "Elbows pinned to sides",
+        "No swinging",
+        "Full range both ways"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "pushdown",
+      "exerciseName": "Cable Triceps Pushdown",
+      "primaryMuscles": [
+        "Triceps"
+      ],
+      "secondaryMuscles": [],
+      "requiredEquipment": [
+        "cables"
+      ],
+      "cameraAngle": "side",
+      "startPosition": "Standing at the cable, elbows bent at the sides",
+      "endPosition": "Arms straight, hands by the thighs",
+      "expectedMovement": "Straighten the elbows, then return with control",
+      "demonstrationInstructions": [
+        "Elbows stay still",
+        "Extend fully",
+        "Control the return"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "dips",
+      "exerciseName": "Bench Dip",
+      "primaryMuscles": [
+        "Triceps"
+      ],
+      "secondaryMuscles": [
+        "Chest",
+        "Shoulders"
+      ],
+      "requiredEquipment": [
+        "bench"
+      ],
+      "cameraAngle": "side",
+      "startPosition": "Hands on the bench edge behind, arms straight",
+      "endPosition": "Elbows bent to about ninety degrees",
+      "expectedMovement": "Lower the hips, then press up",
+      "demonstrationInstructions": [
+        "Hands on bench behind you",
+        "Bend elbows to about 90 degrees",
+        "Press up smoothly"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "plank",
+      "exerciseName": "Plank",
+      "primaryMuscles": [
+        "Abdominals"
+      ],
+      "secondaryMuscles": [
+        "Obliques",
+        "Shoulders"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Forearms and toes on the floor",
+      "endPosition": "Same straight position held",
+      "expectedMovement": "Hold a straight line from head to heels",
+      "demonstrationInstructions": [
+        "Elbows under shoulders",
+        "Squeeze glutes",
+        "Do not let hips sag"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "deadbug",
+      "exerciseName": "Dead Bug",
+      "primaryMuscles": [
+        "Abdominals"
+      ],
+      "secondaryMuscles": [],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "On the back, arms up and knees over hips",
+      "endPosition": "Opposite arm and leg extended near the floor",
+      "expectedMovement": "Extend opposite limbs, return, then swap",
+      "demonstrationInstructions": [
+        "Lower back pressed down",
+        "Extend opposite arm and leg",
+        "Move slowly"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "leg-raise",
+      "exerciseName": "Hanging Leg Raise",
+      "primaryMuscles": [
+        "Abdominals"
+      ],
+      "secondaryMuscles": [
+        "Forearms",
+        "Obliques"
+      ],
+      "requiredEquipment": [
+        "pullup_bar"
+      ],
+      "cameraAngle": "side",
+      "startPosition": "Hanging from a bar with legs straight down",
+      "endPosition": "Knees or legs raised to hip height or higher",
+      "expectedMovement": "Curl the hips up, then lower without swinging",
+      "demonstrationInstructions": [
+        "Start from a still hang",
+        "Curl pelvis up",
+        "Avoid swinging"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "twist",
+      "exerciseName": "Russian Twist",
+      "primaryMuscles": [
+        "Obliques"
+      ],
+      "secondaryMuscles": [
+        "Abdominals"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "front",
+      "startPosition": "Seated leaning back, hands together",
+      "endPosition": "Torso rotated to one side",
+      "expectedMovement": "Rotate the ribs side to side",
+      "demonstrationInstructions": [
+        "Lean back with a tall chest",
+        "Rotate from the ribs",
+        "Count each side"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "run",
+      "exerciseName": "Run / Jog",
+      "primaryMuscles": [],
+      "secondaryMuscles": [
+        "Quadriceps",
+        "Hamstrings",
+        "Calves",
+        "Glutes"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Easy upright stride",
+      "endPosition": "Opposite leg forward",
+      "expectedMovement": "Steady running cycle",
+      "demonstrationInstructions": [
+        "Start easy for the first minutes",
+        "Relaxed shoulders",
+        "Keep a pace you can sustain"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "cycle",
+      "exerciseName": "Stationary Cycle",
+      "primaryMuscles": [],
+      "secondaryMuscles": [
+        "Quadriceps",
+        "Glutes",
+        "Calves"
+      ],
+      "requiredEquipment": [
+        "cardio"
+      ],
+      "cameraAngle": "side",
+      "startPosition": "Seated with one pedal at the top",
+      "endPosition": "That pedal at the bottom, knee slightly bent",
+      "expectedMovement": "Smooth continuous pedalling",
+      "demonstrationInstructions": [
+        "Saddle at hip height",
+        "Smooth pedal circles",
+        "Adjust resistance gradually"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "burpee",
+      "exerciseName": "Burpee",
+      "primaryMuscles": [],
+      "secondaryMuscles": [
+        "Quadriceps",
+        "Chest",
+        "Shoulders",
+        "Abdominals"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Standing",
+      "endPosition": "Plank position with hands on the floor",
+      "expectedMovement": "Hands down, jump back, jump in, stand and hop",
+      "demonstrationInstructions": [
+        "Hands down, jump back",
+        "Return feet under hips",
+        "Stand and hop"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "climber",
+      "exerciseName": "Mountain Climber",
+      "primaryMuscles": [
+        "Abdominals"
+      ],
+      "secondaryMuscles": [
+        "Shoulders",
+        "Quadriceps"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "High plank",
+      "endPosition": "One knee driven toward the chest",
+      "expectedMovement": "Alternate knees while the hips stay level",
+      "demonstrationInstructions": [
+        "Strong plank position",
+        "Drive knees alternately",
+        "Keep hips level"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "march",
+      "exerciseName": "Brisk March",
+      "primaryMuscles": [],
+      "secondaryMuscles": [
+        "Quadriceps",
+        "Calves"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Standing tall",
+      "endPosition": "One knee lifted with the opposite arm forward",
+      "expectedMovement": "Alternate steps with swinging arms",
+      "demonstrationInstructions": [
+        "Stand tall",
+        "Swing arms naturally",
+        "Pick a pace where you can still talk"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "glute-bridge",
+      "exerciseName": "Glute Bridge",
+      "primaryMuscles": [
+        "Glutes"
+      ],
+      "secondaryMuscles": [
+        "Hamstrings"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "On the back, knees bent, feet flat",
+      "endPosition": "Hips raised in line with knees and shoulders",
+      "expectedMovement": "Lift the hips, pause, then lower",
+      "demonstrationInstructions": [
+        "Lie on your back, knees bent",
+        "Press through heels to lift hips",
+        "Pause, then lower slowly"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "wall-pushup",
+      "exerciseName": "Wall Push-Up",
+      "primaryMuscles": [
+        "Chest"
+      ],
+      "secondaryMuscles": [
+        "Triceps"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Hands on a wall with arms straight, body angled",
+      "endPosition": "Chest close to the wall",
+      "expectedMovement": "Bend the elbows, then press away",
+      "demonstrationInstructions": [
+        "Hands on a wall at chest height",
+        "Keep body straight",
+        "Bend elbows, then press away"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "band-row",
+      "exerciseName": "Resistance Band Row",
+      "primaryMuscles": [
+        "Upper back"
+      ],
+      "secondaryMuscles": [
+        "Lats",
+        "Biceps"
+      ],
+      "requiredEquipment": [
+        "bands"
+      ],
+      "cameraAngle": "side",
+      "startPosition": "Arms forward holding an anchored band",
+      "endPosition": "Elbows pulled past the ribs",
+      "expectedMovement": "Pull back, then return slowly",
+      "demonstrationInstructions": [
+        "Anchor the band securely",
+        "Pull elbows past your ribs",
+        "Return with control"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "bird-dog",
+      "exerciseName": "Bird Dog",
+      "primaryMuscles": [
+        "Lower back"
+      ],
+      "secondaryMuscles": [
+        "Abdominals",
+        "Glutes"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "On hands and knees",
+      "endPosition": "Opposite arm and leg stretched out level",
+      "expectedMovement": "Reach out, return, then swap sides",
+      "demonstrationInstructions": [
+        "Start on hands and knees",
+        "Reach opposite arm and leg",
+        "Keep hips level"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "reverse-lunge",
+      "exerciseName": "Reverse Lunge",
+      "primaryMuscles": [
+        "Quadriceps",
+        "Glutes"
+      ],
+      "secondaryMuscles": [
+        "Hamstrings"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Standing with feet together",
+      "endPosition": "One leg stepped back, both knees bent",
+      "expectedMovement": "Step back and lower, then return to standing",
+      "demonstrationInstructions": [
+        "Step one foot back",
+        "Lower until both knees bend comfortably",
+        "Push through the front foot to return"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "split-squat",
+      "exerciseName": "Split Squat",
+      "primaryMuscles": [
+        "Quadriceps",
+        "Glutes"
+      ],
+      "secondaryMuscles": [
+        "Hamstrings"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Staggered stance with legs nearly straight",
+      "endPosition": "Back knee near the floor",
+      "expectedMovement": "Lower straight down, then rise",
+      "demonstrationInstructions": [
+        "Stand in a staggered stance",
+        "Lower straight down",
+        "Finish all reps, then swap legs"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "wall-sit",
+      "exerciseName": "Wall Sit",
+      "primaryMuscles": [
+        "Quadriceps"
+      ],
+      "secondaryMuscles": [
+        "Glutes"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Standing with the back on a wall",
+      "endPosition": "Seated position with no chair, knees over ankles",
+      "expectedMovement": "Slide down and hold",
+      "demonstrationInstructions": [
+        "Back flat against a wall",
+        "Slide down to a comfortable depth",
+        "Keep knees over ankles"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "good-morning",
+      "exerciseName": "Bodyweight Good Morning",
+      "primaryMuscles": [
+        "Hamstrings"
+      ],
+      "secondaryMuscles": [
+        "Glutes",
+        "Lower back"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Standing, hands behind the head",
+      "endPosition": "Torso tipped forward with a flat back",
+      "expectedMovement": "Hinge the hips back, then stand",
+      "demonstrationInstructions": [
+        "Hands behind your head, knees soft",
+        "Hinge hips back with a flat back",
+        "Stand by squeezing the glutes"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "single-bridge",
+      "exerciseName": "Single-Leg Glute Bridge",
+      "primaryMuscles": [
+        "Glutes"
+      ],
+      "secondaryMuscles": [
+        "Hamstrings",
+        "Obliques"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "On the back, one foot flat and the other leg raised",
+      "endPosition": "Hips level and lifted",
+      "expectedMovement": "Lift on one leg, then lower",
+      "demonstrationInstructions": [
+        "One foot planted, other leg raised",
+        "Lift hips level",
+        "Lower slowly"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "incline-pushup",
+      "exerciseName": "Incline Push-Up",
+      "primaryMuscles": [
+        "Chest"
+      ],
+      "secondaryMuscles": [
+        "Triceps",
+        "Shoulders"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Hands on a sturdy step or table, arms straight",
+      "endPosition": "Chest near the edge",
+      "expectedMovement": "Lower toward the edge, then press",
+      "demonstrationInstructions": [
+        "Hands on a sturdy table or step",
+        "Body in a straight line",
+        "Lower chest to the edge, then press"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "knee-pushup",
+      "exerciseName": "Knee Push-Up",
+      "primaryMuscles": [
+        "Chest"
+      ],
+      "secondaryMuscles": [
+        "Triceps",
+        "Shoulders"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Plank on the knees, arms straight",
+      "endPosition": "Chest near the floor",
+      "expectedMovement": "Lower in one line from the knees, then press",
+      "demonstrationInstructions": [
+        "Knees on a soft surface",
+        "Straight line from head to knees",
+        "Lower with control"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "diamond-pushup",
+      "exerciseName": "Close-Grip Push-Up",
+      "primaryMuscles": [
+        "Triceps"
+      ],
+      "secondaryMuscles": [
+        "Chest"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "front",
+      "startPosition": "Plank with hands close under the chest",
+      "endPosition": "Chest near the hands, elbows close to the ribs",
+      "expectedMovement": "Lower and press with elbows tucked",
+      "demonstrationInstructions": [
+        "Hands close under your chest",
+        "Elbows stay near your ribs",
+        "Drop to knees if form breaks"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "wall-triceps",
+      "exerciseName": "Wall Triceps Press",
+      "primaryMuscles": [
+        "Triceps"
+      ],
+      "secondaryMuscles": [
+        "Chest"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Hands close on a wall, arms straight",
+      "endPosition": "Elbows bent, forearms near the wall",
+      "expectedMovement": "Bend only at the elbows, then straighten",
+      "demonstrationInstructions": [
+        "Forearms-width hands on a wall",
+        "Bend only at the elbows",
+        "Press back to straight arms"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "prone-y",
+      "exerciseName": "Prone Y Raise",
+      "primaryMuscles": [
+        "Upper back"
+      ],
+      "secondaryMuscles": [
+        "Shoulders"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "front",
+      "startPosition": "Face down, arms overhead in a Y",
+      "endPosition": "Arms lifted a few centimetres",
+      "expectedMovement": "Lift, pause, then lower",
+      "demonstrationInstructions": [
+        "Lie face down, arms in a Y",
+        "Lift arms a few centimetres",
+        "Pause, then lower"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "snow-angel",
+      "exerciseName": "Prone Snow Angel",
+      "primaryMuscles": [
+        "Upper back"
+      ],
+      "secondaryMuscles": [
+        "Shoulders",
+        "Lats"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "front",
+      "startPosition": "Face down, arms by the hips and off the floor",
+      "endPosition": "Arms swept overhead",
+      "expectedMovement": "Sweep the arms overhead and back",
+      "demonstrationInstructions": [
+        "Lie face down, arms off the floor",
+        "Sweep arms from hips to overhead",
+        "Keep forehead low"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "prone-w",
+      "exerciseName": "Prone W Pull",
+      "primaryMuscles": [
+        "Upper back"
+      ],
+      "secondaryMuscles": [
+        "Shoulders"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "front",
+      "startPosition": "Face down, elbows bent in a W",
+      "endPosition": "Shoulder blades squeezed, arms lifted",
+      "expectedMovement": "Squeeze back, hold briefly, relax",
+      "demonstrationInstructions": [
+        "Lie face down, elbows bent in a W",
+        "Squeeze shoulder blades together",
+        "Hold briefly, then relax"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "side-plank",
+      "exerciseName": "Side Plank",
+      "primaryMuscles": [
+        "Obliques"
+      ],
+      "secondaryMuscles": [
+        "Abdominals",
+        "Shoulders"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "front",
+      "startPosition": "Side-lying on one forearm",
+      "endPosition": "Hips lifted so the body is straight",
+      "expectedMovement": "Lift and hold",
+      "demonstrationInstructions": [
+        "Elbow under shoulder",
+        "Lift hips in line",
+        "Bend knees to make it easier"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "shoulder-tap",
+      "exerciseName": "Plank Shoulder Tap",
+      "primaryMuscles": [
+        "Abdominals"
+      ],
+      "secondaryMuscles": [
+        "Shoulders",
+        "Obliques"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "front",
+      "startPosition": "High plank with feet apart",
+      "endPosition": "One hand touching the opposite shoulder",
+      "expectedMovement": "Alternate taps without rocking the hips",
+      "demonstrationInstructions": [
+        "Start in a high plank",
+        "Tap the opposite shoulder",
+        "Keep hips still"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "shadow-box",
+      "exerciseName": "Shadow Boxing",
+      "primaryMuscles": [],
+      "secondaryMuscles": [
+        "Shoulders",
+        "Triceps",
+        "Obliques"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "front",
+      "startPosition": "Guard position with soft knees",
+      "endPosition": "One arm extended in a light punch",
+      "expectedMovement": "Alternate relaxed punches",
+      "demonstrationInstructions": [
+        "Soft knees, hands up",
+        "Punch lightly without locking elbows",
+        "Keep moving"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "step-jack",
+      "exerciseName": "Step Jack",
+      "primaryMuscles": [],
+      "secondaryMuscles": [
+        "Calves",
+        "Shoulders"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "front",
+      "startPosition": "Standing, arms by the sides",
+      "endPosition": "One foot out with arms overhead",
+      "expectedMovement": "Step out and in, alternating sides",
+      "demonstrationInstructions": [
+        "Step one foot out as arms rise",
+        "Return, then alternate",
+        "No jumping"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "jumping-jack",
+      "exerciseName": "Jumping Jack",
+      "primaryMuscles": [],
+      "secondaryMuscles": [
+        "Calves",
+        "Shoulders",
+        "Quadriceps"
+      ],
+      "requiredEquipment": [],
+      "cameraAngle": "front",
+      "startPosition": "Feet together, arms by the sides",
+      "endPosition": "Feet apart, arms overhead",
+      "expectedMovement": "Jump out and back softly",
+      "demonstrationInstructions": [
+        "Start with feet together",
+        "Jump feet apart as arms go overhead",
+        "Land softly"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "situp",
+      "exerciseName": "Sit-Up",
+      "primaryMuscles": [
+        "Abdominals"
+      ],
+      "secondaryMuscles": [],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "On the back with knees bent",
+      "endPosition": "Torso curled up toward the knees",
+      "expectedMovement": "Curl up, then lower with control",
+      "demonstrationInstructions": [
+        "Lie back with knees bent",
+        "Curl up without pulling your neck",
+        "Lower with control"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "cat-cow",
+      "exerciseName": "Cat-Cow",
+      "primaryMuscles": [],
+      "secondaryMuscles": [],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "On hands and knees with a rounded back",
+      "endPosition": "Same position with a gently arched back",
+      "expectedMovement": "Alternate slowly with the breath",
+      "demonstrationInstructions": [
+        "On hands and knees",
+        "Slowly round, then arch your back",
+        "Move with your breath"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "hip-flexor",
+      "exerciseName": "Half-Kneeling Hip Stretch",
+      "primaryMuscles": [],
+      "secondaryMuscles": [],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Half-kneeling with an upright torso",
+      "endPosition": "Hips shifted gently forward",
+      "expectedMovement": "Ease into the stretch and hold",
+      "demonstrationInstructions": [
+        "Kneel on one knee, pad it if needed",
+        "Tuck your pelvis",
+        "Shift forward gently; swap sides"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "hamstring",
+      "exerciseName": "Seated Hamstring Stretch",
+      "primaryMuscles": [],
+      "secondaryMuscles": [],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Seated with one leg straight",
+      "endPosition": "Leaning forward from the hips",
+      "expectedMovement": "Hinge until a mild stretch and hold",
+      "demonstrationInstructions": [
+        "Sit with one leg extended",
+        "Hinge forward with a long back",
+        "Stop at a mild stretch"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "t-rotation",
+      "exerciseName": "Side-Lying Rotation",
+      "primaryMuscles": [],
+      "secondaryMuscles": [],
+      "requiredEquipment": [],
+      "cameraAngle": "front",
+      "startPosition": "Lying on one side, knees bent, arms together in front",
+      "endPosition": "Top arm opened to the other side",
+      "expectedMovement": "Rotate the upper body open, then return",
+      "demonstrationInstructions": [
+        "Lie on your side, knees bent",
+        "Open the top arm across",
+        "Follow your hand with your eyes"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "childs-pose",
+      "exerciseName": "Child's Pose",
+      "primaryMuscles": [],
+      "secondaryMuscles": [],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Kneeling upright",
+      "endPosition": "Hips toward heels with arms reaching forward",
+      "expectedMovement": "Fold forward and breathe",
+      "demonstrationInstructions": [
+        "Sit hips toward heels",
+        "Reach arms forward",
+        "Breathe slowly"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    },
+    {
+      "exerciseId": "doorway",
+      "exerciseName": "Doorway Chest Stretch",
+      "primaryMuscles": [],
+      "secondaryMuscles": [],
+      "requiredEquipment": [],
+      "cameraAngle": "side",
+      "startPosition": "Forearm on a door frame, standing close",
+      "endPosition": "One step through with the chest open",
+      "expectedMovement": "Step through gently and hold",
+      "demonstrationInstructions": [
+        "Forearm on the door frame",
+        "Step through gently",
+        "Hold without bouncing"
+      ],
+      "frontVideo": null,
+      "sideVideo": null,
+      "thumbnail": null,
+      "verificationStatus": "unverified",
+      "mediaSource": null,
+      "license": null
+    }
+  ]
+}

@@ -1,0 +1,212 @@
+/**
+ * Provider-independent AI gateway. Pure: everything it touches (auth, database, model)
+ * is injected, so it can be tested without a server. It never logs request content.
+ */
+import { CONSENT_VERSION, MAX_BODY_BYTES, parseRequest, parseResponse, type CoachRequest, type CoachResponse } from './protocol.ts'
+import { isUnsafeAnswer, screenQuestion } from './safety.ts'
+
+export interface ProviderResult {
+  /** the model's parsed JSON, not yet trusted */
+  output: unknown
+  tokens: number
+  /** the provider declined on safety or policy grounds */
+  refused?: boolean
+}
+
+export interface Provider {
+  complete(request: CoachRequest, options: { maxOutputTokens: number; signal: AbortSignal }): Promise<ProviderResult>
+}
+
+export class ProviderError extends Error {
+  retryable: boolean
+  constructor(message: string, retryable: boolean) {
+    super(message)
+    this.name = 'ProviderError'
+    this.retryable = retryable
+  }
+}
+
+export interface Limits {
+  perMinute: number
+  perDay: number
+  monthlyTokensPerUser: number
+  monthlyTokensTotal: number
+  maxOutputTokens: number
+  timeoutMs: number
+  retries: number
+}
+
+export interface Config { provider: string; apiKey: string; model: string; limits: Limits }
+
+/** null when credentials are missing or AI is switched off: the app then stays offline. */
+export function readConfig(env: Record<string, string | undefined>): Config | null {
+  const { AI_PROVIDER: provider, AI_API_KEY: apiKey, AI_MODEL: model } = env
+  if (env.AI_ENABLED !== 'true' || !provider || !apiKey || !model) return null
+  const n = (key: string, fallback: number, max: number) => {
+    const v = Number(env[key])
+    return Number.isFinite(v) && v >= 0 && env[key] !== '' && env[key] !== undefined ? Math.min(v, max) : fallback
+  }
+  return {
+    provider, apiKey, model,
+    limits: {
+      perMinute: n('AI_PER_MINUTE', 5, 60),
+      perDay: n('AI_PER_DAY', 30, 500),
+      monthlyTokensPerUser: n('AI_MONTHLY_TOKENS_PER_USER', 200_000, 10_000_000),
+      monthlyTokensTotal: n('AI_MONTHLY_TOKENS_TOTAL', 2_000_000, 1_000_000_000),
+      maxOutputTokens: n('AI_MAX_OUTPUT_TOKENS', 4000, 16_000),
+      timeoutMs: n('AI_TIMEOUT_MS', 30_000, 60_000),
+      retries: n('AI_RETRIES', 1, 2),
+    },
+  }
+}
+
+export type Reservation = 'ok' | 'minute' | 'day' | 'user_budget' | 'total_budget'
+
+export interface Deps {
+  config: Config | null
+  provider: Provider | null
+  /** the user id for a valid access token, else null */
+  authenticate(token: string): Promise<string | null>
+  /** true only if the user's latest consent record grants this version */
+  hasConsent(userId: string, version: number): Promise<boolean>
+  /** atomically counts one request against the limits */
+  reserve(userId: string, limits: Limits): Promise<Reservation>
+  recordTokens(userId: string, tokens: number): Promise<void>
+  allowedOrigin: string
+  sleep?: (ms: number) => Promise<void>
+}
+
+export type ErrorCode =
+  | 'method' | 'unauthorised' | 'not_configured' | 'too_large' | 'invalid_request' | 'no_consent'
+  | 'rate_limited' | 'quota_exceeded' | 'timeout' | 'cancelled' | 'provider_error' | 'refused' | 'invalid_response' | 'unsafe_response' | 'server_error'
+
+export async function handle(request: Request, deps: Deps): Promise<Response> {
+  const headers = {
+    'content-type': 'application/json',
+    'access-control-allow-origin': deps.allowedOrigin,
+    'access-control-allow-headers': 'authorization, content-type, apikey, x-client-info',
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'cache-control': 'no-store',
+    vary: 'origin',
+  }
+  const send = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers })
+  const fail = (status: number, error: ErrorCode) => send(status, { error })
+
+  try {
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })
+    if (request.method !== 'GET' && request.method !== 'POST') return fail(405, 'method')
+
+    const token = request.headers.get('authorization')?.match(/^Bearer (.+)$/i)?.[1]
+    const userId = token ? await deps.authenticate(token) : null
+    if (!userId) return fail(401, 'unauthorised')
+
+    const { config, provider } = deps
+    if (request.method === 'GET') return send(200, { configured: !!(config && provider) })
+    if (!config || !provider) return fail(503, 'not_configured')
+
+    const raw = await readCapped(request, MAX_BODY_BYTES)
+    if (raw === null) return fail(413, 'too_large')
+    let body: unknown
+    try {
+      body = JSON.parse(raw)
+    } catch {
+      return fail(400, 'invalid_request')
+    }
+    const input = parseRequest(body)
+    if (!input) return fail(400, 'invalid_request')
+    if (!(await deps.hasConsent(userId, CONSENT_VERSION))) return fail(403, 'no_consent')
+
+    // Safety topics get a fixed answer and never reach the model (so they cost nothing).
+    const minor = (input.context.profile as { ageBand?: string } | undefined)?.ageBand === 'under18'
+    const hit = screenQuestion(input.question, minor)
+    if (hit) return send(200, { version: 1, text: hit.reply, actions: [], followUps: [], safety: hit.category })
+
+    const reservation = await deps.reserve(userId, config.limits)
+    if (reservation === 'minute') return fail(429, 'rate_limited')
+    if (reservation !== 'ok') return fail(429, 'quota_exceeded')
+
+    const result = await callProvider(provider, input, config.limits, request.signal, deps.sleep)
+    if (typeof result === 'string') {
+      // A failed call is assumed free; a timed-out or cancelled one may have been billed.
+      if (result === 'provider_error') await deps.recordTokens(userId, 0)
+      return fail(result === 'timeout' ? 504 : result === 'cancelled' ? 499 : 502, result)
+    }
+    // Tokens were spent even if the answer turns out to be unusable.
+    await deps.recordTokens(userId, result.tokens)
+    if (result.refused) return fail(422, 'refused')
+
+    const output = result.output
+    const answer: CoachResponse | null = output && typeof output === 'object' ? parseResponse({ ...output, version: 1 }) : null
+    if (!answer) return fail(502, 'invalid_response')
+    const said = [answer.text, ...answer.followUps, ...answer.actions.map((a) => (a.type === 'remember' ? a.text : ''))]
+    if (said.some(isUnsafeAnswer)) return fail(502, 'unsafe_response')
+    return send(200, answer)
+  } catch {
+    return fail(500, 'server_error')
+  }
+}
+
+/** Reads the body, giving up as soon as it passes the limit. */
+async function readCapped(request: Request, max: number): Promise<string | null> {
+  if (Number(request.headers.get('content-length') ?? 0) > max) return null
+  if (!request.body) return ''
+  const reader = request.body.getReader()
+  const decoder = new TextDecoder()
+  let size = 0
+  let text = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return text + decoder.decode()
+    size += value.byteLength
+    if (size > max) {
+      await reader.cancel()
+      return null
+    }
+    text += decoder.decode(value, { stream: true })
+  }
+}
+
+/** One overall deadline; retries only errors the adapter marks as temporary. Stops if the caller leaves. */
+async function callProvider(
+  provider: Provider,
+  input: CoachRequest,
+  limits: Limits,
+  caller: AbortSignal,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+): Promise<ProviderResult | 'timeout' | 'cancelled' | 'provider_error'> {
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<'timeout'>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort()
+      resolve('timeout')
+    }, limits.timeoutMs)
+  })
+  let leave = () => {}
+  const cancelled = new Promise<'cancelled'>((resolve) => {
+    leave = () => {
+      controller.abort()
+      resolve('cancelled')
+    }
+    if (caller.aborted) leave()
+    else caller.addEventListener('abort', leave)
+  })
+  const attempts = async () => {
+    for (let attempt = 0; ; attempt++) {
+      if (controller.signal.aborted) return 'provider_error' as const
+      try {
+        return await provider.complete(input, { maxOutputTokens: limits.maxOutputTokens, signal: controller.signal })
+      } catch (e) {
+        const retry = e instanceof ProviderError && e.retryable && attempt < limits.retries && !controller.signal.aborted
+        if (!retry) return 'provider_error' as const
+        await sleep(500 * (attempt + 1))
+      }
+    }
+  }
+  try {
+    return await Promise.race([cancelled, deadline, attempts()])
+  } finally {
+    clearTimeout(timer)
+    caller.removeEventListener('abort', leave)
+  }
+}
