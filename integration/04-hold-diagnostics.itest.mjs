@@ -1,4 +1,5 @@
-// Diagnostic suite (run 10): does a held Coach request delay other requests, and does that follow the session, the account,
+// Diagnostic suite, NOT wired into the workflow (it was run once, as run 10; see PROJECT_HANDOVER.md). Run it by adding it to the stages.
+// Question: (run 10) does a held Coach request delay other requests, and does that follow the session, the account,
 // or whichever account holds the request? Synthetic accounts, API only, local provider stub, no external AI call.
 // Nothing here asserts the answer: it records timings and prints a table. Tokens and passwords are never printed.
 import { afterAll, describe, expect, it } from 'vitest'
