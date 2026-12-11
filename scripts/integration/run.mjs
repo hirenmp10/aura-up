@@ -26,6 +26,7 @@ const redact = createRedactor()
 const stages = []
 const children = []
 let functions = null
+let functionsLog = ''
 let started = false
 
 mkdirSync(logDir, { recursive: true })
@@ -222,6 +223,7 @@ async function main() {
       `ALLOWED_ORIGIN=http://127.0.0.1:${APP_PORT}`,
       ...(ai ? ['AI_ENABLED=true', 'AI_PROVIDER=anthropic', 'AI_API_KEY=synthetic-placeholder-not-a-key', 'AI_MODEL=synthetic-model', 'AI_RETRIES=0', `ANTHROPIC_BASE_URL=http://${stubHost()}:${STUB_PORT}`] : []),
     ].join('\n'))
+    functionsLog = join(logDir, `functions-${name}.log`)
     functions = background(`functions-${name}`, npxBin, ['--no-install', 'supabase', 'functions', 'serve', '--env-file', envFile, '--no-verify-jwt'])
     await waitFor('the Edge Functions', async () => {
       if (functions.exitCode !== null) throw new Error(`functions serve exited. Log tail:\n${tail(join(logDir, `functions-${name}.log`))}`)
@@ -238,7 +240,11 @@ async function main() {
   const vitest = (file) => {
     const r = exec(process.execPath, [join(root, 'node_modules/vitest/vitest.mjs'), 'run', '--config', 'vitest.integration.config.ts', file], { env: testEnv(), timeout: 900_000 })
     log(r.out.split('\n').slice(-60).join('\n'))
-    if (!r.ok) throw new Error('see the failing test above')
+    if (!r.ok) {
+      // Redacted like every other log line.
+      if (functionsLog) log(`\n-- Edge Function log, last lines --\n${tail(functionsLog, 30)}`)
+      throw new Error('see the failing test above')
+    }
   }
 
   await stage('6 serve the real Edge Functions (no AI provider configured)', () => serveFunctions('plain', false))

@@ -68,13 +68,19 @@ describe('stopping a Coach answer through the real function', () => {
   })
 
   it('Stop cancels the provider request, ends the loading state and saves no reply', async () => {
+    const stoppedAt = Date.now()
     await step(page, 'press Stop', () => page.getByRole('button', { name: 'Stop' }).click())
     await step(page, 'loading ends', async () => {
       await page.getByText('Thinking…').waitFor({ state: 'detached', timeout: 10_000 })
       await page.getByRole('alert').filter({ hasText: 'Stopped.' }).waitFor({ timeout: 10_000 })
     })
     // The function must pass the cancellation on: the provider sees its connection close before any answer.
-    await stub.wait('aborted', 1, 20_000)
+    const uiMs = Date.now() - stoppedAt
+    // Diagnostic wait: long enough to tell "never cancelled" from "cancelled late by the function's own 30 s deadline".
+    const abortedAfter = await stub.wait('aborted', 1, 45_000).then(() => Date.now() - stoppedAt, () => null)
+    console.log(`timing: UI left loading ${uiMs} ms after Stop; provider connection closed ${abortedAfter === null ? 'never (45 s)' : `${abortedAfter} ms after Stop`}`)
+    expect(abortedAfter, 'the provider request was never cancelled').not.toBeNull()
+    expect(abortedAfter, 'the provider request was only cancelled by the function deadline, not by Stop').toBeLessThan(10_000)
     expect(stub.count).toMatchObject({ received: 1, aborted: 1, answered: 0, expired: 0 })
 
     // A late reply would arrive within moments of the abort: give it a short, fixed window, then look.

@@ -54,4 +54,10 @@ const deps: Deps = {
   },
 }
 
-Deno.serve((request) => handle(request, deps))
+// Fixed, data-free lifecycle lines: they show in the function log whether a client disconnect reaches this handler.
+Deno.serve(async (request) => {
+  if (request.method === 'POST') request.signal.addEventListener('abort', () => console.log('coach: request signal aborted'))
+  const response = await handle(request, deps)
+  if (request.method === 'POST') console.log(`coach: handled, status ${response.status}`)
+  return response
+})
