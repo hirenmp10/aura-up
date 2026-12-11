@@ -82,6 +82,17 @@ describe('stopping a Coach answer through the real function', () => {
     const other = await signedIn(emails.d, password)
     const { data: rows } = await admin.from('ai_requests').select('request_id').eq('user_id', userId)
     expect(rows?.length, 'the running request should be registered').toBe(1)
+    // Diagnostic (run 9): which requests to the function succeed while the stub is holding one? Statuses only.
+    const probe = async (label, token, opts = {}) => {
+      const r = await callFunction('coach', { token, ...opts })
+      console.log(`probe ${label}: ${r.status} ${JSON.stringify(r.body).slice(0, 120)}`)
+      return r
+    }
+    const owner = await signedIn(emails.c, cfg.passwordC)
+    await probe('owner GET', owner.token, { method: 'GET' })
+    await probe('owner cancel (unknown id)', owner.token, { body: { version: 1, cancel: crypto.randomUUID() } })
+    await probe('other GET', other.token, { method: 'GET' })
+    await probe('other cancel (unknown id)', other.token, { body: { version: 1, cancel: crypto.randomUUID() } })
     const stopOther = await callFunction('coach', { token: other.token, body: { version: 1, cancel: rows[0].request_id } })
     expect(stopOther).toEqual({ status: 200, body: { cancelled: true } })
     const unknown = await callFunction('coach', { token: other.token, body: { version: 1, cancel: crypto.randomUUID() } })
