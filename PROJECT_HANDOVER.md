@@ -328,7 +328,7 @@ Since Phase 8, React, Supabase and the animation library are separate chunks, wh
 - **Workflow:** `Integration (real Supabase stack)`, file `.github/workflows/integration.yml`. Manual only (`workflow_dispatch`); no secrets, no hosted project, no AI key. Runs on `ubuntu-24.04`, Node 22.12.0.
 - **Local command:** `npm run integration` (needs Docker, `npm ci` and `npx playwright install chromium`). `npm run integration:preflight` only checks prerequisites and names what is missing.
 - **Pinned:** Supabase CLI 3.6.0 and Playwright 1.66.0 (`package.json`, `package-lock.json`). Action versions are major tags (`@v4`); pin them to commit SHAs if your policy requires it.
-- **Files:** `supabase/config.toml` (ports 54420-54424, own project id, email confirmation on, mail rate limit raised), `scripts/integration/run.mjs` (orchestrator), `scripts/integration/lib.mjs` (helpers), `integration/helpers.mjs`, `integration/01-auth-and-sync.itest.mjs`, `integration/02-functions-and-deletion.itest.mjs`, `vitest.integration.config.ts`. The stand-in tests in `tests/` are a separate suite and still run with `npm test`.
+- **Files:** `supabase/config.toml` (ports 54420-54426, own project id, email confirmation on, mail rate limit raised), `scripts/integration/run.mjs` (orchestrator), `scripts/integration/lib.mjs` (helpers), `integration/helpers.mjs`, `integration/01-auth-and-sync.itest.mjs`, `integration/02-functions-and-deletion.itest.mjs`, `vitest.integration.config.ts`. The stand-in tests in `tests/` are a separate suite and still run with `npm test`.
 
 | Stage | What it checks |
 | --- | --- |

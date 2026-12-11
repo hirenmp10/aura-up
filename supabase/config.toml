@@ -33,10 +33,13 @@ enabled = false
 [storage]
 enabled = false
 
-# Local test inbox (Mailpit). Confirmation and reset emails land here, never leave the machine.
-[inbucket]
+# Local test inbox (Mailpit). CLI 2.108+ names this section local_smtp; the older [inbucket] name is rejected by 3.6.0.
+# Confirmation and reset emails land here, never leave the machine.
+[local_smtp]
 enabled = true
 port = 54424
+smtp_port = 54425
+pop3_port = 54426
 
 [edge_runtime]
 enabled = true

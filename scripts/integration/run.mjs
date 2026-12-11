@@ -15,7 +15,7 @@ import { checkMigrationList, connection, createRedactor, parseEnv, summary, synt
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const PINNED_CLI = '3.6.0'
 const APP_PORT = 4173
-const PORTS = [54421, 54422, 54420, 54424, APP_PORT]
+const PORTS = [54420, 54421, 54422, 54424, 54425, 54426, APP_PORT]
 const MAIL_FALLBACK = 'http://127.0.0.1:54424'
 const preflightOnly = process.argv.includes('--preflight')
 const logDir = join(root, 'integration-logs')
