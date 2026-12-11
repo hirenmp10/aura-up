@@ -2,7 +2,7 @@
  * Provider-independent AI gateway. Pure: everything it touches (auth, database, model)
  * is injected, so it can be tested without a server. It never logs request content.
  */
-import { CONSENT_VERSION, MAX_BODY_BYTES, parseRequest, parseResponse, type CoachRequest, type CoachResponse } from './protocol.ts'
+import { CONSENT_VERSION, MAX_BODY_BYTES, parseCancel, parseRequest, parseResponse, type CoachRequest, type CoachResponse } from './protocol.ts'
 import { isUnsafeAnswer, screenQuestion } from './safety.ts'
 
 export interface ProviderResult {
@@ -34,6 +34,8 @@ export interface Limits {
   maxOutputTokens: number
   timeoutMs: number
   retries: number
+  /** how often a running request checks whether the user pressed Stop */
+  cancelPollMs: number
 }
 
 export interface Config { provider: string; apiKey: string; model: string; limits: Limits }
@@ -56,6 +58,7 @@ export function readConfig(env: Record<string, string | undefined>): Config | nu
       maxOutputTokens: n('AI_MAX_OUTPUT_TOKENS', 4000, 16_000),
       timeoutMs: n('AI_TIMEOUT_MS', 30_000, 60_000),
       retries: n('AI_RETRIES', 1, 2),
+      cancelPollMs: Math.max(100, n('AI_CANCEL_POLL_MS', 1000, 10_000)),
     },
   }
 }
@@ -72,6 +75,13 @@ export interface Deps {
   /** atomically counts one request against the limits */
   reserve(userId: string, limits: Limits): Promise<Reservation>
   recordTokens(userId: string, tokens: number): Promise<void>
+  /**
+   * Stop support, all optional: without them Stop still ends the browser's wait, but the provider call runs to its deadline.
+   * markRequest registers the request and says whether it was already cancelled; isCancelled is polled while the provider works.
+   */
+  markRequest?(userId: string, requestId: string): Promise<boolean>
+  isCancelled?(userId: string, requestId: string): Promise<boolean>
+  cancel?(userId: string, requestId: string): Promise<void>
   allowedOrigin: string
   sleep?: (ms: number) => Promise<void>
 }
@@ -112,8 +122,19 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
     } catch {
       return fail(400, 'invalid_request')
     }
-    const input = parseRequest(body)
-    if (!input) return fail(400, 'invalid_request')
+    // Stop: needs a valid login but no consent or quota, and always answers the same, so ids can't be probed.
+    const stopId = parseCancel(body)
+    if (stopId) {
+      try {
+        await deps.cancel?.(userId, stopId)
+      } catch {
+        // The provider call then ends at its deadline instead.
+      }
+      return send(200, { cancelled: true })
+    }
+    const parsed = parseRequest(body)
+    if (!parsed) return fail(400, 'invalid_request')
+    const { requestId, ...input } = parsed
     if (!(await deps.hasConsent(userId, CONSENT_VERSION))) return fail(403, 'no_consent')
 
     // Safety topics get a fixed answer and never reach the model (so they cost nothing).
@@ -125,7 +146,21 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
     if (reservation === 'minute') return fail(429, 'rate_limited')
     if (reservation !== 'ok') return fail(429, 'quota_exceeded')
 
-    const result = await callProvider(provider, input, config.limits, request.signal, deps.sleep)
+    // Pressed Stop before the call began: nothing was sent to the provider, so the held tokens are released.
+    let alreadyStopped = false
+    if (requestId && deps.markRequest) {
+      try {
+        alreadyStopped = await deps.markRequest(userId, requestId)
+      } catch {
+        // Best effort: without the flag, Stop falls back to the deadline.
+      }
+    }
+    if (alreadyStopped) {
+      await deps.recordTokens(userId, 0)
+      return fail(499, 'cancelled')
+    }
+    const watch = requestId && deps.isCancelled ? { check: () => deps.isCancelled!(userId, requestId), everyMs: config.limits.cancelPollMs } : undefined
+    const result = await callProvider(provider, input, config.limits, request.signal, deps.sleep, watch)
     if (typeof result === 'string') {
       // A failed call is assumed free; a timed-out or cancelled one may have been billed.
       if (result === 'provider_error') await deps.recordTokens(userId, 0)
@@ -173,6 +208,7 @@ async function callProvider(
   limits: Limits,
   caller: AbortSignal,
   sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+  watch?: { check(): Promise<boolean>; everyMs: number },
 ): Promise<ProviderResult | 'timeout' | 'cancelled' | 'provider_error'> {
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -191,6 +227,22 @@ async function callProvider(
     if (caller.aborted) leave()
     else caller.addEventListener('abort', leave)
   })
+  // The browser's disconnect does not always reach the function, so also look for an explicit Stop while the provider works.
+  let poller: ReturnType<typeof setInterval> | undefined
+  if (watch) {
+    let checking = false
+    poller = setInterval(async () => {
+      if (checking) return
+      checking = true
+      try {
+        if (await watch.check()) leave()
+      } catch {
+        // A failed check never ends the request: the deadline still applies.
+      } finally {
+        checking = false
+      }
+    }, watch.everyMs)
+  }
   const attempts = async () => {
     for (let attempt = 0; ; attempt++) {
       if (controller.signal.aborted) return 'provider_error' as const
@@ -207,6 +259,7 @@ async function callProvider(
     return await Promise.race([cancelled, deadline, attempts()])
   } finally {
     clearTimeout(timer)
+    clearInterval(poller)
     caller.removeEventListener('abort', leave)
   }
 }

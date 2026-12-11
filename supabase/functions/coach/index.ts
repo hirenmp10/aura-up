@@ -47,6 +47,20 @@ const deps: Deps = {
     if (error) throw error
     return data as Reservation
   },
+  async markRequest(userId, requestId) {
+    const { data, error } = await admin.rpc('ai_begin_request', { p_user: userId, p_request: requestId })
+    if (error) throw error
+    return data === true
+  },
+  async isCancelled(userId, requestId) {
+    const { data, error } = await admin.rpc('ai_request_cancelled', { p_user: userId, p_request: requestId })
+    if (error) throw error
+    return data === true
+  },
+  async cancel(userId, requestId) {
+    const { error } = await admin.rpc('ai_cancel_request', { p_user: userId, p_request: requestId })
+    if (error) throw error
+  },
   async recordTokens(userId, tokens) {
     // Replace the held amount with what was actually used.
     const { error } = await admin.rpc('ai_add_tokens', { p_user: userId, p_tokens: tokens - hold })

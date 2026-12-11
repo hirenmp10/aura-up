@@ -18,7 +18,7 @@ export const cfg = {
   // Suite 3 only: the provider stub's port and account C's password.
   stubPort: Number(process.env.IT_STUB_PORT ?? 0), passwordC: process.env.IT_PASSWORD_C ?? '',
 }
-export const emails = { a: syntheticEmail(cfg.runId, 'a'), b: syntheticEmail(cfg.runId, 'b'), c: syntheticEmail(cfg.runId, 'c') }
+export const emails = { a: syntheticEmail(cfg.runId, 'a'), b: syntheticEmail(cfg.runId, 'b'), c: syntheticEmail(cfg.runId, 'c'), d: syntheticEmail(cfg.runId, 'd') }
 
 /** Values shared between the two suites (account ids). Lives in a temporary folder that is deleted after the run. */
 export const state = {

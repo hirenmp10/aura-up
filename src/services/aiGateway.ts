@@ -35,14 +35,34 @@ export async function gatewayStatus(): Promise<GatewayStatus> {
   }
 }
 
+/**
+ * Tells the server to stop a request. The browser's own abort ends the wait at once, but the server's provider call
+ * only learns of it through this. Best effort and never awaited by the caller: if it fails, the server's deadline ends the call.
+ */
+export function stopRequest(requestId: string): void {
+  void Promise.resolve(supabase?.functions.invoke('coach', { body: { version: 1, cancel: requestId } })).catch(() => {})
+}
+
 export const gatewayProvider: CoachProvider = {
   async complete(request, signal) {
     if (!supabase) throw new CoachUnavailable('No AI provider is set up.')
-    const { data, error } = await supabase.functions.invoke('coach', { body: request, signal })
-    if (!error) return data
-    const body = await (error as { context?: Response }).context?.json?.().catch(() => null)
-    throw new CoachUnavailable(MESSAGES[body?.error] ?? 'The AI service couldn’t be reached.')
+    // Without a random id (very old browsers) Stop still works for the user, but not for the server.
+    const requestId = globalThis.crypto?.randomUUID?.()
+    const stop = () => requestId && stopRequest(requestId)
+    signal.addEventListener('abort', stop, { once: true })
+    try {
+      return await send(request, requestId, signal)
+    } finally {
+      signal.removeEventListener('abort', stop)
+    }
   },
+}
+
+async function send(request: Parameters<CoachProvider['complete']>[0], requestId: string | undefined, signal: AbortSignal) {
+  const { data, error } = await supabase!.functions.invoke('coach', { body: requestId ? { ...request, requestId } : request, signal })
+  if (!error) return data
+  const body = await (error as { context?: Response }).context?.json?.().catch(() => null)
+  throw new CoachUnavailable(MESSAGES[body?.error] ?? 'The AI service couldn’t be reached.')
 }
 
 /**

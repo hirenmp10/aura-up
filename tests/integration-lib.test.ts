@@ -153,11 +153,12 @@ describe('Coach cancellation check: local pieces', () => {
   })
 })
 
-describe('Coach Stop check: documented limit', () => {
-  it('runs with a short function deadline, so a held provider call cannot outlive the test', () => {
+describe('Coach Stop check', () => {
+  it('runs with the default function deadline, so only a real cancel can close the provider call quickly', () => {
     const run = read('scripts/integration/run.mjs')
-    expect(Number(/FUNCTION_DEADLINE_MS = (\d+)/.exec(run)?.[1])).toBeLessThanOrEqual(10_000)
-    expect(run).toContain('AI_TIMEOUT_MS=${FUNCTION_DEADLINE_MS}')
-    expect(read('integration/03-coach-cancellation.itest.mjs')).toMatch(/does not pass that\s+\/\/ disconnect to the function/)
+    expect(run).not.toContain('AI_TIMEOUT_MS')
+    const suite = read('integration/03-coach-cancellation.itest.mjs')
+    expect(Number(/CANCEL_WITHIN_MS = (\d+)/.exec(suite)?.[1])).toBeLessThan(10_000)
+    expect(suite).toContain("cancel: rows[0].request_id")
   })
 })

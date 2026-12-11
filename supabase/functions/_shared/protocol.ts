@@ -87,13 +87,24 @@ export const CONTEXT_KEYS = [
   'records', 'readiness', 'recovery', 'nutrition', 'weightTrend', 'adjustments', 'memory',
 ]
 
-export function parseRequest(v: unknown): CoachRequest | null {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** The id of the request to stop, from exactly `{ version: 1, cancel: <uuid> }`; otherwise null. */
+export function parseCancel(v: unknown): string | null {
+  if (!isObject(v) || v.version !== 1 || typeof v.cancel !== 'string' || !UUID.test(v.cancel)) return null
+  return Object.keys(v).length === 2 ? v.cancel.toLowerCase() : null
+}
+
+/** `requestId` is optional: it lets the user stop this request later (see parseCancel). */
+export function parseRequest(v: unknown): (CoachRequest & { requestId?: string }) | null {
   if (!isObject(v) || v.version !== 1 || !text(MAX_QUESTION)(v.question)) return null
-  if (Object.keys(v).some((k) => !['version', 'question', 'history', 'context'].includes(k))) return null
+  if (Object.keys(v).some((k) => !['version', 'question', 'history', 'context', 'requestId'].includes(k))) return null
+  if (v.requestId !== undefined && (typeof v.requestId !== 'string' || !UUID.test(v.requestId))) return null
   const { history, context } = v
   if (!Array.isArray(history) || history.length > MAX_HISTORY) return null
   if (!history.every((h) => isObject(h) && (h.role === 'user' || h.role === 'coach') && text(MAX_ANSWER)(h.text))) return null
   if (!isObject(context) || Object.keys(context).some((k) => !CONTEXT_KEYS.includes(k))) return null
   if (JSON.stringify(context).length > MAX_CONTEXT_CHARS) return null
-  return { version: 1, question: (v.question as string).trim(), history: history.map((h) => ({ role: h.role, text: h.text })) as ChatTurn[], context }
+  const requestId = typeof v.requestId === 'string' ? { requestId: v.requestId.toLowerCase() } : {}
+  return { version: 1, question: (v.question as string).trim(), history: history.map((h) => ({ role: h.role, text: h.text })) as ChatTurn[], context, ...requestId }
 }

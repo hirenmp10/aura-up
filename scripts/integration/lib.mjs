@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 /** Every Supabase migration the clean database must have, in order. */
 export const MIGRATION_VERSIONS = [
   '20261211000001', '20261211000002', '20261211000003', '20261211000004', '20261211000005',
-  '20261211000006', '20261211000007', '20261211000008', '20261211000009', '20261211000010',
+  '20261211000006', '20261211000007', '20261211000008', '20261211000009', '20261211000010', '20261211000011',
 ]
 
 /** Parses `supabase status -o env` output (KEY="value" lines). */
