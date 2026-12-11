@@ -152,3 +152,12 @@ describe('Coach cancellation check: local pieces', () => {
     expect(read('integration/03-coach-cancellation.itest.mjs')).not.toMatch(/api\.anthropic\.com/)
   })
 })
+
+describe('Coach Stop check: documented limit', () => {
+  it('runs with a short function deadline, so a held provider call cannot outlive the test', () => {
+    const run = read('scripts/integration/run.mjs')
+    expect(Number(/FUNCTION_DEADLINE_MS = (\d+)/.exec(run)?.[1])).toBeLessThanOrEqual(10_000)
+    expect(run).toContain('AI_TIMEOUT_MS=${FUNCTION_DEADLINE_MS}')
+    expect(read('integration/03-coach-cancellation.itest.mjs')).toMatch(/does not pass that\s+\/\/ disconnect to the function/)
+  })
+})

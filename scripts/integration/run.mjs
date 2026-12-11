@@ -17,6 +17,8 @@ const PINNED_CLI = '3.6.0'
 const PROJECT_ID = 'fitnessapp-integration'
 const APP_PORT = 4173
 const STUB_PORT = 54430
+// Short provider deadline for the run: a Stop cannot reach the provider through Supabase's local gateway (see PROJECT_HANDOVER.md), so the deadline ends it.
+const FUNCTION_DEADLINE_MS = 6000
 const PORTS = [54420, 54421, 54422, 54424, 54425, 54426, STUB_PORT, APP_PORT]
 const MAIL_FALLBACK = 'http://127.0.0.1:54424'
 const preflightOnly = process.argv.includes('--preflight')
@@ -46,7 +48,7 @@ const STAGE_NAMES = [
   '4 all ten migrations applied to the clean database', '5 build the app against this stack and serve it',
   '6 serve the real Edge Functions (no AI provider configured)', '7 real Auth, sync, Coach without a provider',
   '8 restart Edge Functions pointed at a local provider stub (no outbound calls)', '9 consent, isolation and account deletion',
-  '10 stopping a Coach answer cancels the provider request',
+  '10 Coach Stop: UI ends at once, provider call ends by the deadline, no late reply',
 ]
 
 /** Runs a command to completion; output is redacted, kept in the stage log and returned. */
@@ -221,7 +223,7 @@ async function main() {
     const envFile = join(work, `functions-${name}.env`)
     writeFileSync(envFile, [
       `ALLOWED_ORIGIN=http://127.0.0.1:${APP_PORT}`,
-      ...(ai ? ['AI_ENABLED=true', 'AI_PROVIDER=anthropic', 'AI_API_KEY=synthetic-placeholder-not-a-key', 'AI_MODEL=synthetic-model', 'AI_RETRIES=0', `ANTHROPIC_BASE_URL=http://${stubHost()}:${STUB_PORT}`] : []),
+      ...(ai ? ['AI_ENABLED=true', 'AI_PROVIDER=anthropic', 'AI_API_KEY=synthetic-placeholder-not-a-key', 'AI_MODEL=synthetic-model', 'AI_RETRIES=0', `AI_TIMEOUT_MS=${FUNCTION_DEADLINE_MS}`, `ANTHROPIC_BASE_URL=http://${stubHost()}:${STUB_PORT}`] : []),
     ].join('\n'))
     functionsLog = join(logDir, `functions-${name}.log`)
     functions = background(`functions-${name}`, npxBin, ['--no-install', 'supabase', 'functions', 'serve', '--env-file', envFile, '--no-verify-jwt'])
@@ -251,7 +253,7 @@ async function main() {
   await stage('7 real Auth, sync, Coach without a provider', () => vitest('integration/01-auth-and-sync.itest.mjs'))
   await stage('8 restart Edge Functions pointed at a local provider stub (no outbound calls)', () => serveFunctions('ai', true))
   await stage('9 consent, isolation and account deletion', () => vitest('integration/02-functions-and-deletion.itest.mjs'))
-  await stage('10 stopping a Coach answer cancels the provider request', () => vitest('integration/03-coach-cancellation.itest.mjs'))
+  await stage('10 Coach Stop: UI ends at once, provider call ends by the deadline, no late reply', () => vitest('integration/03-coach-cancellation.itest.mjs'))
 }
 
 let failed = false
