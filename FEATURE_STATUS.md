@@ -27,7 +27,7 @@ Also checked by hand, on a separate local build with test data and no backend: c
 
 Integration pass against a local stand-in (real SQL and function handlers, stubbed auth, mock AI; **not Supabase**): two-device sync of a superset with a timed set, offline conflict and resolution, account isolation, account deletion, coach consent, fallback and cancel, substitution under a knee restriction, photo wording. One defect fixed: unreadable versions on the sync conflict screen. Details in `PROJECT_HANDOVER.md`.
 
-**Pending:** the same checks on a real local Supabase stack, including email verification and password reset. A manual GitHub workflow, `Integration (real Supabase stack)`, and `npm run integration` are written but have **never run**: no container runtime is installed on this machine. Run #4 of that workflow passed all nine stages on 12 December 2026 (commit `81940e6`); it has not been run locally.
+**Pending:** the same checks on a real local Supabase stack, including email verification and password reset. A manual GitHub workflow, `Integration (real Supabase stack)`, and `npm run integration` are written but have **never run**: no container runtime is installed on this machine. Run #7 of that workflow passed all ten stages on 12 December 2026 (commit `425cfd8`; Coach Stop cancels the UI at once but the provider call ends only at the function deadline, a known Supabase local-gateway limit); it has not been run locally.
 
 Latest run (11 December 2026): 322 tests in 21 files passed, type check passed, production build passed, media validator reported 59 exercises, 0 with video.
 
