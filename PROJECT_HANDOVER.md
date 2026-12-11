@@ -364,6 +364,7 @@ Since Phase 8, React, Supabase and the animation library are separate chunks, wh
 | --- | --- | --- | --- |
 | [#1](https://github.com/hirenmp10/aura-up/actions/runs/48847557501) | `a5257da` | 2 start clean Supabase stack | `[inbucket]` in `supabase/config.toml` is rejected by CLI 3.6.0; renamed to `[local_smtp]` (`264f28c`) |
 | [#2](https://github.com/hirenmp10/aura-up/actions/runs/48848091808) | `264f28c` | 4 migrations | Stack started and all ten migrations ran, but the check parsed `migration list` output wrongly; it now reads the history table from the database |
+| [#3](https://github.com/hirenmp10/aura-up/actions/runs/48848681274) | `afc5082` | 7 real Auth, sync, Coach | Stages 1-6 passed (stack, ten migrations, app build, real functions). Real sign-up, unverified-sign-in refusal and the emailed verification link all passed. The "signs in after logging out" step failed because my greeting selector also matched the exercise "Bodyweight Good Morning"; selector anchored |
 
 **First CI run:** in GitHub, Actions → "Integration (real Supabase stack)" → Run workflow. If it fails, read the "Integration check" step summary for the failed stage, then the `integration-logs` artifact.
 

@@ -2,7 +2,7 @@
 // Steps run in order and stop at the first failure (see vitest.integration.config.ts).
 import { afterAll, describe, expect, it } from 'vitest'
 import {
-  admin, callFunction, closeBrowser, coachRequest, cfg, emails, finishOnboarding, login, logout, mailbox, newProfile, rejectedSignIn,
+  GREETING, admin, callFunction, closeBrowser, coachRequest, cfg, emails, finishOnboarding, login, logout, mailbox, newProfile, rejectedSignIn,
   rowsOwnedBy, savedState, shape, signedIn, skipIntro, state, step,
 } from './helpers.mjs'
 
@@ -55,7 +55,7 @@ describe('real Auth', () => {
     await step(page, 'log out', () => logout(page))
     await step(page, 'sign in', async () => {
       await login(page, emails.a, cfg.passwordA)
-      await page.getByText(/Good (morning|afternoon|evening)/i).waitFor()
+      await page.getByText(GREETING).first().waitFor()
     })
   })
 
@@ -94,7 +94,7 @@ describe('real Auth', () => {
     })
     await step(page, 'new password accepted', async () => {
       await login(page, emails.a, cfg.passwordA2)
-      await page.getByText(/Good (morning|afternoon|evening)/i).waitFor()
+      await page.getByText(GREETING).first().waitFor()
     })
   })
 })
@@ -152,7 +152,7 @@ describe('grouped workout through real sync', () => {
     const { page } = second
     await step(page, 'sign in on the second profile', async () => {
       await login(page, emails.a, cfg.passwordA2)
-      await page.getByText(/Good (morning|afternoon|evening)/i).waitFor()
+      await page.getByText(GREETING).first().waitFor()
     })
     let remote
     await expect.poll(async () => (remote = (await savedState(page))?.state.workouts.find((w) => w.name === 'Integration circuit')), { timeout: 30_000, interval: 1000 }).toBeTruthy()

@@ -103,6 +103,9 @@ export async function openBrowser() {
   browser ??= await chromium.launch({ headless: process.env.IT_HEADED !== '1' })
   return browser
 }
+// The home greeting only. A bare /Good morning/ also matches the exercise "Bodyweight Good Morning" in today's workout.
+export const GREETING = /^Good (morning|afternoon|evening)\b/i
+
 export const closeBrowser = () => browser?.close()
 
 /** A separate browser profile: its own storage, cookies and cache. */
@@ -147,7 +150,7 @@ export async function finishOnboarding(page, name) {
   await page.locator('input[type=text], input:not([type])').first().fill(name)
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await page.getByRole('button', { name: 'Start training' }).click()
-  await page.getByText(/Good (morning|afternoon|evening)/i).waitFor()
+  await page.getByText(GREETING).first().waitFor()
 }
 
 /** The app's saved state for the signed-in account, read from the page's own storage. */
