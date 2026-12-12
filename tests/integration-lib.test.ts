@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { bare, checkMigrationList, connection, createRedactor, extractLink, MIGRATION_VERSIONS, parseEnv, summary, syntheticEmail, syntheticPassword } from '../scripts/integration/lib.mjs'
+import { bare, checkMigrationList, coachTimingSummary, FUNCTION_DEADLINE_MS, nearDeadline, promptAbort, connection, createRedactor, extractLink, MIGRATION_VERSIONS, parseEnv, summary, syntheticEmail, syntheticPassword } from '../scripts/integration/lib.mjs'
 import { validateNewPassword } from '../src/auth/validation'
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -18,10 +18,12 @@ describe('real-stack integration check: helpers (the stack itself is not needed 
 
   it('expects every migration file, in order, and spots one that is not applied', () => {
     const files = readdirSync(new URL('../supabase/migrations/', import.meta.url)).sort().map((f) => f.slice(0, 14))
+    expect(MIGRATION_VERSIONS).toHaveLength(12)
     expect(MIGRATION_VERSIONS).toEqual(files)
     const listing = `${MIGRATION_VERSIONS.join('\n')}\n`
     expect(() => checkMigrationList(listing)).not.toThrow()
     expect(() => checkMigrationList(listing.replace('20261211000010', ''))).toThrow(/20261211000010/)
+    expect(() => checkMigrationList(listing.replace('20261211000012', ''))).toThrow(/20261211000012/)
   })
 
   it('finds the action link in an email, including html-escaped ones', () => {
@@ -110,8 +112,13 @@ describe('Coach cancellation check: local pieces', () => {
       controller.abort()
       expect(await held).toBe('AbortError')
       await stub.wait('aborted', 1, 3000)
+      const closedAt = stub.times.aborted[0]
+      expect(closedAt).toBeGreaterThan(stub.times.received[0])
+      expect(closedAt).toBeLessThanOrEqual(performance.now())
       // A wait for an event that never comes ends at its limit, with the counts in the message.
       await expect(stub.wait('answered', 1, 100)).rejects.toThrow(/no "answered" event within 100 ms/)
+      await stub.wait('aborted', 1, 100)
+      expect(stub.times.aborted).toEqual([closedAt])
       // Answer mode: a normal provider reply in the shape the function's adapter parses.
       stub.setMode('answer')
       const reply = await (await fetch(url, { method: 'POST', body: '{}' })).json()
@@ -154,11 +161,39 @@ describe('Coach cancellation check: local pieces', () => {
 })
 
 describe('Coach Stop check', () => {
-  it('runs with a short function deadline, so a held provider call cannot outlive the test', () => {
+  it('requires a deadline control and rejects a deadline close even when the UI stopped immediately', () => {
+    expect(FUNCTION_DEADLINE_MS).toBe(30_000)
+    expect(nearDeadline(29_998)).toBe(true)
+    expect(nearDeadline(5000)).toBe(false)
+    expect(nearDeadline(60_000)).toBe(false)
+    const stop = { receiptToStop: 2000, stopToAbort: 3000, receiptToAbort: 5000 }
+    expect(promptAbort(stop)).toBe(true)
+    expect(promptAbort({ ...stop, stopToAbort: 3001, receiptToAbort: 5001 })).toBe(false)
+    expect(promptAbort({ ...stop, stopToUi: 50, stopToAbort: 27_998, receiptToAbort: 29_998 })).toBe(false)
+    expect(promptAbort({ ...stop, receiptToAbort: 10_000 })).toBe(false)
+    expect(promptAbort({ ...stop, stopToAbort: -1 })).toBe(false)
+    expect(promptAbort({ ...stop, receiptToStop: 0 })).toBe(false)
+    expect(promptAbort({})).toBe(false)
+  })
+
+  it('publishes only labelled deltas and a bounded RPC outcome, even on failure', () => {
+    const metrics = { control: 29_998, receiptToStop: 2010, stopToUi: 42, stopToRpc: 75, rpc: 'ok',
+      stopToAbort: 932, receiptToAbort: 2942, requestId: 'sensitive' }
+    const report = coachTimingSummary(metrics)
+    for (const ms of [29_998, 2010, 42, 75, 932, 2942]) expect(report).toContain(ms + ' ms')
+    expect(report).toContain('RPC outcome (ok)')
+    expect(report).not.toContain('sensitive')
+    const failed = coachTimingSummary({ ...metrics, stopToRpc: 'secret', rpc: 'secret' })
+    expect(failed).not.toContain('secret')
+    expect(failed).toContain('(missing) — unobserved')
+    expect(coachTimingSummary({ rpc: 'failed' })).toContain('(failed)')
+  })
+
+  it('wires the gateway deadline and timing report into the existing run', () => {
     const run = read('scripts/integration/run.mjs')
-    expect(Number(/FUNCTION_DEADLINE_MS = (\d+)/.exec(run)?.[1])).toBeLessThanOrEqual(10_000)
     expect(run).toContain('AI_TIMEOUT_MS=${FUNCTION_DEADLINE_MS}')
+    expect(run).toContain('IT_COACH_TIMINGS')
+    expect(run).toContain('coachTimingSummary')
     expect(run).not.toContain('04-hold-diagnostics')
-    expect(read('integration/03-coach-cancellation.itest.mjs')).toMatch(/does not pass that\s+\/\/ disconnect to the function/)
   })
 })

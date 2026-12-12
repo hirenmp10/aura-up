@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto'
 export const MIGRATION_VERSIONS = [
   '20261211000001', '20261211000002', '20261211000003', '20261211000004', '20261211000005',
   '20261211000006', '20261211000007', '20261211000008', '20261211000009', '20261211000010', '20261211000011',
+  '20261211000012',
 ]
 
 /** Parses `supabase status -o env` output (KEY="value" lines). */
@@ -79,6 +80,34 @@ export const bare = (url) => {
   } catch {
     return '[invalid url]'
   }
+}
+
+export const FUNCTION_DEADLINE_MS = 30_000
+
+// The stub sees receipt just after the gateway starts its timer.
+export function nearDeadline(elapsed) {
+  return Math.abs(elapsed - FUNCTION_DEADLINE_MS) <= 3000
+}
+
+export function promptAbort({ receiptToStop, stopToAbort, receiptToAbort }) {
+  return receiptToStop >= 1750 && receiptToStop <= 3000
+    && stopToAbort >= 0 && stopToAbort <= 3000 && receiptToAbort < 10_000
+}
+
+// Never interpolate arbitrary child output into the step summary. Only these
+// elapsed milliseconds and a fixed RPC outcome are safe to publish.
+export function coachTimingSummary(t) {
+  const ms = (value) => Number.isFinite(value) ? Math.round(value) + ' ms' : 'unobserved'
+  const rpc = ['ok', 'failed', 'missing'].includes(t.rpc) ? t.rpc : 'missing'
+  return [
+    '### Stage 10 Coach Stop',
+    '- No-Stop control, receipt to close (30 s deadline) — ' + ms(t.control),
+    '- Receipt to Stop — ' + ms(t.receiptToStop),
+    '- Stop to UI stopped — ' + ms(t.stopToUi),
+    '- Stop to cancellation RPC outcome (' + rpc + ') — ' + ms(t.stopToRpc),
+    '- Stop to provider close — ' + ms(t.stopToAbort),
+    '- Receipt to provider close with Stop — ' + ms(t.receiptToAbort),
+  ].join('\n')
 }
 
 /** One row per stage for the end-of-run summary. */

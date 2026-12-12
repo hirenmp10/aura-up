@@ -2,6 +2,7 @@
 // "hold" mode accepts a request and never answers, so a test can cancel it. "answer" mode replies at once.
 // Tests wait on events (received, aborted, answered), never on fixed sleeps.
 import { createServer } from 'node:http'
+import { performance } from 'node:perf_hooks'
 
 export const STUB_ANSWER = 'Synthetic stub answer: keep sessions short and enjoyable.'
 
@@ -14,11 +15,14 @@ const message = () => ({
 export function createProviderStub({ holdLimitMs = 60_000 } = {}) {
   let mode = 'hold'
   const count = { received: 0, aborted: 0, answered: 0, expired: 0 }
+  // Capture when the event happens, even if the test is awaiting the UI or an RPC.
+  const times = { received: [], aborted: [], answered: [], expired: [] }
   const waiting = []
   const sockets = new Set()
   const timers = new Set()
 
   const bump = (name) => {
+    times[name].push(performance.now())
     count[name]++
     for (const w of [...waiting]) if (w.name === name && count[name] >= w.n) { waiting.splice(waiting.indexOf(w), 1); clearTimeout(w.timer); w.resolve(count[name]) }
   }
@@ -45,7 +49,7 @@ export function createProviderStub({ holdLimitMs = 60_000 } = {}) {
   server.on('connection', (s) => { sockets.add(s); s.on('close', () => sockets.delete(s)) })
 
   return {
-    count,
+    count, times,
     setMode: (m) => { mode = m },
     /** Resolves when `name` has happened `n` times in total; rejects after `ms`. */
     wait(name, n = 1, ms = 15_000) {
