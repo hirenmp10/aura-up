@@ -27,13 +27,27 @@ Also checked by hand, on a separate local build with test data and no backend: c
 
 Integration pass against a local stand-in (real SQL and function handlers, stubbed auth, mock AI; **not Supabase**): two-device sync of a superset with a timed set, offline conflict and resolution, account isolation, account deletion, coach consent, fallback and cancel, substitution under a knee restriction, photo wording. One defect fixed: unreadable versions on the sync conflict screen. Details in `PROJECT_HANDOVER.md`.
 
+### Current Coach Stop verification on `work`
+
+[AuraUp integration run #13](https://github.com/hirenmp10/aura-up/actions/runs/49019409307) **passed on attempt 1 in 3m 14s**. CI tested `5d9babbead93139808fa93a63bcb0de293b80ca9` on `verify/coach-stop-5d9babb` using a disposable real Supabase stack, synthetic accounts and a local provider stub. Stage 4 confirmed all 12 migrations on a clean database.
+
+**Stage 10 passed.** The timings below are assertion bounds. Exact measurements were unavailable.
+
+- The authenticated owner’s `ai_cancel_own_request` RPC succeeded. A second account using the same request ID could neither block nor cancel the owner’s request.
+- The stub recorded one abort, zero answers and zero expirations for the stopped request. It observed the abort within 3 seconds of Stop and under 10 seconds from receipt. The no-Stop control closed 27–33 seconds after receipt against a 30-second deadline.
+- The UI stopped showing the loading indicator and displayed “Stopped.” within 3 seconds. No late reply appeared or was saved. The next message succeeded.
+
+Verification on hosted Supabase and with a live AI provider remains pending.
+
+### Earlier verification
+
 Earlier CI result (12 December 2026) — run #7 passed all ten stages at `425cfd8`.
 
 [AuraUp integration run #11](https://github.com/hirenmp10/aura-up/actions/runs/48956066034) **passed on attempt 1** on `main` at `2aea2c01ee5d9d97a722c742359ad61b37d4b857`. Stage 4 confirmed all 11 migrations in the clean database’s migration history.
 
 **Stage 10 — Coach Stop.** Within 3 seconds of pressing Stop, loading ended and “Stopped.” appeared. The local provider stub recorded one aborted request, zero answers and zero expirations. No late reply appeared or was saved. The next message succeeded.
 
-The provider deadline was 6 seconds. The test allowed 20 seconds to observe the disconnect. Exact timing was unavailable, so the result cannot distinguish a disconnect immediately after Stop from one at the deadline. **Immediate provider cancellation remains unverified.**
+The provider deadline was 6 seconds. The test allowed 20 seconds to observe the disconnect. Without exact timing, run #11 could not distinguish a disconnect immediately after Stop from one at the deadline.
 
 Earlier local checks (11 December 2026): 322 tests in 21 files passed, type check passed, production build passed, media validator reported 59 exercises, 0 with video.
 
@@ -45,7 +59,7 @@ Earlier local checks (11 December 2026): 322 tests in 21 files passed, type chec
 
 ## Awaiting live integration
 
-- Hosted Supabase deployment of all 11 migrations
+- Hosted Supabase deployment of all 12 migrations
 - Hosted Edge Functions (CI exercised both functions on local Supabase)
 - External AI provider
 - Exercise videos: none exist yet

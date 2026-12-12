@@ -178,7 +178,9 @@ Coach screen → ai.ts (safety, offline rules) → aiGateway.ts → Edge Functio
 
 Request order: authenticate → validate → consent → safety screen → reserve quota → call provider → validate and filter the answer. Safety topics never reach the model.
 
-Only temporary failures (network, 408, 429, 5xx) are retried, on the configured model. A refusal is returned as one: never retried, reworded or sent to another model or provider. There is no fallback model. Stop requests cancellation. The provider call may continue until the configured deadline. Output tokens are held while a request is in flight so parallel requests can't overshoot a budget. The offline rules answer whatever they can, so the AI only gets open questions. Any failure shows the offline answer with the reason.
+Only temporary failures (network, 408, 429, 5xx) are retried, on the configured model. A refusal is returned as one: never retried, reworded or sent to another model or provider. There is no fallback model. Output tokens are held while a request is in flight so parallel requests can't overshoot a budget. The offline rules answer whatever they can, so the AI only gets open questions. Any failure shows the offline answer with the reason.
+
+Stop ends loading and calls the authenticated `ai_cancel_own_request` RPC independently of the busy `coach` function. The function polls the owner’s cancellation flag and aborts the provider request. The deadline still limits the call if the cancellation signal fails.
 
 ### Environment variables (server only)
 
@@ -202,7 +204,7 @@ Set with `supabase secrets set`. Never prefix them with `VITE_` or put them in `
 
 1. Apply all migrations.
 2. Choose a provider and model, review its data-processing and retention terms, and set a spending limit in its console.
-3. `supabase secrets set ...`, then `supabase functions deploy coach`. Confirm your platform passes client disconnects through to the function.
+3. `supabase secrets set ...`, then `supabase functions deploy coach`. Verify that the owner RPC cancels the provider request before the deadline on the hosted stack.
 4. Schedule `select public.ai_purge_expired();` daily (pg_cron).
 5. Sign in, allow the AI under Coach → Privacy, and test with real requests, including safety and injection prompts, before offering it to anyone.
 
@@ -239,8 +241,9 @@ Weekly reports (`engine/report.ts`, shown under Progress → Insights) are calcu
 | `20261211000009_user_records.sql` | `user_records` (templates, custom exercises, scheduled workouts, measurements, goals, soreness, challenge picks); lets logged sets reference custom exercises |
 | `20261211000010_set_grouping.sql` | `exercise_sets.linked`, so history keeps supersets and circuits. Apply it before syncing with this version: set uploads fail without the column |
 | `20261211000011_ai_request_cancel.sql` | Tracks Coach cancellation requests by request ID |
+| `20261211000012_ai_cancel_own_request.sql` | Adds the authenticated owner’s Stop RPC and coordinates registration and cancellation per owner |
 
-Apply all 11 migrations in order. CI verified them on a clean local Supabase database. Hosted deployment is pending.
+Apply all 12 migrations in order. CI verified them on a clean local Supabase database. Hosted deployment is pending.
 
 Synced: profile and preferences, logs, workouts and feedback, check-ins (`recovery_logs`), weekly plans (`workout_plans`), recommendations and their history (`training_adjustments`), coach conversations, memory, decisions and saved reports. Written from the app but not read back: `personal_records`, `achievements`, `daily_activity_summaries`.
 
@@ -309,7 +312,7 @@ Since Phase 8, React, Supabase and the animation library are separate chunks, wh
 
 `tests/data-quality.test.ts` checks duplicates, impossible values, calories against macros, portion weights, allergens implied by ingredients and diet class. It checks consistency only: **nutrient values remain unverified**, and the app labels them so.
 
-## Last verification (11 December 2026)
+## Earlier local verification (11 December 2026)
 
 | Check | Result |
 | --- | --- |
@@ -324,13 +327,29 @@ Since Phase 8, React, Supabase and the animation library are separate chunks, wh
 
 ## Real-stack integration check
 
+### Current Coach Stop verification on `work`
+
+[AuraUp integration run #13](https://github.com/hirenmp10/aura-up/actions/runs/49019409307) **passed on attempt 1 in 3m 14s**. CI tested `5d9babbead93139808fa93a63bcb0de293b80ca9` on `verify/coach-stop-5d9babb` using a disposable real Supabase stack, synthetic accounts and a local provider stub. Stage 4 confirmed all 12 migrations on a clean database.
+
+**Stage 10 passed.** The timings below are assertion bounds. Exact measurements were unavailable.
+
+- The authenticated owner’s `ai_cancel_own_request` RPC succeeded. A second account using the same request ID could neither block nor cancel the owner’s request.
+- The stub recorded one abort, zero answers and zero expirations for the stopped request. It observed the abort within 3 seconds of Stop and under 10 seconds from receipt. The no-Stop control closed 27–33 seconds after receipt against a 30-second deadline.
+- The UI stopped showing the loading indicator and displayed “Stopped.” within 3 seconds. No late reply appeared or was saved. The next message succeeded.
+
+Verification on hosted Supabase and with a live AI provider remains pending.
+
+### Earlier verification
+
 [AuraUp integration run #11](https://github.com/hirenmp10/aura-up/actions/runs/48956066034) **passed on attempt 1** on `main` at `2aea2c01ee5d9d97a722c742359ad61b37d4b857`. Stage 4 confirmed all 11 migrations in the clean database’s migration history.
 
 **Stage 10 — Coach Stop.** Within 3 seconds of pressing Stop, loading ended and “Stopped.” appeared. The local provider stub recorded one aborted request, zero answers and zero expirations. No late reply appeared or was saved. The next message succeeded.
 
-The provider deadline was 6 seconds. The test allowed 20 seconds to observe the disconnect. Exact timing was unavailable, so the result cannot distinguish a disconnect immediately after Stop from one at the deadline. **Immediate provider cancellation remains unverified.**
+The provider deadline was 6 seconds. The test allowed 20 seconds to observe the disconnect. Without exact timing, run #11 could not distinguish a disconnect immediately after Stop from one at the deadline.
 
 **Earlier CI results (12 December 2026).** Run [#7](https://github.com/hirenmp10/aura-up/actions/runs/48855528504) on commit `425cfd8` passed all ten stages (2m 54s); run [#4](https://github.com/hirenmp10/aura-up/actions/runs/48850038650) first passed the original nine. It could not run on the original development machine (no Docker), so it has only run on GitHub's Linux runner. Runs #1-#3 failed on config and selector mistakes, listed below.
+
+### Workflow and stages
 
 - **Workflow:** `Integration (real Supabase stack)`, file `.github/workflows/integration.yml`. Manual only (`workflow_dispatch`); no secrets, no hosted project, no AI key. Runs on `ubuntu-24.04`, Node 22.12.0.
 - **Local command:** `npm run integration` (needs Docker, `npm ci` and `npx playwright install chromium`). `npm run integration:preflight` only checks prerequisites and names what is missing.
@@ -342,20 +361,19 @@ The provider deadline was 6 seconds. The test allowed 20 seconds to observe the 
 | 1 prerequisites | Node, pinned CLI, `docker info`, Chromium, free ports. Fails naming the missing piece and the fix |
 | 2 start | Removes any old stack of this project, then `supabase start` on a clean database |
 | 3 connection | URLs and keys read from `supabase status -o env` at run time; nothing is hard-coded |
-| 4 migrations | All 11 migrations applied (versions read from `supabase_migrations.schema_migrations` in the database container), then Auth, REST and the test inbox answer |
+| 4 migrations | All 12 migrations applied (versions read from `supabase_migrations.schema_migrations` in the database container), then Auth, REST and the test inbox answer |
 | 5 app | Builds the app against this stack into a temporary folder and serves it on 4173 (not 5173) |
 | 6 functions | Real `supabase functions serve`, no AI settings. Ready only when both functions return their own 401 |
 | 7 journey | Sign up; unverified sign-in refused; open the emailed verification link; onboarding; log out and in; request a reset and open the emailed link; set a new password; old rejected, new accepted (API and UI); grouped workout with a timed set saved; rows read back from the real database (`exercise_sets.linked`); second browser profile shows the same order, grouping and seconds and "Superset A" in history; Coach with no token, bad token and no provider (503 `not_configured`); offline fallback |
 | 8 restart | Functions restart with a placeholder provider aimed at a closed local port, so no request can leave the machine |
 | 9 functions | Coach without consent (403), with consent (reaches the provider step and fails there with 502), after withdrawal (403), consent not shared between accounts; B cannot read, write or delete A's rows; account function needs token, `DELETE` and the right password and ignores a supplied user id; A deleted completely; B's rows intact and readable; B then removed |
-| 10 Coach Stop | Loading ends within 3 seconds, the stub observes a disconnect within its 20-second window, no late reply appears or persists, and the next message succeeds |
+| 10 Coach Stop | Compare the owner RPC’s effect on the held request with a no-Stop deadline control. Check account isolation, UI feedback, late replies and the next message |
 
 - **Diagnosing a failure:** the console and `integration-logs/run.log` name the failed stage and show the last output of that stage. Browser steps add the page address (without query) and the first 500 characters of visible text. `integration-logs/*.log` hold the Supabase, app and function output. Everything is redacted.
 - **Secrets:** passwords are random per run and held in memory and in a temporary folder that is deleted afterwards. Passwords, keys, JWTs, `token=`/`code=` link parameters and email links are redacted from every log line and from the summary (unit-tested in `tests/integration-lib.test.ts`). The workflow uploads only the redacted logs and `summary.md`: no traces, videos or screenshots. Email links are only ever passed to the browser.
 - **Cleanup:** the orchestrator always stops its child processes, runs `supabase stop --no-backup` for its project id and deletes its temporary folder; the workflow repeats the stop in an `always()` step.
 - **Earlier timing measurements.** The stub observed a disconnect 29,992 ms after Stop in run #6 (30-second deadline) and 5,991 ms after Stop in run #7 (6-second deadline).
-- **Immediate provider cancellation: UNVERIFIED.** Migration 11 and the code that goes with it (the browser sends a cancel with a request id, the function polls a flag once a second and aborts the provider call) are implemented and covered by unit and in-memory SQL tests (`tests/ai-stop.test.ts`), but they could not be verified end to end. Runs [#8](https://github.com/hirenmp10/aura-up/actions/runs/48857410346), [#9](https://github.com/hirenmp10/aura-up/actions/runs/48858260003) and [#10](https://github.com/hirenmp10/aura-up/actions/runs/48859790676) showed why: on the local Supabase stack (`supabase functions serve`, CLI 3.6.0, edge runtime 1.81.0, `policy = "oneshot"`) the `coach` function handles **one request at a time**. While the stub held one request, every other request to `coach` waited until the held call ended at the 30 s deadline, whichever account, session or method it used (run #10: GETs from the holder's two sessions and from another account, and cancels from the holder and from another account, all timed out at 8 s while the stub still held the request; the provider connection then closed at 29,998 ms and 29,999 ms, the deadline, and the held request returned 504). The delay follows the function, not the session, the account or the holder, so the Stop button's cancel request queues behind the call it should cancel. Whether a hosted Supabase project behaves the same is unknown. `04-hold-diagnostics.itest.mjs` is kept, not wired into the workflow, as the experiment that produced these numbers. Do not call Stop "cancels the provider call" until this is verified on hosted Supabase or a runtime that serves concurrent requests.
-- **Not covered:** immediate cancellation of the provider call on Stop, a real AI answer, hosted Supabase, email delivery to real addresses.
+- **Earlier cancellation path (migration 11).** The browser sent Stop to the same `coach` function that was waiting for the provider. Runs [#8](https://github.com/hirenmp10/aura-up/actions/runs/48857410346), [#9](https://github.com/hirenmp10/aura-up/actions/runs/48858260003) and [#10](https://github.com/hirenmp10/aura-up/actions/runs/48859790676) showed that on the local Supabase stack (`supabase functions serve`, CLI 3.6.0, edge runtime 1.81.0, `policy = "oneshot"`) the `coach` function handled **one request at a time**. While the stub held one request, every other request to `coach` waited until the held call ended at the 30 s deadline, whichever account, session or method it used (run #10: GETs from the holder's two sessions and from another account, and cancels from the holder and from another account, all timed out at 8 s while the stub still held the request; the provider connection then closed at 29,998 ms and 29,999 ms, the deadline, and the held request returned 504). The cancel request queued behind the call it was meant to cancel. The repository retains `04-hold-diagnostics.itest.mjs` separately from the workflow. Migration 12 lets Stop bypass that queue.
 
 **Earlier checks on the original development machine (no Docker)**
 
@@ -381,9 +399,11 @@ The provider deadline was 6 seconds. The test allowed 20 seconds to observe the 
 | [#9](https://github.com/hirenmp10/aura-up/actions/runs/48858260003) | `d054ae4` | 10 Coach Stop | Sequential probes: the holder's calls failed after waiting about 30 s, another account's call succeeded only after the hold had ended |
 | [#10](https://github.com/hirenmp10/aura-up/actions/runs/48859790676) | `2b8eee7` | 11 Coach Stop (and a diagnostic stage 10 that passed) | Concurrent probes from three sessions: all blocked until the deadline; held request ended with 504 at about 30.3 s; Stop did not reach the provider before the deadline. Stage 11 then failed as expected |
 | [#4](https://github.com/hirenmp10/aura-up/actions/runs/48850038650) | `81940e6` | none: **passed** | All nine stages passed: 13 browser and API steps in stage 7 and the consent, isolation and account-deletion steps in stage 9. The run log was checked for JWTs, key strings, link tokens and bearer values: none |
-| [#11](https://github.com/hirenmp10/aura-up/actions/runs/48956066034) | `2aea2c0` | None (passed) | Attempt 1 passed all ten stages. See the Stage 10 observations above. |
+| [#11](https://github.com/hirenmp10/aura-up/actions/runs/48956066034) | `2aea2c0` | None (passed) | Attempt 1 passed all ten stages. See the earlier Stage 10 observations for run #11. |
+| #12 | `dcf5676` | 2 start clean Supabase stack | The inbox could not bind host port 54424. Stages 3–10 were skipped. |
+| [#13](https://github.com/hirenmp10/aura-up/actions/runs/49019409307) | `5d9babb` | None (passed) | Attempt 1 verified all 12 migrations and Coach Stop before the deadline with the local stub. |
 
-**Still not covered:** immediate provider cancellation on Stop (unverified, see above; the function deadline bounds it), a real AI answer, hosted Supabase, delivery to real email addresses. GitHub warns the workflow's actions run on a deprecated Node 20 runtime; bump `actions/*` when v5 tags are chosen.
+**Pending live checks** include hosted Supabase, cancellation and answers with a live AI provider, and delivery to real email addresses. GitHub warns that the workflow actions target the deprecated Node 20 runtime. Review the `actions/*` versions before upgrading.
 
 **Manual CI run:** in GitHub, Actions → "Integration (real Supabase stack)" → Run workflow. If it fails, read the "Integration check" step summary for the failed stage, then the `integration-logs` artifact.
 
@@ -432,7 +452,7 @@ Point a separate build at it with `VITE_SUPABASE_URL` and the anon key that `sta
 ## Still needs live verification
 
 **Supabase** (throwaway project)
-- [ ] Apply all 11 migrations; confirm `exercise_sets.linked` exists
+- [ ] Apply all 12 migrations and confirm `exercise_sets.linked` exists
 - [ ] Sign-up, email confirmation, password reset
 - [ ] Two devices: sync a superset, a custom exercise with its details, and a conflict
 - [ ] Row level security with two real accounts
@@ -454,7 +474,7 @@ Point a separate build at it with `VITE_SUPABASE_URL` and the anon key that `sta
 ## Deployment checklist
 
 1. `npm run fetch-model`, `npm test`, `npm run build`.
-2. Create the Supabase project; apply all 11 migrations (back up first if it holds data).
+2. Create the Supabase project and apply all 12 migrations (back up first if it holds data).
 3. Set `ALLOWED_ORIGIN`; deploy the `account` function, and `coach` only if using AI.
 4. Schedule `select public.ai_purge_expired();` daily (trims old messages, usage and deletion records).
 5. Host `dist/` over HTTPS, serving `index.html` for unknown paths and `sw.js` without long caching.
@@ -464,7 +484,7 @@ Point a separate build at it with `VITE_SUPABASE_URL` and the anon key that `sta
 ## Supabase setup
 
 1. Create a new project used only for this app.
-2. Run the 11 migrations in order (SQL editor, or `supabase db push`).
+2. Run the 12 migrations in order (SQL editor, or `supabase db push`).
 3. Copy `.env.example` to `.env.local`; set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (never the service-role key).
 4. In Auth settings add your app URL to the redirect URLs.
 5. Restart `npm run dev`.
@@ -494,7 +514,7 @@ Point a separate build at it with `VITE_SUPABASE_URL` and the anon key that `sta
 - Installation and offline launch have been checked in desktop Chromium only.
 - Safety screening is English keyword matching. It can miss phrasing or flag harmless questions; it is not a guarantee, and a connected model must be tested before use.
 - Offline, the coach understands a limited set of questions, follow-ups and food names.
-- AI answers are not streamed. Stop ends loading, but the provider may keep processing until the deadline and bill for tokens used.
+- AI answers are not streamed. A live provider may continue processing or bill for tokens after the connection closes. Its behaviour on Stop remains unverified.
 - If saving a consent withdrawal to the server fails, the device still stops sending, and the app says so.
 - Account deletion does not erase copies already exported or kept on other signed-out devices.
 - Custom exercises are checked against limits only once the user fills in their details, which are self-reported. They are offered as substitutes by muscle; the plan generator never picks them.
