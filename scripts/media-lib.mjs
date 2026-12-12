@@ -65,6 +65,17 @@ export function buildManifest(exercises, poses, files = {}, previous = null) {
       if (error) problems.push(`${e.id} ${view}: ${error}`)
       else entry[field] = mediaPath(e.id, view, file.extension)
     }
+    // Single clips use the original status. Once views have separate reviews,
+    // a missing or invalid review never inherits approval from the other view.
+    if (old.viewStatus || (entry.frontVideo && entry.sideVideo)) {
+      entry.viewStatus = {}
+      for (const view of ['front', 'side']) {
+        const field = VIEWS[view]
+        if (!entry[field]) continue
+        const status = old.viewStatus ? old.viewStatus[view] : old[field] === entry[field] && old.verificationStatus
+        entry.viewStatus[view] = STATUSES.includes(status) ? status : 'unverified'
+      }
+    }
     if (entry.frontVideo || entry.sideVideo) {
       if (!SOURCES.includes(entry.mediaSource)) problems.push(`${e.id}: set mediaSource (${SOURCES.join(', ')})`)
       if (!entry.license) problems.push(`${e.id}: record the licence before the video can be shown`)
@@ -77,15 +88,19 @@ export function buildManifest(exercises, poses, files = {}, previous = null) {
   return { manifest: { version: 1, mediaRoot: 'public/', exercises: entries }, problems }
 }
 
-/** What the app may play: real files with a known source and licence that weren't rejected. */
+/** What the app may play: real files with a known source and licence and explicit approval. */
 export function appIndex(manifest) {
   const out = {}
   for (const e of manifest.exercises) {
-    if (!(e.frontVideo || e.sideVideo) || !e.license || !SOURCES.includes(e.mediaSource) || e.verificationStatus === 'rejected') continue
+    if (!e.license || !SOURCES.includes(e.mediaSource)) continue
+    const approved = (view) => (e.viewStatus ? e.viewStatus[view] : e.verificationStatus) === 'verified'
+    const front = approved('front') && e.frontVideo
+    const side = approved('side') && e.sideVideo
+    if (!front && !side) continue
     const url = (p) => (p ? `/${p}` : undefined)
     out[e.exerciseId] = {
-      frontViewUrl: url(e.frontVideo), sideViewUrl: url(e.sideVideo), thumbnailUrl: url(e.thumbnail),
-      source: e.mediaSource, verification: e.verificationStatus,
+      frontViewUrl: url(front), sideViewUrl: url(side), thumbnailUrl: url(e.thumbnail),
+      source: e.mediaSource, verification: 'verified',
     }
   }
   return out

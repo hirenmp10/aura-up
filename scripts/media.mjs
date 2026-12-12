@@ -54,7 +54,14 @@ if (command === 'import') {
     if (option('source')) entry.mediaSource = option('source')
     if (option('license')) entry.license = option('license')
     // New footage has not been checked yet.
-    if (view !== 'thumbnail') entry.verificationStatus = 'unverified'
+    if (view !== 'thumbnail') {
+      const other = view === 'front' ? 'side' : 'front'
+      if (entry.viewStatus || entry[VIEWS[other]]) {
+        entry.viewStatus ??= { [other]: entry.verificationStatus }
+        entry.viewStatus[view] = 'unverified'
+      }
+      entry.verificationStatus = 'unverified'
+    }
   }
 }
 

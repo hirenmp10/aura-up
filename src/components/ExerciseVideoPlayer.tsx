@@ -74,7 +74,7 @@ export function ExerciseVideoPlayer({ media, title }: { media?: ExerciseMedia; t
         </div>
       )}
       <figcaption className="mt-1 text-xs text-fog">
-        {media?.source === 'ai_generated' ? 'AI-generated demonstration' : 'Demonstration video'} · {media?.verification === 'verified' ? 'Professionally verified' : 'Not yet verified'}
+        {media?.source === 'ai_generated' ? 'AI-generated demonstration' : 'Demonstration video'} · Professionally verified
       </figcaption>
     </figure>
   )
