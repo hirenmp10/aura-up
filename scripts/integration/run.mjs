@@ -6,19 +6,17 @@ import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import net from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { APP_PORT, STACK_PORTS, STUB_PORT, checkHostPort, startupPortConflict } from './ports.mjs'
 import { checkMigrationList, coachTimingSummary, FUNCTION_DEADLINE_MS, connection, createRedactor, parseEnv, summary, syntheticEmail, syntheticPassword } from './lib.mjs'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const PINNED_CLI = '3.6.0'
 const PROJECT_ID = 'fitnessapp-integration'
-const APP_PORT = 4173
-const STUB_PORT = 54430
-const PORTS = [54420, 54421, 54422, 54424, 54425, 54426, STUB_PORT, APP_PORT]
-const MAIL_FALLBACK = 'http://127.0.0.1:54424'
+const MAIL_FALLBACK = `http://127.0.0.1:${STACK_PORTS['Mailpit inbox']}`
+const portProblems = []
 const preflightOnly = process.argv.includes('--preflight')
 const logDir = join(root, 'integration-logs')
 const work = mkdtempSync(join(tmpdir(), 'fitnessapp-it-'))
@@ -105,11 +103,6 @@ async function stage(name, fn) {
   log(`ok (${entry.seconds.toFixed(1)} s)`)
 }
 
-const portFree = (port) => new Promise((resolve) => {
-  const probe = net.createServer().once('error', () => resolve(false)).once('listening', () => probe.close(() => resolve(true)))
-  probe.listen(port, '127.0.0.1')
-})
-
 async function waitFor(what, check, { seconds = 120, every = 1000 } = {}) {
   const until = Date.now() + seconds * 1000
   let last = ''
@@ -147,7 +140,11 @@ function preflight() {
 async function main() {
   await stage('1 prerequisites', async () => {
     const problems = preflight()
-    for (const p of PORTS) if (!(await portFree(p))) problems.push(`Port ${p} is in use. Stop what is using it (this run needs ${PORTS.join(', ')}).`)
+    for (const [service, port] of Object.entries({ ...STACK_PORTS, 'Provider stub': STUB_PORT, 'Vite preview': APP_PORT })) {
+      const problem = await checkHostPort(service, port)
+      if (problem) portProblems.push(problem)
+    }
+    problems.push(...portProblems)
     if (problems.length) throw new Error(`\n- ${problems.join('\n- ')}`)
   })
   if (preflightOnly) return log('\nPreflight passed.')
@@ -163,7 +160,11 @@ async function main() {
     started = true
     const r = supabase(['start'], { timeout: 900_000 })
     log(r.out.split('\n').slice(-12).join('\n'))
-    if (!r.ok) throw new Error('"supabase start" failed. See the output above.')
+    if (!r.ok) {
+      const problem = startupPortConflict(r.out)
+      if (problem) portProblems.push(problem)
+      throw new Error(problem ?? '"supabase start" failed. See the output above.')
+    }
   })
 
   await stage('3 read connection details from the running stack', async () => {
@@ -282,7 +283,7 @@ try {
   if (started && !preflightOnly) exec(npxBin, ['--no-install', 'supabase', 'stop', '--no-backup', '--project-id', 'fitnessapp-integration'], { timeout: 180_000 })
   rmSync(work, { recursive: true, force: true })
   if (!preflightOnly) for (const n of STAGE_NAMES) if (!stages.some((s) => s.name === n)) stages.push({ name: n, status: 'skipped' })
-  const table = redact(summary(stages) + timings)
+  const table = redact([summary(stages), ...portProblems].join('\n\n') + timings)
   log(`\n${table}\n`)
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Integration run\n\n${table}\n`)
   writeFileSync(join(logDir, 'summary.md'), `${table}\n`)

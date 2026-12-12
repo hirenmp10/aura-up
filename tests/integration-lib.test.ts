@@ -1,5 +1,8 @@
+import { once } from 'node:events'
 import { readdirSync, readFileSync } from 'node:fs'
+import { createServer, type AddressInfo } from 'node:net'
 import { describe, expect, it } from 'vitest'
+import { APP_PORT, STACK_PORTS, STUB_PORT, checkHostPort, startupPortConflict } from '../scripts/integration/ports.mjs'
 import { bare, checkMigrationList, coachTimingSummary, FUNCTION_DEADLINE_MS, nearDeadline, promptAbort, connection, createRedactor, extractLink, MIGRATION_VERSIONS, parseEnv, summary, syntheticEmail, syntheticPassword } from '../scripts/integration/lib.mjs'
 import { validateNewPassword } from '../src/auth/validation'
 
@@ -83,12 +86,35 @@ describe('real-stack integration check: configuration', () => {
 
   it('uses ports that leave the app on 5173 alone, and only the project\'s own stack', () => {
     const config = read('supabase/config.toml')
-    const ports = [...config.matchAll(/^(?:port|shadow_port) = (\d+)/gm)].map((m) => Number(m[1]))
-    expect(ports.length).toBeGreaterThan(2)
-    expect(ports).not.toContain(5173)
+    const ports = [...config.matchAll(/^(?:port|shadow_port|smtp_port|pop3_port) = (\d+)/gm)].map((m) => Number(m[1]))
+    expect(ports.sort()).toEqual(Object.values(STACK_PORTS).sort())
+    const inbox = config.split('[local_smtp]')[1].split('[')[0]
+    expect(Number(inbox.match(/^port = (\d+)/m)?.[1])).toBe(STACK_PORTS['Mailpit inbox'])
+    const all = [...ports, APP_PORT, STUB_PORT]
+    expect(new Set(all).size).toBe(all.length)
+    expect(all).not.toContain(5173)
     expect(config).toContain('http://127.0.0.1:4173')
     expect(config).toMatch(/enable_confirmations = true/)
     expect(read('scripts/integration/run.mjs')).not.toMatch(/5173/)
+  })
+
+  it('detects a conflicting inbox listener across IPv4 interfaces and releases the probe', async () => {
+    const listener = createServer().listen(0, process.platform === 'linux' ? '127.0.0.2' : '127.0.0.1')
+    await once(listener, 'listening')
+    const port = (listener.address() as AddressInfo).port
+    try {
+      expect(await checkHostPort('Mailpit inbox', port)).toBe(`Mailpit inbox cannot bind host port ${port}/tcp on 0.0.0.0 (EADDRINUSE).`)
+    } finally {
+      await new Promise<void>((resolve) => listener.close(() => resolve()))
+    }
+    expect(await checkHostPort('Mailpit inbox', port)).toBeNull()
+    expect(await checkHostPort('Mailpit inbox', port)).toBeNull()
+  })
+
+  it('names the published service and host port when Docker reports a conflict after preflight', () => {
+    const error = 'failed to bind host port for 0.0.0.0:54424:172.18.0.5:8025/tcp: address already in use'
+    expect(startupPortConflict(error)).toBe('Mailpit inbox could not bind host port 54424/tcp during Supabase startup.')
+    expect(startupPortConflict('inbox 54424\nfailed to bind host port 60000: address already in use')).toBeUndefined()
   })
 
   it('keeps log output out of version control and out of unredacted uploads', () => {
