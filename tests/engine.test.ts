@@ -247,6 +247,36 @@ describe('progressive overload', () => {
   })
 })
 
+describe('one set fewer this week', () => {
+  const rated = (daysAgo: number, fatigue: number, difficulty: number) =>
+    log(addDays(MONDAY, -daysAgo), 'bench', 40, 10, { ...good, fatigue, difficulty })
+  const volume = (...workouts: WorkoutLog[]) =>
+    recommendations(input({}, { workouts }), undefined).find((r) => r.kind === 'volume')
+
+  it('names fatigue alone at its threshold using only recent rated workouts', () => {
+    const suggestion = volume(
+      rated(0, 5, 2), rated(13, 3, 2), rated(14, 1, 5),
+      { ...rated(2, 1, 5), demo: true }, { ...rated(1, 1, 5), feedback: undefined },
+    )
+    expect(suggestion?.why).toBe('Your fatigue averaged 4 out of 5 across your last two rated workouts.')
+  })
+
+  it('names difficulty alone at its threshold', () => {
+    expect(volume(rated(3, 2, 4), rated(0, 2, 5))?.why)
+      .toBe('Your difficulty averaged 4.5 out of 5 across your last two rated workouts.')
+  })
+
+  it('reports both averages from the last three ratings, rounding only for display', () => {
+    expect(volume(rated(4, 1, 1), rated(2, 4, 4), rated(1, 4, 5), rated(0, 5, 5))?.why)
+      .toBe('Your fatigue averaged 4.3 out of 5 and difficulty averaged 4.7 out of 5 across your last three rated workouts.')
+  })
+
+  it('requires at least two ratings and at least one high average', () => {
+    expect(volume(rated(0, 5, 5))).toBeUndefined()
+    expect(volume(rated(2, 3, 4), rated(1, 3, 4), rated(0, 5, 5))).toBeUndefined()
+  })
+})
+
 describe('progress calculations', () => {
   it('reports nothing invented for empty history', () => {
     expect(weeklyComparison([], MONDAY).every((r) => r.changePct === null && r.current === 0)).toBe(true)

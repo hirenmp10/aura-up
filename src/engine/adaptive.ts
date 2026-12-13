@@ -98,10 +98,20 @@ export function recommendations(input: TrainingInput, plan: WeekPlan | undefined
   }
 
   const rated = workouts.filter((w) => w.feedback && w.date >= addDays(today, -13)).slice(-3)
-  const avg = (pickValue: (w: WorkoutLog) => number) => rated.reduce((a, w) => a + pickValue(w), 0) / rated.length
-  const tired = rated.length >= 2 && (avg((w) => w.feedback!.fatigue) >= 4 || avg((w) => w.feedback!.difficulty) >= 4.5)
+  const highRatings: string[] = []
+  if (rated.length >= 2) {
+    const average = (metric: 'fatigue' | 'difficulty') => rated.reduce((sum, w) => sum + w.feedback![metric], 0) / rated.length
+    const fatigue = average('fatigue')
+    const difficulty = average('difficulty')
+    if (fatigue >= 4) highRatings.push(`fatigue averaged ${Math.round(fatigue * 10) / 10} out of 5`)
+    if (difficulty >= 4.5) highRatings.push(`difficulty averaged ${Math.round(difficulty * 10) / 10} out of 5`)
+  }
+  const tired = highRatings.length > 0
   if (tired) {
-    out.push({ key: `volume-down:${rated.at(-1)!.id}`, kind: 'volume', setsDelta: -1, title: 'Do one set fewer this week', why: `Your last ${rated.length} rated workouts reported high fatigue or difficulty. Less volume gives you room to recover.` })
+    out.push({
+      key: `volume-down:${rated.at(-1)!.id}`, kind: 'volume', setsDelta: -1, title: 'Do one set fewer this week',
+      why: `Your ${highRatings.join(' and ')} across your last ${rated.length === 2 ? 'two' : 'three'} rated workouts.`,
+    })
   }
 
   const exerciseIds = [...new Set(workouts.slice(-6).flatMap((w) => w.exercises.map((e) => e.exerciseId)))].filter(exerciseById)

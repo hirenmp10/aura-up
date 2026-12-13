@@ -46,6 +46,19 @@ describe('recommendation decisions', () => {
     expect(again.adjustments.filter((a) => a.kind === 'overload').map((a) => a.status)).toEqual(['rejected'])
   })
 
+  it('refreshes only the wording of a saved pending volume suggestion', () => {
+    const d = withEvidence()
+    d.workouts = d.workouts.map((w, i) => ({ ...w, feedback: { ...w.feedback!, fatigue: i ? 5 : 3 } }))
+    const [volume] = refreshAdjustments(d, TODAY).adjustments!
+    const saved = { ...d, adjustments: [{ ...volume, why: 'Old explanation' }] }
+    expect(refreshAdjustments(saved, TODAY)).toEqual({
+      adjustments: [{ ...volume, why: 'Your fatigue averaged 4 out of 5 across your last two rated workouts.' }],
+    })
+    expect(refreshAdjustments({ ...d, adjustments: [volume] }, TODAY)).toEqual({})
+    saved.adjustments[0].status = 'rejected'
+    expect(refreshAdjustments(saved, TODAY)).toEqual({})
+  })
+
   it('lets the user modify, but not far beyond the suggestion', () => {
     const d = withEvidence()
     const lower = { ...d, ...resolveAdjustment(d, overload(d).id, 'accepted', 41, TODAY) }
