@@ -10,6 +10,8 @@ npm run media -- import bw-squat side /path/to/clip.mp4 --source ai_generated --
 
 The importer prints a local path under `.media-candidates/bw-squat/` and a SHA-256 digest. Save that digest with the review. Import sets only this view to `pending`. A fresh index hides the pending view and preserves any approved front view. Existing sessions can still request the earlier approved file.
 
+In a fresh checkout, rescans and unrelated imports preserve the metadata for private candidates whose files are absent. Those views stay hidden. To approve a pending view, use the checkout containing the reviewed file or restore the exact bytes at the original candidate path. Approval fails if the file is absent or its digest differs. Rescans still require all published files and check every candidate present locally.
+
 Open the printed file directly in a local video player. Have someone qualified to assess exercise technique compare the movement with the catalogue at 1× and 0.5×. Check anatomy, foot contact, framing and the loop transition. Selection alone does not approve technique. If the footage changes, import it again and repeat the review.
 
 ## Publish only after approval

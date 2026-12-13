@@ -188,7 +188,7 @@ async function main() {
 
   await stage('5 build the app against this stack and serve it', async () => {
     const dist = join(work, 'dist')
-    const build = exec(npxBin, ['--no-install', 'vite', 'build', '--outDir', dist, '--emptyOutDir'], {
+    const build = exec(npxBin, ['--no-install', 'vite', 'build', '--config', 'scripts/integration/vite.config.mjs', '--outDir', dist, '--emptyOutDir'], {
       env: { VITE_SUPABASE_URL: conn.api, VITE_SUPABASE_ANON_KEY: conn.anon }, timeout: 300_000,
     })
     if (!build.ok) throw new Error(`build failed:\n${build.out.split('\n').slice(-15).join('\n')}`)
