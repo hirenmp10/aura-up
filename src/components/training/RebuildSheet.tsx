@@ -14,11 +14,12 @@ export function RebuildSheet({ today, onDone }: { today: string; onDone: () => v
   if (!next) return null
   const upcoming = next.days.filter((d) => d.date >= today)
   const kept = upcoming.filter((d) => d.edited || d.movedTo || d.skipped)
+  const conflicts = planConflicts(state, next, today)
   const changed = upcoming.filter((d) => {
+    if (conflicts.some((c) => c.date === d.date)) return true
     const old = current?.days.find((x) => x.date === d.date)
     return JSON.stringify(old?.session?.exercises) !== JSON.stringify(d.session?.exercises)
   })
-  const conflicts = planConflicts(state, next, today)
   const run = (discard: boolean) => { useStore.getState().rebuildPlan(discard); onDone() }
 
   return (

@@ -1,8 +1,13 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { RebuildSheet } from '../src/components/training/RebuildSheet'
+import * as store from '../src/store/useStore'
 import { EXERCISES, exerciseById } from '../src/data/exercises'
 import { DEFAULT_PROFILE } from '../src/data/profileDefaults'
 import { buildConstraints, isAllowed, protectedAreas } from '../src/engine/constraints'
 import { readLimitations } from '../src/engine/limitations'
+import { dayLabel } from '../src/lib/date'
 import { openOwner } from '../src/services/owner'
 import { currentPlan, ensurePlan, planConflicts, rebuildPlan, setDaySession } from '../src/store/training'
 import { initial, useStore, type Data } from '../src/store/useStore'
@@ -45,6 +50,43 @@ describe('plan edits survive regeneration', () => {
     const { d, date } = edited()
     expect(titleOn({ ...d, ...rebuildPlan(d, false, TODAY) }, date)).toBe('My own session')
     expect(titleOn({ ...d, ...rebuildPlan(d, true, TODAY) }, date)).not.toBe('My own session')
+  })
+
+  it('lists only Wednesday until its pending replacement is applied', () => {
+    const guest: Data = {
+      ...base, profile: { ...base.profile!, experience: 'intermediate', daysPerWeek: 3, trainingDays: [0, 2, 4] },
+      exercisePrefs: { favorites: ['bench'], avoided: ['db-fly'] },
+    }
+    const planned = { ...guest, ...ensurePlan(guest, TODAY) }
+    const days = currentPlan(planned, TODAY)!.days
+    const ids = (d: Data, index: number) => currentPlan(d, TODAY)!.days[index].session!.exercises.map((e) => e.exerciseId)
+    for (const i of [0, 2, 4]) expect(ids(planned, i)).toContain('bench')
+    const wed = days[2]
+    const edit = setDaySession(planned, wed.date, { ...wed.session!, title: 'My own session' })
+    const changed = { ...planned, ...edit, exercisePrefs: { favorites: [], avoided: ['db-fly', 'bench'] } }
+    const state = { ...changed, ...ensurePlan(changed, TODAY) }
+    for (const i of [0, 4]) {
+      expect(ids(state, i)).not.toContain('bench')
+      expect(ids(state, i)).toContain('incline-db')
+    }
+    expect(ids(state, 2)).toContain('bench')
+    const hook = vi.spyOn(store, 'useStore').mockReturnValue(state)
+    const render = () => renderToStaticMarkup(createElement(RebuildSheet, { today: TODAY, onDone: () => {} }))
+    try {
+      const html = render()
+      expect(html).toContain('Fix conflicts, keep other edits')
+      expect(html).not.toContain('Nothing would change.')
+      const updates = html.split('Will be updated')[1].split('</section>')[0]
+      expect(updates).toContain(dayLabel(wed.date) + ': My own session')
+      for (const i of [0, 4]) expect(updates).not.toContain(dayLabel(days[i].date))
+
+      const resolved = { ...state, ...rebuildPlan(state, false, TODAY) }
+      expect(ids(resolved, 2)).toContain('incline-db')
+      hook.mockReturnValue(resolved)
+      expect(render()).toContain('Nothing would change.')
+    } finally {
+      hook.mockRestore()
+    }
   })
 
   it('reports a conflict before changing an edited day', () => {
