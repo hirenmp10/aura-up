@@ -1,6 +1,8 @@
-// Suite 1: real Supabase Auth through the UI, a grouped workout synced to a second profile, and the Coach with no provider.
+// Suite 1: real Auth, grouped workout sync, database-backed video review and the Coach with no provider.
 // Steps run in order and stop at the first failure (see vitest.integration.config.ts).
+import { randomUUID } from 'node:crypto'
 import { afterAll, describe, expect, it } from 'vitest'
+import { clipA, clipB } from './squat-clips.mjs'
 import {
   GREETING, admin, callFunction, closeBrowser, coachRequest, cfg, emails, finishOnboarding, login, logout, mailbox, newProfile, rejectedSignIn,
   rowsOwnedBy, savedState, shape, signedIn, skipIntro, state, step,
@@ -164,6 +166,90 @@ describe('grouped workout through real sync', () => {
       await page.getByText('Superset A').waitFor()
     })
   })
+})
+
+it('plays an approved squat clip and withholds its replacement until a separate review', async () => {
+  const { page } = first
+  const id = randomUUID()
+  const { data: squat } = await admin.from('exercises').select('id').eq('key', 'bw-squat').single().throwOnError()
+  const media = () => admin.from('exercise_media')
+  const approval = () => ({ verification_status: 'verified', verified_by: 'synthetic reviewer', verified_at: new Date().toISOString() })
+  const update = (patch) => media().update(patch).eq('id', id).select('id').single().throwOnError()
+
+  // Only the external video bytes are local fixtures. Never intercept the app's PostgREST query.
+  const requests = []
+  const clips = 'https://clips.invalid/**'
+  const serveClip = (route) => {
+    const url = route.request().url()
+    requests.push(url)
+    const clip = [clipA, clipB].find((c) => c.identity.video_url === url)
+    if (!clip) return route.abort()
+    return route.fulfill({ body: clip.bytes, contentType: 'video/webm', headers: { 'access-control-allow-origin': '*' } })
+  }
+  const dialog = page.getByRole('dialog', { name: 'Bodyweight Squat' })
+  const play = dialog.getByRole('button', { name: 'Play', exact: true })
+  const openSquat = async (clip, status) => {
+    // Each new document clears useExerciseMedia's in-memory lookup cache.
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'GET' && r.url().split('?')[0] === `${cfg.api}/rest/v1/exercise_media`),
+      page.getByRole('button', { name: /Bodyweight Squat/ }).click(),
+    ])
+    expect(response.status()).toBe(200)
+    expect(await response.json()).toContainEqual(expect.objectContaining({
+      exercises: { key: 'bw-squat' }, view: 'side', ...clip.identity, verification_status: status,
+    }))
+  }
+  const playClip = async (clip) => {
+    const video = dialog.locator('video[aria-label="Bodyweight Squat demonstration, Side view"]')
+    await video.waitFor()
+    expect(await video.evaluate((v) => v.currentTime)).toBe(0)
+    await play.click()
+    await dialog.getByText('Professionally verified').waitFor()
+    await expect.poll(() => video.evaluate((v) => !v.paused && v.currentTime > 0.15 && v.readyState >= 2), { timeout: 5000 }).toBe(true)
+    expect(await video.evaluate((v) => v.videoWidth)).toBe(clip.width)
+  }
+
+  await page.route(clips, serveClip)
+  try {
+    await media().insert({
+      id, exercise_id: squat.id, view: 'side', source: 'professional', license: 'Synthetic test only', ...clipA.identity,
+    }).throwOnError()
+    await update(approval())
+    await step(page, 'play approved squat A', async () => {
+      await page.goto(`${cfg.app}/workouts?tab=exercises`)
+      await openSquat(clipA, 'verified')
+      await playClip(clipA)
+      expect(requests).toEqual([clipA.identity.video_url])
+    })
+
+    await update({ ...clipB.identity, ...approval() })
+    const { data: replacement } = await media().select('video_url,asset_sha256,verification_status,verified_by,verified_at')
+      .eq('id', id).single().throwOnError()
+    expect(replacement).toEqual({ ...clipB.identity, verification_status: 'unverified', verified_by: null, verified_at: null })
+
+    await step(page, 'withhold unapproved squat B', async () => {
+      await page.reload()
+      await openSquat(clipB, 'unverified')
+      // The initial loading render also shows the placeholder. Let React paint after the response body arrives.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      await dialog.getByText('No demonstration video yet. Follow the written steps.').waitFor()
+      await dialog.getByText('Reach hips back and down', { exact: true }).waitFor()
+      expect(await dialog.locator('video').count()).toBe(0)
+      expect(await play.count()).toBe(0)
+      expect(requests).toEqual([clipA.identity.video_url])
+    })
+
+    await update(approval())
+    await step(page, 'play separately approved squat B', async () => {
+      await page.reload()
+      await openSquat(clipB, 'verified')
+      expect(requests).toEqual([clipA.identity.video_url])
+      await playClip(clipB)
+      expect(requests).toEqual([clipA.identity.video_url, clipB.identity.video_url])
+    })
+  } finally {
+    await Promise.all([page.unroute(clips, serveClip), media().delete().eq('id', id).throwOnError()])
+  }
 })
 
 describe('Coach function, real runtime, no provider configured', () => {
