@@ -1,40 +1,34 @@
 # Exercise media
 
-Review candidates outside `public/` in a local video player at 1× and 0.5×.
-If the browser blocks local files, put only the candidate in a separate folder,
-run `python3 -m http.server 8000 --bind 127.0.0.1` there and open the file
-on that local server. Stop the server with Ctrl+C. Files under `public/` can
-be accessed directly regardless of player approval.
+## Review a candidate
 
-```
-public/media/exercises/<exercise id>/
-  front.mp4 or front.webm        up to 20 MB
-  side.mp4 or side.webm          up to 20 MB
-  thumbnail.jpg, .png or .webp   up to 1 MB
+Keep the original outside `public/` and `dist/`. Import only footage you have the right to use. From the repository root, replace the sample path and licence with the real values.
+
+```sh
+npm run media -- import bw-squat side /path/to/clip.mp4 --source ai_generated --license "Owner and permitted use"
 ```
 
-Add a file with:
+The importer prints a local path under `.media-candidates/bw-squat/` and a SHA-256 digest. Save that digest with the review. Import sets only this view to `pending`. A fresh index hides the pending view and preserves any approved front view. Existing sessions can still request the earlier approved file.
 
+Open the printed file directly in a local video player. Have someone qualified to assess exercise technique compare the movement with the catalogue at 1× and 0.5×. Check anatomy, foot contact, framing and the loop transition. Selection alone does not approve technique. If the footage changes, import it again and repeat the review.
+
+## Publish only after approval
+
+Use the 64 lowercase hex characters recorded for the file the reviewer approved. Replace the example placeholder.
+
+```sh
+npm run media -- approve bw-squat side --sha256 REVIEWED_SHA256
+npm run media
 ```
-npm run media -- import bw-squat side path/to/clip.mp4 --source ai_generated --license "who owns it and on what terms"
-```
 
-Use the importer for replacements so the new clip starts as `unverified`.
-Selection alone does not approve technique. After qualified technique review,
-set `verificationStatus` in `EXERCISE_MEDIA_MANIFEST.json` to `verified` for an
-approved single clip. If `viewStatus` exists, it takes precedence. Set only
-the reviewed key (`viewStatus.side` or `viewStatus.front`). Source and licence
-are shared by both views.
+Approval rechecks the digest and publishes those exact bytes to `public/media/exercises/bw-squat/side.<sha256>.mp4`. Rescans validate publications and regenerate the index. Never overwrite a published file or edit approval flags by hand. The build copies public files, including earlier approved versions. Candidate files stay local and Git ignores them.
 
-For example, replacing `bw-squat`'s side clip when both views were verified
-keeps `viewStatus.front` verified and resets `viewStatus.side` to unverified.
-After qualified approval of the replacement, set only `viewStatus.side` to
-`verified`. Keep one file per view and use the same extension for replacements.
-The player reserves `/media/exercises/` for the generated index. Database
-and direct URLs cannot override reviews for these paths.
+- Use `front` or `side` for MP4 or WebM up to 20 MB. Use `thumbnail` for JPG, PNG or WebP up to 1 MB with the same review process.
+- Set the source for each import to `ai_generated`, `professional` or `community`. Each view keeps its own licence and source.
+- File checks cover size, signature, digest and metadata. A person checks playback and technique.
 
-Run `npm run media` to validate and regenerate the player index after edits.
-Only verified videos with a source and licence enter the index.
+## Database footage
 
-Only add footage you have the right to use. Descriptions of each movement for whoever produces the
-videos are in the manifest.
+After migration 13, a trusted editor records the HTTPS `video_url`, lowercase `asset_sha256` of the reviewed bytes, `source` and `license` on the view’s row. In a separate update after review, set `verification_status` to `verified` with `verified_by` and `verified_at`. Match the reviewed row ID, URL and digest in that update. Replacing the asset clears its review.
+
+Use a direct, canonical HTTPS MP4 or WebM path outside `/media/exercises/` with CORS access, no redirects, credentials, query or fragment. The player checks the downloaded bytes against the approved digest before playback. Legacy URLs alone cannot establish approval. Missing, ambiguous or mismatched footage falls back to the written steps.

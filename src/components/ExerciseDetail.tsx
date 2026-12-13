@@ -11,7 +11,7 @@ import { Chip } from './ui'
 /** Video (when available) plus written guidance. Optional sections show only when filled. */
 export function ExerciseDetail({ exercise: e }: { exercise: Exercise }) {
   const muscles = e.primaryMuscles ?? [e.muscle]
-  const media = useExerciseMedia(e.id, e.media)
+  const media = useExerciseMedia(e.id)
   const prefs = useStore((s) => s.exercisePrefs)
   const setPref = useStore((s) => s.setExercisePref)
   const favorite = prefs.favorites.includes(e.id)
@@ -36,7 +36,7 @@ export function ExerciseDetail({ exercise: e }: { exercise: Exercise }) {
         <Chip active={favorite} onClick={() => setPref(e.id, favorite ? null : 'favorite')}><Heart size={14} className="mr-1 inline" />Favourite</Chip>
         <Chip active={avoided} onClick={() => setPref(e.id, avoided ? null : 'avoid')}><Ban size={14} className="mr-1 inline" />Don’t suggest</Chip>
       </div>
-      <ExerciseVideoPlayer key={`${e.id}:${media?.videoUrl ?? ''}`} media={media} title={e.name} />
+      <ExerciseVideoPlayer key={e.id} media={media} title={e.name} />
       <ol className="mt-4 space-y-3">
         {e.cues.map((c, i) => (
           <li key={c} className="flex gap-3"><span className="display grid size-7 shrink-0 place-items-center rounded-full bg-lime text-ink">{i + 1}</span><span className="pt-0.5">{c}</span></li>

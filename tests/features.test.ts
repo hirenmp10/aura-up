@@ -3,7 +3,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it } from 'vitest'
 // @ts-expect-error plain JavaScript module shared with the media script
-import { appIndex, buildManifest, checkFile, missingMedia } from '../scripts/media-lib.mjs'
+import { appIndex, buildManifest, checkFile, digest, missingMedia } from '../scripts/media-lib.mjs'
 import { EXERCISES, exerciseById, registerCustomExercises } from '../src/data/exercises'
 import localIndex from '../src/data/mediaIndex.json'
 import { musclesFor } from '../src/data/muscles'
@@ -270,8 +270,10 @@ describe('exercise media manifest', () => {
     expect(manifest.exercises.map((e: { exerciseId: string }) => e.exerciseId).sort()).toEqual(EXERCISES.map((e) => e.id).sort())
     for (const e of manifest.exercises) {
       for (const key of ['cameraAngle', 'startPosition', 'endPosition', 'expectedMovement']) expect(e[key], `${e.exerciseId} ${key}`).toBeTruthy()
-      for (const path of [e.frontVideo, e.sideVideo, e.thumbnail]) {
-        if (path) expect(existsSync(new URL('../public/' + path, import.meta.url)), path).toBe(true)
+      for (const clip of videoViews(appIndex({ exercises: [e] })[e.exerciseId])) {
+        const file = new URL('../public' + clip.url, import.meta.url)
+        expect(existsSync(file)).toBe(true)
+        expect(digest(readFileSync(file))).toBe(clip.sha256)
       }
     }
     expect(appIndex(manifest)).toEqual(localIndex)
@@ -284,7 +286,7 @@ describe('exercise media manifest', () => {
     for (const e of EXERCISES) {
       const media = (localIndex as Record<string, ExerciseMedia>)[e.id] ?? e.media
       expect(e.cues.length, e.id).toBeGreaterThan(0)
-      if (media?.verification === 'verified' && videoViews(media).length) continue
+      if (videoViews(media).length) continue
       expect(videoViews(media), e.id).toEqual([])
       expect(renderToStaticMarkup(createElement(ExerciseVideoPlayer, { media, title: e.name }))).toContain('No demonstration video yet. Follow the written steps.')
     }
@@ -298,40 +300,37 @@ describe('exercise media manifest', () => {
     expect(checkFile('thumbnail', 'jpg', new Uint8Array(2e6))).toMatch(/over/)
   })
 
-  it('requires approval as well as a source and licence', () => {
-    const files = { squat: { side: { extension: 'mp4', bytes: mp4 } } }
-    const unlicensed = buildManifest(one, poses, files)
-    expect(unlicensed.problems.join()).toMatch(/licence/)
-    unlicensed.manifest.exercises[0].verificationStatus = 'verified'
-    expect(appIndex(unlicensed.manifest)).toEqual({})
-    const licensed = buildManifest(one, poses, files, { exercises: [{ exerciseId: 'squat', mediaSource: 'ai_generated', license: 'Own work' }] })
-    expect(licensed.problems).toEqual([])
-    expect(appIndex(licensed.manifest)).toEqual({})
+  const asset = { sha256: digest(mp4), extension: 'mp4', source: 'ai_generated', license: 'Fixture', verification: 'verified' }
+  const manifestFor = (views: object) => ({ exercises: [{ exerciseId: 'squat', views }] })
+
+  it('requires approval, reviewed bytes, source and licence', () => {
+    for (const change of [{ license: '' }, { source: null }, { sha256: 'a'.repeat(64) }]) {
+      const previous = manifestFor({ side: { ...asset, ...change } })
+      const result = buildManifest(one, poses, previous, () => mp4)
+      expect(result.problems.length).toBeGreaterThan(0)
+      expect(appIndex(result.manifest)).toEqual({})
+    }
+    const legacy = { exerciseId: 'squat', verificationStatus: 'verified', sideVideo: 'media/exercises/squat/side.mp4' }
+    expect(appIndex({ exercises: [legacy] })).toEqual({})
   })
 
-  it.each(['verified', 'pending', 'unverified', 'rejected', undefined] as const)('gates bundled and direct URLs with status %s', (verification) => {
-    const entry = { exerciseId: 'bw-squat', sideVideo: 'media/exercises/bw-squat/side.mp4', verificationStatus: verification,
-      mediaSource: 'ai_generated', license: 'Fixture' }
-    const index = appIndex({ exercises: [entry] })
-    const url = '/' + entry.sideVideo
-    const direct = { videoUrl: 'https://example.test/clip.mp4', verification }
+  it.each(['verified', 'pending', 'unverified', 'rejected', undefined] as const)('checks each bundled review and rejects legacy URLs (%s)', (verification) => {
+    const index = appIndex(manifestFor({ side: { ...asset, verification } }))
     const render = (media?: ExerciseMedia) => renderToStaticMarkup(createElement(ExerciseVideoPlayer, { media, title: 'Squat' }))
     if (verification === 'verified') {
-      expect(render(index['bw-squat'])).toContain(url)
-      expect(render(direct)).toContain(direct.videoUrl)
+      expect(videoViews(index.squat)[0].sha256).toBe(asset.sha256)
+      expect(render(index.squat)).toContain('AI-generated demonstration')
     } else {
       expect(index).toEqual({})
-      expect(render(direct)).toContain('Follow the written steps.')
-      expect(render(direct)).not.toContain('<video')
+      expect(render(index.squat)).toContain('Follow the written steps.')
     }
+    expect(render({ videoUrl: 'https://example.test/clip.mp4', verification })).not.toContain('<video')
   })
 
   it('keeps only the approved bundled view after a rescan', () => {
-    const file = { extension: 'mp4', bytes: mp4 }
-    const previous = { exercises: [{ exerciseId: 'squat', mediaSource: 'ai_generated', license: 'Fixture',
-      viewStatus: { front: 'pending', side: 'verified' } }] }
-    const result = buildManifest(one, poses, { squat: { front: file, side: file } }, previous)
-    expect(videoViews(appIndex(result.manifest).squat)).toEqual([{ label: 'Side view', url: '/media/exercises/squat/side.mp4' }])
+    const previous = manifestFor({ front: { ...asset, verification: 'pending' }, side: asset })
+    const result = buildManifest(one, poses, previous, () => mp4)
+    expect(videoViews(appIndex(result.manifest).squat).map((v) => v.view)).toEqual(['side'])
   })
 })
 

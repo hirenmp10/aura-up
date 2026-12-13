@@ -1,38 +1,36 @@
-/** Reads demonstration media from the shared `exercise_media` table when a backend is configured. */
 import { useEffect, useState } from 'react'
-import type { ExerciseMedia, VerificationStatus } from '../types'
-import { externalVideo } from '../lib/media'
+import type { ExerciseClip, ExerciseMedia, VerificationStatus, VideoView } from '../types'
+import { eligibleClip } from '../lib/media'
 import localIndex from '../data/mediaIndex.json'
 import { supabase } from './supabase'
 
-/** Videos shipped with the app, written by `npm run media`. */
 const LOCAL = localIndex as Record<string, ExerciseMedia>
 
 export interface MediaRow {
-  view: 'primary' | 'front' | 'side'
+  view: VideoView
   video_url: string | null
-  thumbnail_url: string | null
-  source: NonNullable<ExerciseMedia['source']>
+  asset_sha256?: string | null
+  license?: string | null
+  source: ExerciseClip['source']
   verification_status?: VerificationStatus
   exercises: { key: string } | null
 }
 
-const secure = (url: string | null) => (url?.startsWith('https://') ? url : undefined)
-
-/** One media record per exercise. Filter each view before grouping so approval never transfers between rows. */
+/** Filter before grouping so one row cannot transfer approval or attribution to another. */
 export function toMedia(rows: MediaRow[]): Record<string, ExerciseMedia> {
   const out: Record<string, ExerciseMedia> = {}
-  const best = [...rows]
-    .filter((r) => r.exercises && r.verification_status === 'verified' && externalVideo(secure(r.video_url)))
-    .sort((a, b) => Number(b.source === 'professional') - Number(a.source === 'professional'))
-  const taken = new Set<string>()
-  for (const r of best) {
-    const key = r.exercises!.key
-    if (taken.has(`${key}|${r.view}`)) continue
-    taken.add(`${key}|${r.view}`)
-    const media = (out[key] ??= { source: r.source, verification: r.verification_status })
-    media[r.view === 'primary' ? 'videoUrl' : r.view === 'front' ? 'frontViewUrl' : 'sideViewUrl'] = r.video_url!
-    media.thumbnailUrl ??= secure(r.thumbnail_url)
+  const best = [...rows].sort((a, b) => Number(b.source === 'professional') - Number(a.source === 'professional'))
+  for (const row of best) {
+    const id = row.exercises?.key
+    if (!id || !row.video_url || !row.asset_sha256 || !row.license || row.verification_status !== 'verified') continue
+    const clip: ExerciseClip = {
+      url: row.video_url, sha256: row.asset_sha256, source: row.source,
+      license: row.license, verification: row.verification_status,
+    }
+    if (!eligibleClip(id, row.view, clip)) continue
+    const media = out[id] ??= { exerciseId: id }
+    const clips = media.clips ??= {}
+    clips[row.view] ??= clip
   }
   return out
 }
@@ -42,7 +40,7 @@ let cache: Promise<Record<string, ExerciseMedia>> | null = null
 function loadMedia() {
   if (!supabase) return Promise.resolve({})
   cache ??= Promise.resolve(
-    supabase.from('exercise_media').select('view, video_url, thumbnail_url, source, verification_status, exercises(key)'),
+    supabase.from('exercise_media').select('view, video_url, asset_sha256, source, license, verification_status, exercises(key)'),
   ).then(
     ({ data, error }) => {
       if (error) throw error
@@ -55,18 +53,15 @@ function loadMedia() {
   return cache
 }
 
-export function useExerciseMedia(exerciseId: string, fallback?: ExerciseMedia) {
-  const [found, setFound] = useState<{ id: string; media?: ExerciseMedia }>()
+export function useExerciseMedia(exerciseId: string) {
+  const [found, setFound] = useState<ExerciseMedia>()
   useEffect(() => {
     let live = true
-    void loadMedia().then((all: Record<string, ExerciseMedia>) => live && setFound({ id: exerciseId, media: all[exerciseId] }))
+    void loadMedia().then((all: Record<string, ExerciseMedia>) => live && setFound(all[exerciseId]))
     return () => { live = false }
   }, [exerciseId])
-  const selected = (found?.id === exerciseId ? found.media : undefined) ?? LOCAL[exerciseId]
-  if (selected || !fallback) return selected
-  return {
-    ...fallback,
-    frontViewUrl: externalVideo(fallback.frontViewUrl),
-    sideViewUrl: externalVideo(fallback.sideViewUrl),
-  }
+  // There is no content identity for legacy catalogue URL fields.
+  const local = LOCAL[exerciseId]
+  if (found?.exerciseId !== exerciseId) return local
+  return { ...local, exerciseId, clips: { ...local?.clips, ...found.clips } }
 }

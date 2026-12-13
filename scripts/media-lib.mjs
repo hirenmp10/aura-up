@@ -1,11 +1,12 @@
-// Pure manifest building and validation, shared by scripts/media.mjs and the tests.
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
-export const VIEWS = { front: 'frontVideo', side: 'sideVideo', thumbnail: 'thumbnail' }
+export const VIEWS = ['front', 'side', 'thumbnail']
 export const SOURCES = ['ai_generated', 'professional', 'community']
 export const STATUSES = ['unverified', 'pending', 'verified', 'rejected']
 const EXTENSIONS = { front: ['mp4', 'webm'], side: ['mp4', 'webm'], thumbnail: ['jpg', 'png', 'webp'] }
 const MAX_BYTES = { front: 20e6, side: 20e6, thumbnail: 1e6 }
-const NAMES = { front: 'front', side: 'side', thumbnail: 'thumbnail' }
 
 const starts = (bytes, offset, ...values) => values.every((v, i) => bytes[offset + i] === v)
 const ascii = (bytes, offset, text) => starts(bytes, offset, ...[...text].map((c) => c.charCodeAt(0)))
@@ -25,15 +26,45 @@ export function checkFile(view, extension, bytes) {
   return ok ? null : `contents are not a ${extension} file`
 }
 
-/** Where a file for this exercise and view belongs, relative to public/. */
-export const mediaPath = (id, view, extension) => `media/exercises/${id}/${NAMES[view]}.${extension}`
+export const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
+export const assetName = (view, asset) => `${view}.${asset.sha256}.${asset.extension}`
+const publicUrl = (id, view, asset) => `/media/exercises/${id}/${assetName(view, asset)}`
 
-/**
- * Builds the manifest from the exercise catalogue and the files that really exist.
- * `files` maps exercise id → { front|side|thumbnail: { extension, bytes } }.
- * Hand-edited fields (source, licence, verification) are kept from `previous`.
- */
-export function buildManifest(exercises, poses, files = {}, previous = null) {
+export function validAsset(view, asset) {
+  return asset && EXTENSIONS[view].includes(asset.extension) && /^[a-f0-9]{64}$/.test(asset.sha256)
+    && SOURCES.includes(asset.source) && typeof asset.license === 'string' && !!asset.license.trim()
+    && STATUSES.includes(asset.verification)
+}
+
+// Old publications may still be referenced by open workouts. Check even files
+// outside the current index before Vite copies public/ into the production build.
+export function checkPublished(folder) {
+  const problems = []
+  if (!existsSync(folder)) return problems
+  for (const dir of readdirSync(folder, { withFileTypes: true })) {
+    if (dir.name === 'README.md' && dir.isFile()) continue
+    if (!dir.isDirectory()) {
+      problems.push(`Unexpected public media: ${dir.name}`)
+      continue
+    }
+    for (const file of readdirSync(join(folder, dir.name), { withFileTypes: true })) {
+      const path = join(dir.name, file.name)
+      const match = /^(front|side|thumbnail)\.([a-f0-9]{64})\.([a-z0-9]+)$/.exec(file.name)
+      if (!file.isFile() || !match) {
+        problems.push(`${path}: unexpected publication, import and review outside public/`)
+        continue
+      }
+      const [, view, sha256, extension] = match
+      const bytes = readFileSync(join(folder, path))
+      const error = checkFile(view, extension, bytes)
+      if (error || sha256 !== digest(bytes)) problems.push(`${path}: ${error ?? 'published digest mismatch'}`)
+    }
+  }
+  return problems
+}
+
+// Never infer a review from a filename or a legacy exercise-wide flag.
+export function buildManifest(exercises, poses, previous, readAsset) {
   const kept = new Map((previous?.exercises ?? []).map((e) => [e.exerciseId, e]))
   const problems = []
   const entries = exercises.map((e) => {
@@ -51,60 +82,47 @@ export function buildManifest(exercises, poses, files = {}, previous = null) {
       endPosition: pose?.[2] ?? null,
       expectedMovement: pose?.[3] ?? null,
       demonstrationInstructions: e.instructions,
-      frontVideo: null,
-      sideVideo: null,
-      thumbnail: null,
-      verificationStatus: STATUSES.includes(old.verificationStatus) ? old.verificationStatus : 'unverified',
-      mediaSource: old.mediaSource ?? null,
-      license: old.license ?? null,
+      views: {},
     }
-    for (const [view, field] of Object.entries(VIEWS)) {
-      const file = files[e.id]?.[view]
-      if (!file) continue
-      const error = checkFile(view, file.extension, file.bytes)
-      if (error) problems.push(`${e.id} ${view}: ${error}`)
-      else entry[field] = mediaPath(e.id, view, file.extension)
-    }
-    // Single clips use the original status. Once views have separate reviews,
-    // a missing or invalid review never inherits approval from the other view.
-    if (old.viewStatus || (entry.frontVideo && entry.sideVideo)) {
-      entry.viewStatus = {}
-      for (const view of ['front', 'side']) {
-        const field = VIEWS[view]
-        if (!entry[field]) continue
-        const status = old.viewStatus ? old.viewStatus[view] : old[field] === entry[field] && old.verificationStatus
-        entry.viewStatus[view] = STATUSES.includes(status) ? status : 'unverified'
+    for (const view of VIEWS) {
+      const asset = old.views?.[view]
+      if (!asset) continue
+      if (!validAsset(view, asset)) {
+        problems.push(`${e.id} ${view}: invalid digest, format, source, licence or review status`)
+        continue
       }
-    }
-    if (entry.frontVideo || entry.sideVideo) {
-      if (!SOURCES.includes(entry.mediaSource)) problems.push(`${e.id}: set mediaSource (${SOURCES.join(', ')})`)
-      if (!entry.license) problems.push(`${e.id}: record the licence before the video can be shown`)
+      const bytes = readAsset(e.id, view, asset)
+      const error = !bytes ? 'missing file' : checkFile(view, asset.extension, bytes)
+      if (error || digest(bytes) !== asset.sha256) {
+        problems.push(`${e.id} ${view}: ${error || 'digest mismatch'}. Reimport and review the file.`)
+        continue
+      }
+      entry.views[view] = asset
     }
     return entry
   })
-  for (const id of Object.keys(files)) {
-    if (!exercises.some((e) => e.id === id)) problems.push(`${id}: folder does not match any exercise`)
-  }
-  return { manifest: { version: 1, mediaRoot: 'public/', exercises: entries }, problems }
+  return { manifest: { version: 2, mediaRoot: 'public/', exercises: entries }, problems }
 }
 
-/** What the app may play: real files with a known source and licence and explicit approval. */
 export function appIndex(manifest) {
   const out = {}
-  for (const e of manifest.exercises) {
-    if (!e.license || !SOURCES.includes(e.mediaSource)) continue
-    const approved = (view) => (e.viewStatus ? e.viewStatus[view] : e.verificationStatus) === 'verified'
-    const front = approved('front') && e.frontVideo
-    const side = approved('side') && e.sideVideo
-    if (!front && !side) continue
-    const url = (p) => (p ? `/${p}` : undefined)
-    out[e.exerciseId] = {
-      frontViewUrl: url(front), sideViewUrl: url(side), thumbnailUrl: url(e.thumbnail),
-      source: e.mediaSource, verification: 'verified',
+  for (const { exerciseId, views } of manifest.exercises) {
+    const clips = {}
+    for (const view of ['front', 'side']) {
+      const asset = views?.[view]
+      if (!validAsset(view, asset) || asset.verification !== 'verified') continue
+      const { source, license, sha256, verification } = asset
+      clips[view] = { source, license, sha256, verification, url: publicUrl(exerciseId, view, asset), bundled: true }
+    }
+    if (!Object.keys(clips).length) continue
+    const thumbnail = views.thumbnail
+    out[exerciseId] = { exerciseId, clips }
+    if (validAsset('thumbnail', thumbnail) && thumbnail.verification === 'verified') {
+      out[exerciseId].thumbnailUrl = publicUrl(exerciseId, 'thumbnail', thumbnail)
     }
   }
   return out
 }
 
 export const missingMedia = (manifest) =>
-  manifest.exercises.map((e) => ({ id: e.exerciseId, missing: Object.entries(VIEWS).filter(([, f]) => !e[f]).map(([v]) => v) })).filter((x) => x.missing.length)
+  manifest.exercises.map((e) => ({ id: e.exerciseId, missing: VIEWS.filter((v) => e.views?.[v]?.verification !== 'verified') })).filter((x) => x.missing.length)

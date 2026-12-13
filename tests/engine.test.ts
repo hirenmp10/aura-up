@@ -321,15 +321,16 @@ describe('coach', () => {
 
 describe('exercise media', () => {
   it.each(['pending', 'unverified', 'rejected', undefined] as const)('filters %s rows before combining views', (verification_status) => {
-    const row = { view: 'side', thumbnail_url: null, source: 'professional', exercises: { key: 'bw-squat' },
+    const row = { view: 'side', asset_sha256: 'a'.repeat(64), license: 'Test', source: 'professional', exercises: { key: 'bw-squat' },
       video_url: 'https://example.test/side.mp4', verification_status } as const
     expect(toMedia([row, { ...row, view: 'primary' }])).toEqual({})
     const media = toMedia([row, { ...row, view: 'front', video_url: 'https://example.test/front.mp4', verification_status: 'verified' }])
-    expect(media['bw-squat']).toEqual({ source: 'professional', verification: 'verified', frontViewUrl: 'https://example.test/front.mp4' })
+    expect(Object.keys(media['bw-squat'].clips!)).toEqual(['front'])
+    expect(media['bw-squat'].clips!.front).toMatchObject({ source: 'professional', verification: 'verified', url: 'https://example.test/front.mp4' })
   })
 
   it('only shows verified HTTPS videos', () => {
-    const row = { view: 'primary', thumbnail_url: null, source: 'professional', exercises: { key: 'bench' } } as const
+    const row = { view: 'primary', asset_sha256: 'a'.repeat(64), license: 'Test', source: 'professional', exercises: { key: 'bench' } } as const
     const media = toMedia([
       { ...row, video_url: 'https://example.test/a.mp4', verification_status: 'unverified' },
       { ...row, video_url: 'https://example.test/b.mp4', verification_status: 'verified' },
@@ -337,6 +338,6 @@ describe('exercise media', () => {
       { ...row, exercises: { key: 'plank' }, video_url: 'http://example.test/d.mp4', verification_status: 'verified' },
     ])
     expect(Object.keys(media)).toEqual(['bench'])
-    expect(media.bench.videoUrl).toBe('https://example.test/b.mp4')
+    expect(media.bench.clips!.primary!.url).toBe('https://example.test/b.mp4')
   })
 })

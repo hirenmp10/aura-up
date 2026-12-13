@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "mediaRoot": "public/",
   "exercises": [
     {
@@ -25,12 +25,7 @@
         "Lower the bar to mid-chest with control",
         "Press up while keeping feet planted"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "pushup",
@@ -53,12 +48,7 @@
         "Keep a straight line from head to heels",
         "Chest to a fist above the floor"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "incline-db",
@@ -83,12 +73,7 @@
         "Elbows slightly tucked",
         "Press up and slightly in"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "db-fly",
@@ -112,12 +97,7 @@
         "Open wide until you feel a stretch",
         "Squeeze the chest to return"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "deadlift",
@@ -144,12 +124,7 @@
         "Brace and keep a neutral spine",
         "Push the floor away, then lock hips"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "lat-pull",
@@ -173,12 +148,7 @@
         "Drive elbows to your ribs",
         "Control the way up"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "db-row",
@@ -204,12 +174,7 @@
         "Pull toward the hip",
         "Avoid rotating the torso"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "pullup",
@@ -234,12 +199,7 @@
         "Pull chest toward the bar",
         "Lower all the way down"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "superman",
@@ -260,12 +220,7 @@
         "Lift chest and thighs gently",
         "Breathe and hold"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "squat",
@@ -291,12 +246,7 @@
         "Knees track over toes",
         "Drive up through mid-foot"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "goblet",
@@ -320,12 +270,7 @@
         "Sit between your hips",
         "Keep heels down"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "rdl",
@@ -350,12 +295,7 @@
         "Weights stay close to legs",
         "Squeeze glutes to stand"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "lunge",
@@ -378,12 +318,7 @@
         "Back knee toward the floor",
         "Stay tall through the torso"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "leg-press",
@@ -406,12 +341,7 @@
         "Lower until hips stay on the pad",
         "Do not lock knees hard"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "bw-squat",
@@ -431,12 +361,7 @@
         "Reach hips back and down",
         "Stand fully at the top"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "ohp",
@@ -461,12 +386,7 @@
         "Press in a straight line",
         "Finish with head through"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "db-press",
@@ -490,12 +410,7 @@
         "Elbows slightly forward",
         "Press without arching"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "lateral",
@@ -516,12 +431,7 @@
         "Stop at shoulder height",
         "Lower slowly"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "pike",
@@ -542,12 +452,7 @@
         "Lower head between hands",
         "Press back up"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "curl",
@@ -570,12 +475,7 @@
         "No swinging",
         "Full range both ways"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "pushdown",
@@ -596,12 +496,7 @@
         "Extend fully",
         "Control the return"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "dips",
@@ -625,12 +520,7 @@
         "Bend elbows to about 90 degrees",
         "Press up smoothly"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "plank",
@@ -652,12 +542,7 @@
         "Squeeze glutes",
         "Do not let hips sag"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "deadbug",
@@ -676,12 +561,7 @@
         "Extend opposite arm and leg",
         "Move slowly"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "leg-raise",
@@ -705,12 +585,7 @@
         "Curl pelvis up",
         "Avoid swinging"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "twist",
@@ -731,12 +606,7 @@
         "Rotate from the ribs",
         "Count each side"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "run",
@@ -758,12 +628,7 @@
         "Relaxed shoulders",
         "Keep a pace you can sustain"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "cycle",
@@ -786,12 +651,7 @@
         "Smooth pedal circles",
         "Adjust resistance gradually"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "burpee",
@@ -813,12 +673,7 @@
         "Return feet under hips",
         "Stand and hop"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "climber",
@@ -840,12 +695,7 @@
         "Drive knees alternately",
         "Keep hips level"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "march",
@@ -865,12 +715,7 @@
         "Swing arms naturally",
         "Pick a pace where you can still talk"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "glute-bridge",
@@ -891,12 +736,7 @@
         "Press through heels to lift hips",
         "Pause, then lower slowly"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "wall-pushup",
@@ -917,12 +757,7 @@
         "Keep body straight",
         "Bend elbows, then press away"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "band-row",
@@ -946,12 +781,7 @@
         "Pull elbows past your ribs",
         "Return with control"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "bird-dog",
@@ -973,12 +803,7 @@
         "Reach opposite arm and leg",
         "Keep hips level"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "reverse-lunge",
@@ -1000,12 +825,7 @@
         "Lower until both knees bend comfortably",
         "Push through the front foot to return"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "split-squat",
@@ -1027,12 +847,7 @@
         "Lower straight down",
         "Finish all reps, then swap legs"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "wall-sit",
@@ -1053,12 +868,7 @@
         "Slide down to a comfortable depth",
         "Keep knees over ankles"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "good-morning",
@@ -1080,12 +890,7 @@
         "Hinge hips back with a flat back",
         "Stand by squeezing the glutes"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "single-bridge",
@@ -1107,12 +912,7 @@
         "Lift hips level",
         "Lower slowly"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "incline-pushup",
@@ -1134,12 +934,7 @@
         "Body in a straight line",
         "Lower chest to the edge, then press"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "knee-pushup",
@@ -1161,12 +956,7 @@
         "Straight line from head to knees",
         "Lower with control"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "diamond-pushup",
@@ -1187,12 +977,7 @@
         "Elbows stay near your ribs",
         "Drop to knees if form breaks"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "wall-triceps",
@@ -1213,12 +998,7 @@
         "Bend only at the elbows",
         "Press back to straight arms"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "prone-y",
@@ -1239,12 +1019,7 @@
         "Lift arms a few centimetres",
         "Pause, then lower"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "snow-angel",
@@ -1266,12 +1041,7 @@
         "Sweep arms from hips to overhead",
         "Keep forehead low"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "prone-w",
@@ -1292,12 +1062,7 @@
         "Squeeze shoulder blades together",
         "Hold briefly, then relax"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "side-plank",
@@ -1319,12 +1084,7 @@
         "Lift hips in line",
         "Bend knees to make it easier"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "shoulder-tap",
@@ -1346,12 +1106,7 @@
         "Tap the opposite shoulder",
         "Keep hips still"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "shadow-box",
@@ -1372,12 +1127,7 @@
         "Punch lightly without locking elbows",
         "Keep moving"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "step-jack",
@@ -1397,12 +1147,7 @@
         "Return, then alternate",
         "No jumping"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "jumping-jack",
@@ -1423,12 +1168,7 @@
         "Jump feet apart as arms go overhead",
         "Land softly"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "situp",
@@ -1447,12 +1187,7 @@
         "Curl up without pulling your neck",
         "Lower with control"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "cat-cow",
@@ -1469,12 +1204,7 @@
         "Slowly round, then arch your back",
         "Move with your breath"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "hip-flexor",
@@ -1491,12 +1221,7 @@
         "Tuck your pelvis",
         "Shift forward gently; swap sides"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "hamstring",
@@ -1513,12 +1238,7 @@
         "Hinge forward with a long back",
         "Stop at a mild stretch"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "t-rotation",
@@ -1535,12 +1255,7 @@
         "Open the top arm across",
         "Follow your hand with your eyes"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "childs-pose",
@@ -1557,12 +1272,7 @@
         "Reach arms forward",
         "Breathe slowly"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     },
     {
       "exerciseId": "doorway",
@@ -1579,12 +1289,7 @@
         "Step through gently",
         "Hold without bouncing"
       ],
-      "frontVideo": null,
-      "sideVideo": null,
-      "thumbnail": null,
-      "verificationStatus": "unverified",
-      "mediaSource": null,
-      "license": null
+      "views": {}
     }
   ]
 }

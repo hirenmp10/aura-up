@@ -8,3 +8,4 @@ fitnessapp-*.json
 .claude/settings.local.json
 supabase/.temp
 integration-logs
+/.media-candidates/
