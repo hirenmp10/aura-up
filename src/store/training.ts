@@ -108,7 +108,11 @@ export function refreshAdjustments(d: Data, today = todayKey()): Partial<Data> {
   const kept = d.adjustments.filter((a) => a.status !== 'pending' || wanted.has(a.key))
   const known = new Set(kept.map((a) => a.key))
   const added: Adjustment[] = drafts.filter((x) => !known.has(x.key)).map((x) => ({ ...x, id: x.key, date: today, status: 'pending' }))
-  return added.length || kept.length !== d.adjustments.length ? { adjustments: [...kept, ...added].slice(-100) } : {}
+  // The latest workout ID can stay the same while the ratings behind the average change.
+  const volume = drafts.find((x) => x.kind === 'volume')
+  const stale = volume ? kept.findIndex((a) => a.status === 'pending' && a.key === volume.key && a.why !== volume.why) : -1
+  if (volume && stale >= 0) kept[stale] = { ...kept[stale], why: volume.why }
+  return added.length || kept.length !== d.adjustments.length || stale >= 0 ? { adjustments: [...kept, ...added].slice(-100) } : {}
 }
 
 export function resolveAdjustment(d: Data, id: string, decision: 'accepted' | 'rejected', modified?: number, today = todayKey()): Partial<Data> {
