@@ -1,12 +1,12 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { preview } from 'vite'
-import { expect, it, vi } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import { ExerciseVideoPlayer } from '../src/components/ExerciseVideoPlayer'
 import { verifiedVideo, videoViews } from '../src/lib/media'
 import { toMedia } from '../src/services/exerciseMedia'
@@ -20,7 +20,7 @@ const row = {
   verification_status: 'verified', asset_sha256: sha('approved'), video_url: 'https://example.test/side.mp4',
 } as const
 
-it('keeps a stale workout on the original bytes and keeps candidates out of the build', async ({ onTestFinished }) => {
+function mediaSandbox() {
   const cwd = mkdtempSync(join(tmpdir(), 'aura-media-'))
   onTestFinished(() => rmSync(cwd, { recursive: true, force: true }))
   for (const path of ['scripts', 'src', 'supabase/functions/_shared', 'package.json', 'vite.config.ts', 'index.html']) {
@@ -29,13 +29,71 @@ it('keeps a stale workout on the original bytes and keeps candidates out of the 
   symlinkSync(resolve('node_modules'), join(cwd, 'node_modules'), 'dir')
   const run = (...args: string[]) => execFileSync(process.execPath, ['scripts/media.mjs', ...args], { cwd, stdio: 'pipe' })
   const index = (): ExerciseMedia => JSON.parse(readFileSync(join(cwd, 'src/data/mediaIndex.json'), 'utf8'))[id]
-  const approve = (view: string, hash: string) => run('approve', id, view, '--sha256', hash)
-  const upload = (view: string, bytes: string, source: string, license: string) => {
+  const approve = (view: string, hash: string, exercise = id) => run('approve', exercise, view, '--sha256', hash)
+  const upload = (view: string, bytes: string, source: string, license: string, exercise = id) => {
     writeFileSync(join(cwd, 'clip.mp4'), bytes)
-    run('import', id, view, 'clip.mp4', '--source', source, '--license', license)
+    run('import', exercise, view, 'clip.mp4', '--source', source, '--license', license)
     return sha(bytes)
   }
   run() // Generate a clean manifest independent of real media.
+  return { cwd, run, index, approve, upload }
+}
+
+it('maintains a fresh checkout without private files but still requires the reviewed candidate to approve', () => {
+  const { cwd, run, index, approve, upload } = mediaSandbox()
+  approve('front', upload('front', '0000ftypfront', 'ai_generated', 'Front licence'))
+  const approved = index()
+  const hash = upload('side', '0000ftypside', 'community', 'Side licence')
+  const views = (exercise: string) => JSON.parse(readFileSync(join(cwd, 'EXERCISE_MEDIA_MANIFEST.json'), 'utf8'))
+    .exercises.find((e: { exerciseId: string }) => e.exerciseId === exercise).views
+  const original = views(id)
+  expect(original.side).toMatchObject({ sha256: hash, verification: 'pending' })
+  // Only the tracked metadata, generated index and published view travel to the new checkout.
+  rmSync(join(cwd, '.media-candidates'), { recursive: true })
+  run()
+  expect(views(id)).toEqual(original)
+  expect(index()).toEqual(approved)
+  const unrelated = upload('side', '0000ftypplank', 'professional', 'Plank licence', 'plank')
+  expect(views('plank').side).toMatchObject({ sha256: unrelated, verification: 'pending' })
+  expect(() => approve('side', hash)).toThrow(/missing or changed/)
+  const dir = join(cwd, '.media-candidates', id)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, `side.${hash}.mp4`), '0000ftypdifferent')
+  expect(() => approve('side', hash)).toThrow(/missing or changed/)
+  expect(existsSync(join(cwd, 'public/media/exercises', id, `side.${hash}.mp4`))).toBe(false)
+  expect(views(id)).toEqual(original)
+  expect(index()).toEqual(approved)
+  rmSync(join(cwd, '.media-candidates'), { recursive: true })
+  rmSync(join(cwd, 'public', approved.clips!.front!.url))
+  expect(() => run()).toThrow(/bw-squat front: missing file/)
+}, 30_000)
+
+it('excludes only the bundled squat from the disposable Stage 7 build and preserves production playback', () => {
+  const { cwd, approve, upload, index } = mediaSandbox()
+  const front = upload('front', '0000ftypbundled-squat', 'ai_generated', 'Front licence')
+  approve('front', front)
+  const plank = upload('side', '0000ftypbundled-plank', 'professional', 'Plank licence', 'plank')
+  approve('side', plank, 'plank')
+  const source = join(cwd, 'src/data/mediaIndex.json')
+  const before = readFileSync(source, 'utf8')
+  const build = (...args: string[]) => {
+    execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', ...args], { cwd, stdio: 'pipe' })
+    const assets = join(cwd, 'dist/assets')
+    return readdirSync(assets).filter((name) => name.endsWith('.js'))
+      .map((name) => readFileSync(join(assets, name), 'utf8')).join('\n')
+  }
+  const integration = build('--config', 'scripts/integration/vite.config.mjs')
+  expect(integration).not.toContain(front)
+  expect(integration).toContain(plank)
+  expect(readFileSync(source, 'utf8')).toBe(before)
+  const production = build()
+  expect(production).toContain(front)
+  expect(production).toContain(plank)
+  expect(videoViews(index())).toMatchObject([{ view: 'front', source: 'ai_generated', license: 'Front licence' }])
+}, 60_000)
+
+it('keeps a stale workout on the original bytes and keeps candidates out of the build', async () => {
+  const { cwd, run, index, approve, upload } = mediaSandbox()
   const front = '0000ftyporiginal-front'
   const side = '0000ftyporiginal-side'
   const replacement = '0000ftypnew-candidate-marker'

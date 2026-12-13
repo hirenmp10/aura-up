@@ -92,6 +92,12 @@ export function buildManifest(exercises, poses, previous, readAsset) {
         continue
       }
       const bytes = readAsset(e.id, view, asset)
+      // Private files are ignored by Git. Retain their metadata in a fresh checkout
+      // without relaxing validation of present candidates or published files.
+      if (bytes == null && asset.verification !== 'verified') {
+        entry.views[view] = asset
+        continue
+      }
       const error = !bytes ? 'missing file' : checkFile(view, asset.extension, bytes)
       if (error || digest(bytes) !== asset.sha256) {
         problems.push(`${e.id} ${view}: ${error || 'digest mismatch'}. Reimport and review the file.`)
