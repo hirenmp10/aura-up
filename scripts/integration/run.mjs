@@ -6,24 +6,22 @@ import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import net from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkMigrationList, connection, createRedactor, parseEnv, summary, syntheticEmail, syntheticPassword } from './lib.mjs'
+import { APP_PORT, STACK_PORTS, STUB_PORT, checkHostPort, startupPortConflict } from './ports.mjs'
+import { checkMigrationList, coachTimingSummary, FUNCTION_DEADLINE_MS, connection, createRedactor, parseEnv, summary, syntheticEmail, syntheticPassword } from './lib.mjs'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const PINNED_CLI = '3.6.0'
 const PROJECT_ID = 'fitnessapp-integration'
-const APP_PORT = 4173
-const STUB_PORT = 54430
-// Short provider deadline for the run. Immediate provider cancellation cannot be verified on the local stack (see PROJECT_HANDOVER.md), so the deadline ends the held call.
-const FUNCTION_DEADLINE_MS = 6000
-const PORTS = [54420, 54421, 54422, 54424, 54425, 54426, STUB_PORT, APP_PORT]
-const MAIL_FALLBACK = 'http://127.0.0.1:54424'
+const MAIL_FALLBACK = `http://127.0.0.1:${STACK_PORTS['Mailpit inbox']}`
+const portProblems = []
 const preflightOnly = process.argv.includes('--preflight')
 const logDir = join(root, 'integration-logs')
 const work = mkdtempSync(join(tmpdir(), 'fitnessapp-it-'))
+const timingsFile = join(work, 'coach-timings.json')
+let timings = ''
 const redact = createRedactor()
 const stages = []
 const children = []
@@ -45,10 +43,10 @@ class StageError extends Error {}
 
 const STAGE_NAMES = [
   '1 prerequisites', '2 start clean Supabase stack', '3 read connection details from the running stack',
-  '4 all eleven migrations applied to the clean database', '5 build the app against this stack and serve it',
+  '4 all thirteen migrations applied to the clean database', '5 build the app against this stack and serve it',
   '6 serve the real Edge Functions (no AI provider configured)', '7 real Auth, sync, Coach without a provider',
   '8 restart Edge Functions pointed at a local provider stub (no outbound calls)', '9 consent, isolation and account deletion',
-  '10 Coach Stop: UI ends at once, provider call ends by the deadline, no late reply',
+  '10 Coach Stop: owner RPC, UI, provider abort before deadline, no late reply',
 ]
 
 /** Runs a command to completion; output is redacted, kept in the stage log and returned. */
@@ -105,11 +103,6 @@ async function stage(name, fn) {
   log(`ok (${entry.seconds.toFixed(1)} s)`)
 }
 
-const portFree = (port) => new Promise((resolve) => {
-  const probe = net.createServer().once('error', () => resolve(false)).once('listening', () => probe.close(() => resolve(true)))
-  probe.listen(port, '127.0.0.1')
-})
-
 async function waitFor(what, check, { seconds = 120, every = 1000 } = {}) {
   const until = Date.now() + seconds * 1000
   let last = ''
@@ -147,7 +140,11 @@ function preflight() {
 async function main() {
   await stage('1 prerequisites', async () => {
     const problems = preflight()
-    for (const p of PORTS) if (!(await portFree(p))) problems.push(`Port ${p} is in use. Stop what is using it (this run needs ${PORTS.join(', ')}).`)
+    for (const [service, port] of Object.entries({ ...STACK_PORTS, 'Provider stub': STUB_PORT, 'Vite preview': APP_PORT })) {
+      const problem = await checkHostPort(service, port)
+      if (problem) portProblems.push(problem)
+    }
+    problems.push(...portProblems)
     if (problems.length) throw new Error(`\n- ${problems.join('\n- ')}`)
   })
   if (preflightOnly) return log('\nPreflight passed.')
@@ -163,7 +160,11 @@ async function main() {
     started = true
     const r = supabase(['start'], { timeout: 900_000 })
     log(r.out.split('\n').slice(-12).join('\n'))
-    if (!r.ok) throw new Error('"supabase start" failed. See the output above.')
+    if (!r.ok) {
+      const problem = startupPortConflict(r.out)
+      if (problem) portProblems.push(problem)
+      throw new Error(problem ?? '"supabase start" failed. See the output above.')
+    }
   })
 
   await stage('3 read connection details from the running stack', async () => {
@@ -175,7 +176,7 @@ async function main() {
     log(`API ${conn.api} · inbox ${conn.mail} (keys withheld)`)
   })
 
-  await stage('4 all eleven migrations applied to the clean database', async () => {
+  await stage(STAGE_NAMES[3], async () => {
     // Ask the database itself, not the CLI's table: the history table is what "applied" means.
     const r = exec('docker', ['exec', `supabase_db_${PROJECT_ID}`, 'psql', '-U', 'postgres', '-d', 'postgres', '-tA', '-c', 'select version from supabase_migrations.schema_migrations order by version'], { timeout: 120_000 })
     if (!r.ok) throw new Error(`could not read the migration history from the database container:\n${r.out.split('\n').slice(-8).join('\n')}`)
@@ -199,7 +200,7 @@ async function main() {
     IT_API_URL: conn.api, IT_ANON_KEY: conn.anon, IT_SERVICE_KEY: conn.service, IT_MAIL_URL: conn.mail,
     IT_APP_URL: `http://127.0.0.1:${APP_PORT}`, IT_RUN_ID: runId, IT_STATE: join(work, 'state.json'),
     IT_PASSWORD_A: secrets.passwordA, IT_PASSWORD_A2: secrets.passwordA2, IT_PASSWORD_B: secrets.passwordB,
-    IT_PASSWORD_C: secrets.passwordC, IT_STUB_PORT: String(STUB_PORT),
+    IT_PASSWORD_C: secrets.passwordC, IT_STUB_PORT: String(STUB_PORT), IT_COACH_TIMINGS: timingsFile,
   })
 
   /**
@@ -253,7 +254,21 @@ async function main() {
   await stage('7 real Auth, sync, Coach without a provider', () => vitest('integration/01-auth-and-sync.itest.mjs'))
   await stage('8 restart Edge Functions pointed at a local provider stub (no outbound calls)', () => serveFunctions('ai', true))
   await stage('9 consent, isolation and account deletion', () => vitest('integration/02-functions-and-deletion.itest.mjs'))
-  await stage('10 Coach Stop: UI ends at once, provider call ends by the deadline, no late reply', () => vitest('integration/03-coach-cancellation.itest.mjs'))
+  await stage(STAGE_NAMES[9], () => {
+    try {
+      vitest('integration/03-coach-cancellation.itest.mjs')
+    } finally {
+      // Preserve observed deltas even if a Stage 10 assertion failed.
+      if (existsSync(timingsFile)) {
+        try {
+          timings = '\n\n' + coachTimingSummary(JSON.parse(readFileSync(timingsFile, 'utf8')))
+        } catch {
+          throw new Error('Invalid Coach timing report')
+        }
+      }
+    }
+    if (!timings) throw new Error('Missing Coach timing report')
+  })
 }
 
 let failed = false
@@ -268,7 +283,7 @@ try {
   if (started && !preflightOnly) exec(npxBin, ['--no-install', 'supabase', 'stop', '--no-backup', '--project-id', 'fitnessapp-integration'], { timeout: 180_000 })
   rmSync(work, { recursive: true, force: true })
   if (!preflightOnly) for (const n of STAGE_NAMES) if (!stages.some((s) => s.name === n)) stages.push({ name: n, status: 'skipped' })
-  const table = summary(stages)
+  const table = redact([summary(stages), ...portProblems].join('\n\n') + timings)
   log(`\n${table}\n`)
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Integration run\n\n${table}\n`)
   writeFileSync(join(logDir, 'summary.md'), `${table}\n`)

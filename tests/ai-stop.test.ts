@@ -1,12 +1,12 @@
 /** Stopping a Coach answer on the server: protocol, gateway, database and browser client. Mock providers only. */
 import { PGlite } from '@electric-sql/pglite'
 import { readdirSync, readFileSync } from 'node:fs'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { handle, ProviderError, readConfig, type Config, type Deps } from '../supabase/functions/_shared/gateway'
 import { parseCancel, parseRequest } from '../supabase/functions/_shared/protocol'
 
-const invoke = vi.hoisted(() => vi.fn())
-vi.mock('../src/services/supabase', () => ({ supabase: { functions: { invoke } } }))
+const { invoke, rpc } = vi.hoisted(() => ({ invoke: vi.fn(), rpc: vi.fn() }))
+vi.mock('../src/services/supabase', () => ({ supabase: { rpc, functions: { invoke } } }))
 
 const ID = '11111111-1111-4111-8111-111111111111'
 const ID2 = '22222222-2222-4222-8222-222222222222'
@@ -153,15 +153,24 @@ describe('gateway: stopping a request', () => {
 describe('database: stop flags (disposable in-memory Postgres)', () => {
   const ALICE = '00000000-0000-0000-0000-00000000000a'
   const BOB = '00000000-0000-0000-0000-00000000000b'
-  const db = new PGlite()
+  let db: PGlite
   const asServer = () => db.exec('reset role')
   const as = (user: string) => db.exec(`reset role; select set_config('test.uid', '${user}', false); set role authenticated;`)
   const call = async <T>(fn: string, user: string, id: string) => (await db.query<{ r: T }>(`select public.${fn}($1, $2) as r`, [user, id])).rows[0].r
+  const stopOwn = (id: string) => db.query('select public.ai_cancel_own_request($1)', [id])
+  const cancelledAt = async (user: string, id: string) => {
+    await asServer()
+    return (await db.query<{ at: string | null }>(
+      'select cancelled_at::text as at from public.ai_requests where user_id = $1 and request_id = $2', [user, id],
+    )).rows[0]?.at
+  }
   const rows = async (user: string) => Number((await db.query<{ n: string }>('select count(*)::int as n from public.ai_requests where user_id = $1', [user])).rows[0].n)
 
+  afterAll(async () => { await db.close() })
   beforeAll(async () => {
+    db = new PGlite()
     await db.exec(`
-      create role anon; create role authenticated;
+      create role anon; create role authenticated; create role service_role;
       create schema auth;
       create table auth.users (id uuid primary key);
       create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
@@ -196,10 +205,108 @@ describe('database: stop flags (disposable in-memory Postgres)', () => {
     expect(await call('ai_request_cancelled', ALICE, ID)).toBe(true)
   })
 
+  it('allows only an authenticated session and never accepts a supplied owner', async () => {
+    await db.exec('reset role; set role anon')
+    await expect(stopOwn(ID)).rejects.toThrow(/permission denied/)
+    await as('')
+    await expect(stopOwn(ID)).rejects.toThrow(/not signed in/)
+    await as(BOB)
+    await expect(db.query('select public.ai_cancel_own_request($1, $2)', [ALICE, ID])).rejects.toThrow(/does not exist/)
+    await expect(db.query('select public.ai_cancel_own_request(null)')).rejects.toThrow(/request id required/)
+  })
+
+  it('preserves a pre-registration Stop and its first timestamp across registration and retries', async () => {
+    const id = crypto.randomUUID()
+    await as(ALICE)
+    await stopOwn(id)
+    const first = await cancelledAt(ALICE, id)
+    expect(first).toBeTruthy()
+    expect(await call('ai_begin_request', ALICE, id)).toBe(true)
+    await as(ALICE)
+    await stopOwn(id)
+    expect(await cancelledAt(ALICE, id)).toBe(first)
+  })
+
+  it('isolates the same UUID before and during registration and ignores late Stop for a new ID', async () => {
+    const id = crypto.randomUUID()
+    await as(BOB)
+    await stopOwn(id)
+    await asServer()
+    expect(await call('ai_begin_request', ALICE, id)).toBe(false)
+    await as(BOB)
+    await stopOwn(id)
+    expect(await cancelledAt(ALICE, id)).toBeNull()
+    expect(await call('ai_request_cancelled', ALICE, id)).toBe(false)
+    expect(await call('ai_request_cancelled', BOB, id)).toBe(true)
+    await as(ALICE)
+    await stopOwn(id)
+    await asServer()
+    expect(await call('ai_request_cancelled', ALICE, id)).toBe(true)
+    const next = crypto.randomUUID()
+    expect(await call('ai_begin_request', ALICE, next)).toBe(false)
+    await as(ALICE)
+    await stopOwn(id)
+    expect(await cancelledAt(ALICE, next)).toBeNull()
+  })
+
+  it('uses the owner RPC to stop a polled gateway call without a browser disconnect', async () => {
+    const { createProviderStub } = await import('../integration/provider-stub.mjs')
+    const stub = createProviderStub()
+    await stub.listen(0, '127.0.0.1')
+    const url = `http://127.0.0.1:${stub.address().port}/v1/messages`
+    const send = (requestId: string) => handle(new Request('http://local/coach', {
+      method: 'POST', headers: { authorization: 'Bearer synthetic' }, body: JSON.stringify({ ...REQUEST, requestId }),
+    }), {
+      config, allowedOrigin: 'http://localhost', authenticate: async () => ALICE,
+      hasConsent: async () => true, reserve: async () => 'ok', recordTokens: async () => {},
+      markRequest: (user, id) => call<boolean>('ai_begin_request', user, id),
+      isCancelled: (user, id) => call<boolean>('ai_request_cancelled', user, id),
+      provider: {
+        complete: async (_, { signal }) => {
+          await fetch(url, { method: 'POST', signal })
+          return { output: GOOD, tokens: 1 }
+        },
+      },
+    })
+    // Keep the poller on its server role outside each simulated RPC transaction.
+    const cancel = (user: string, id: string) => db.transaction(async (tx) => {
+      await tx.query("select set_config('test.uid', $1, true)", [user])
+      await tx.exec('set local role authenticated')
+      await tx.query('select public.ai_cancel_own_request($1)', [id])
+    })
+    await asServer()
+    try {
+      const early = crypto.randomUUID()
+      await cancel(ALICE, early)
+      expect((await send(early)).status).toBe(499)
+      expect(stub.count.received).toBe(0)
+
+      const id = crypto.randomUUID()
+      await cancel(BOB, id)
+      const held = send(id)
+      await stub.wait('received', 1, 3000)
+      await cancel(BOB, id)
+      await wait(config.limits.cancelPollMs * 2)
+      expect(stub.count.aborted).toBe(0)
+      await cancel(ALICE, id)
+      await stub.wait('aborted', 1, 3000)
+      expect((await held).status).toBe(499)
+      expect(stub.count).toEqual({ received: 1, aborted: 1, answered: 0, expired: 0 })
+
+      stub.setMode('answer')
+      await cancel(ALICE, id)
+      expect((await send(crypto.randomUUID())).status).toBe(200)
+      expect(stub.count.answered).toBe(1)
+    } finally {
+      await stub.close()
+    }
+  }, 15_000)
+
   it('is invisible and unusable to signed-in users', async () => {
     await as(ALICE)
     await expect(db.query('select * from public.ai_requests')).rejects.toThrow(/permission denied/)
     await expect(db.query('insert into public.ai_requests (user_id, request_id) values ($1, $2)', [ALICE, '33333333-3333-4333-8333-333333333333'])).rejects.toThrow(/permission denied/)
+    await expect(db.query('select public.ai_begin_request($1, $2)', [ALICE, ID])).rejects.toThrow(/permission denied/)
     await expect(db.query('select public.ai_cancel_request($1, $2)', [BOB, ID])).rejects.toThrow(/permission denied/)
     await expect(db.query('select public.ai_request_cancelled($1, $2)', [BOB, ID])).rejects.toThrow(/permission denied/)
   })
@@ -215,8 +322,16 @@ describe('database: stop flags (disposable in-memory Postgres)', () => {
     await db.query('select public.ai_purge_expired()')
     expect((await db.query('select 1 from public.ai_requests where request_id = $1', ['66666666-6666-4666-8666-666666666666'])).rows).toHaveLength(0)
 
-    for (let i = 0; i < 130; i++) await db.query('select public.ai_cancel_request($1, gen_random_uuid())', [ALICE])
-    expect(await rows(ALICE)).toBeLessThanOrEqual(122)
+    const active = crypto.randomUUID()
+    await call('ai_begin_request', ALICE, active)
+    await as(ALICE)
+    await db.query('select public.ai_cancel_own_request(gen_random_uuid()) from generate_series(1, 130)')
+    await stopOwn(active)
+    expect(await cancelledAt(ALICE, active)).toBeTruthy()
+    expect(await rows(ALICE)).toBe(120)
+    await as(BOB)
+    await stopOwn(active)
+    expect(await cancelledAt(BOB, active)).toBeTruthy()
 
     await db.exec(`delete from auth.users where id = '${ALICE}'`)
     expect(await rows(ALICE)).toBe(0)
@@ -231,34 +346,37 @@ describe('browser: Stop tells the server', () => {
     invoke.mockImplementationOnce((_name: string, options: { signal: AbortSignal }) => new Promise((_, reject) => {
       options.signal.addEventListener('abort', () => reject(new DOMException('Stopped', 'AbortError')))
     }))
-    invoke.mockResolvedValue({ data: { cancelled: true }, error: null })
+    rpc.mockReset().mockResolvedValue({ data: null, error: null })
     const controller = new AbortController()
     const pending = gatewayProvider.complete(REQUEST as never, controller.signal)
     const sentId = (invoke.mock.calls[0][1] as { body: { requestId: string } }).body.requestId
     expect(sentId).toMatch(/^[0-9a-f-]{36}$/)
     controller.abort()
     await expect(pending).rejects.toThrow()
-    expect(invoke).toHaveBeenCalledTimes(2)
-    expect(invoke.mock.calls[1]).toEqual(['coach', { body: { version: 1, cancel: sentId } }])
+    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('ai_cancel_own_request', { p_request: sentId })
   })
 
   it('does not send a cancel for an answer that arrived, or fail if the cancel fails', async () => {
     const { gatewayProvider } = await import('../src/services/aiGateway')
     invoke.mockReset()
+    rpc.mockReset()
     invoke.mockResolvedValueOnce({ data: { version: 1, text: 'ok' }, error: null })
     const done = new AbortController()
     await expect(gatewayProvider.complete(REQUEST as never, done.signal)).resolves.toMatchObject({ text: 'ok' })
     done.abort()
+    expect(rpc).not.toHaveBeenCalled()
     expect(invoke).toHaveBeenCalledTimes(1)
 
     invoke.mockReset()
     invoke.mockImplementationOnce((_n: string, o: { signal: AbortSignal }) => new Promise((_, reject) => o.signal.addEventListener('abort', () => reject(new DOMException('Stopped', 'AbortError')))))
-    invoke.mockRejectedValueOnce(new Error('offline'))
+    rpc.mockRejectedValueOnce(new Error('offline'))
     const stopped = new AbortController()
     const pending = gatewayProvider.complete(REQUEST as never, stopped.signal)
     stopped.abort()
     await expect(pending).rejects.toThrow()
     await wait(10)
-    expect(invoke).toHaveBeenCalledTimes(2)
+    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(rpc).toHaveBeenCalledTimes(1)
   })
 })

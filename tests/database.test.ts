@@ -44,8 +44,44 @@ describe('upgrading an existing database and syncing through SQL', () => {
       }
     }
     await db.exec('reset role')
+    await db.exec(`
+      insert into public.exercise_media (exercise_id, view, source, video_url, verification_status, verified_by, verified_at)
+      select id, 'side', 'professional', 'https://example.test/old.mp4', 'verified', 'old reviewer', now()
+      from public.exercises where key = 'bw-squat'
+    `)
     for (const f of files.filter((f) => f >= NEW)) await db.exec(sql(f))
   }, 60000)
+
+  it('migration 13 requires a separate review after changing media identity and isolates the other view', async () => {
+    await db.exec('reset role')
+    const review = "verification_status='verified', verified_by='reviewer', verified_at=now()"
+    const status = async (view: string) => (await db.query(
+      'select verification_status, verified_by, verified_at from public.exercise_media where view=$1', [view],
+    )).rows[0]
+    const reset = { verification_status: 'unverified', verified_by: null, verified_at: null }
+    expect(await status('side')).toEqual(reset) // upgraded legacy row
+    await expect(db.exec(`update public.exercise_media set ${review}`)).rejects.toThrow(/exercise_media_review_complete/)
+    await db.exec(`
+      insert into public.exercise_media (exercise_id, view, source, video_url, asset_sha256, license, verification_status, verified_by, verified_at)
+      select id, 'front', 'ai_generated', 'https://example.test/front.mp4', repeat('a',64), 'front', 'verified', 'reviewer', now()
+      from public.exercises where key='bw-squat';
+      update public.exercise_media set asset_sha256=repeat('b',64), license='side', ${review} where view='side';
+    `)
+    expect(await status('front')).toEqual(reset)
+    expect(await status('side')).toEqual(reset)
+    await db.exec(`update public.exercise_media set ${review}`)
+    const front = await status('front')
+    expect(front).toMatchObject({ verification_status: 'verified', verified_by: 'reviewer' })
+    for (const change of ["video_url='https://example.test/replacement.mp4'", "asset_sha256=repeat('c',64)", "source='community'", "license='new terms'"]) {
+      await db.exec(`update public.exercise_media set ${change}, ${review} where view='side'`)
+      expect(await status('side')).toEqual(reset)
+      expect(await status('front')).toEqual(front)
+      await db.exec(`update public.exercise_media set ${review} where view='side'`)
+      expect(await status('side')).toMatchObject({ verification_status: 'verified', verified_by: 'reviewer' })
+    }
+    await as(ALICE)
+    await expect(db.exec(`update public.exercise_media set ${review}`)).rejects.toThrow(/permission denied/)
+  })
 
   it('knows every built-in exercise by the same ID as the app and the media manifest', async () => {
     await as(ALICE)

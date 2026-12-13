@@ -1,8 +1,21 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { checkPublished } from './scripts/media-lib.mjs'
+
+function exerciseMedia(): Plugin {
+  return {
+    name: 'exercise-media',
+    apply: 'build',
+    buildStart() {
+      const problems = checkPublished(fileURLToPath(new URL('./public/media/exercises/', import.meta.url)))
+      if (problems.length) this.error(problems.join('\n'))
+    },
+  }
+}
 
 /** Writes sw.js with the list of files that make up this build. */
 function serviceWorker(): Plugin {
@@ -24,8 +37,12 @@ function serviceWorker(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), serviceWorker()],
-  server: { port: 5173 },
+  plugins: [react(), tailwindcss(), exerciseMedia(), serviceWorker()],
+  server: {
+    port: 5173,
+    // Vite replaces its default deny list when this option is supplied.
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**', '**/.media-candidates/**'] },
+  },
   build: {
     rolldownOptions: {
       output: {

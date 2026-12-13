@@ -1,14 +1,16 @@
 // Exercise media tool.
 //   npm run media                                      rescan, validate, report what is missing
-//   npm run media -- import <id> <front|side|thumbnail> <file> [--source ai_generated] [--license "text"]
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+//   npm run media -- import <id> <front|side|thumbnail> <file> --source ai_generated --license "text"
+//   npm run media -- approve <id> <view> --sha256 <reviewed-digest>
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
-import { appIndex, buildManifest, checkFile, mediaPath, missingMedia, SOURCES, VIEWS } from './media-lib.mjs'
+import { appIndex, assetName, buildManifest, checkFile, checkPublished, digest, missingMedia, SOURCES, validAsset, VIEWS } from './media-lib.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const folder = join(root, 'public/media/exercises')
+const candidates = join(root, '.media-candidates')
 const manifestFile = join(root, 'EXERCISE_MEDIA_MANIFEST.json')
 const indexFile = join(root, 'src/data/mediaIndex.json')
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'))
@@ -37,46 +39,59 @@ const fail = (message) => {
   process.exit(1)
 }
 
-if (command === 'import') {
-  if (!catalogue.some((e) => e.id === id)) fail(`Unknown exercise "${id}".`)
-  if (!VIEWS[view]) fail('View must be front, side or thumbnail.')
-  if (!source || !existsSync(source)) fail('File not found.')
-  if (option('source') && !SOURCES.includes(option('source'))) fail(`--source must be one of: ${SOURCES.join(', ')}`)
-  const extension = extname(source).slice(1).toLowerCase().replace('jpeg', 'jpg')
-  const error = checkFile(view, extension, readFileSync(source))
-  if (error) fail(`Not imported: ${error}.`)
-  const target = join(root, 'public', mediaPath(id, view, extension))
-  mkdirSync(join(folder, id), { recursive: true })
-  copyFileSync(source, target)
-  console.log(`Imported ${mediaPath(id, view, extension)}`)
+const candidatePath = (id, view, asset) => join(candidates, id, assetName(view, asset))
+const publishedPath = (id, view, asset) => join(folder, id, assetName(view, asset))
+const readAsset = (id, view, asset) => {
+  const path = asset.verification === 'verified' ? publishedPath(id, view, asset) : candidatePath(id, view, asset)
+  return existsSync(path) ? readFileSync(path) : null
+}
+
+if (command) {
+  if (!['import', 'approve'].includes(command)) fail('Expected import, approve or no command to rescan.')
   const entry = previous?.exercises.find((e) => e.exerciseId === id)
-  if (entry) {
-    if (option('source')) entry.mediaSource = option('source')
-    if (option('license')) entry.license = option('license')
-    // New footage has not been checked yet.
-    if (view !== 'thumbnail') entry.verificationStatus = 'unverified'
-  }
-}
-
-const files = {}
-if (existsSync(folder)) {
-  for (const dir of readdirSync(folder).filter((d) => statSync(join(folder, d)).isDirectory())) {
-    for (const file of readdirSync(join(folder, dir))) {
-      const extension = extname(file).slice(1)
-      const name = file.slice(0, -(extension.length + 1))
-      if (VIEWS[name]) (files[dir] ??= {})[name] = { extension, bytes: readFileSync(join(folder, dir, file)) }
-      else console.warn(`Ignored ${dir}/${file}: expected front, side or thumbnail`)
+  if (!entry || !catalogue.some((e) => e.id === id)) fail(`Unknown exercise "${id}".`)
+  if (!VIEWS.includes(view)) fail('View must be front, side or thumbnail.')
+  entry.views ??= {}
+  if (command === 'import') {
+    if (!source || !existsSync(source)) fail('File not found.')
+    const mediaSource = option('source')
+    const license = option('license')?.trim()
+    if (!SOURCES.includes(mediaSource) || !license) fail(`Supply --source (${SOURCES.join(', ')}) and --license.`)
+    const extension = extname(source).slice(1).toLowerCase().replace('jpeg', 'jpg')
+    const bytes = readFileSync(source)
+    const error = checkFile(view, extension, bytes)
+    if (error) fail(`Not imported: ${error}.`)
+    const asset = { extension, sha256: digest(bytes), source: mediaSource, license, verification: 'pending' }
+    mkdirSync(join(candidates, id), { recursive: true })
+    const path = candidatePath(id, view, asset)
+    writeFileSync(path, bytes)
+    entry.views[view] = asset
+    console.log(`Pending review: ${path}\nSHA-256: ${asset.sha256}`)
+  } else {
+    const asset = entry.views[view]
+    const expected = option('sha256')
+    if (asset?.verification !== 'pending' || !/^[a-f0-9]{64}$/.test(expected) || expected !== asset.sha256) {
+      fail('Supply the reviewed pending candidate’s SHA-256 with --sha256.')
     }
+    if (!validAsset(view, asset)) fail('Invalid format, source or licence. Reimport the candidate.')
+    const bytes = readAsset(id, view, asset)
+    if (!bytes || digest(bytes) !== expected || checkFile(view, asset.extension, bytes)) {
+      fail('Candidate missing or changed since review. Reimport and review again.')
+    }
+    // Publish the checked buffer without reopening the candidate. Never replace a published file.
+    mkdirSync(join(folder, id), { recursive: true })
+    const path = publishedPath(id, view, asset)
+    if (!existsSync(path)) writeFileSync(path, bytes, { flag: 'wx' })
+    else if (!readFileSync(path).equals(bytes)) fail('Published file differs from the reviewed bytes.')
+    asset.verification = 'verified'
   }
 }
 
-const { manifest, problems } = buildManifest(catalogue, readJson(join(root, 'scripts/media-poses.json')), files, previous)
+const { manifest, problems } = buildManifest(catalogue, readJson(join(root, 'scripts/media-poses.json')), previous, readAsset)
+problems.push(...checkPublished(folder))
+if (problems.length) fail(problems.join('\n'))
 writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`)
 writeFileSync(indexFile, `${JSON.stringify(appIndex(manifest), null, 2)}\n`)
 
 const missing = missingMedia(manifest)
 console.log(`${manifest.exercises.length} exercises · ${Object.keys(appIndex(manifest)).length} with playable video · ${missing.length} missing at least one file`)
-if (problems.length) {
-  console.error(`\nProblems:\n- ${problems.join('\n- ')}`)
-  process.exit(1)
-}

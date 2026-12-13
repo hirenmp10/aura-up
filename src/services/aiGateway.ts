@@ -35,12 +35,10 @@ export async function gatewayStatus(): Promise<GatewayStatus> {
   }
 }
 
-/**
- * Tells the server to stop a request. The browser's own abort ends the wait at once, but the server's provider call
- * only learns of it through this. Best effort and never awaited by the caller: if it fails, the server's deadline ends the call.
- */
+// PostgREST runs independently of the busy Coach function. Don't reuse the
+// aborted signal or wait for the RPC in the UI. The deadline remains a fallback.
 export function stopRequest(requestId: string): void {
-  void Promise.resolve(supabase?.functions.invoke('coach', { body: { version: 1, cancel: requestId } })).catch(() => {})
+  void Promise.resolve(supabase?.rpc('ai_cancel_own_request', { p_request: requestId })).catch(() => {})
 }
 
 export const gatewayProvider: CoachProvider = {

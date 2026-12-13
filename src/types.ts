@@ -54,8 +54,21 @@ export interface WorkoutFeedback {
 
 export type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected'
 
-/** All optional: an exercise without media falls back to its text cues. */
+export type VideoView = 'primary' | 'front' | 'side'
+
+export interface ExerciseClip {
+  url: string
+  sha256: string
+  source: 'ai_generated' | 'professional' | 'community'
+  license: string
+  verification: VerificationStatus
+  bundled?: boolean
+}
+
 export interface ExerciseMedia {
+  exerciseId?: string
+  clips?: Partial<Record<VideoView, ExerciseClip>>
+  // Older catalogue entries can still be read. URL-only fields cannot establish approval.
   videoUrl?: string
   thumbnailUrl?: string
   frontViewUrl?: string

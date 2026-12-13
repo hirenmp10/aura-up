@@ -1,0 +1,137 @@
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { preview } from 'vite'
+import { expect, it, vi } from 'vitest'
+import { ExerciseVideoPlayer } from '../src/components/ExerciseVideoPlayer'
+import { verifiedVideo, videoViews } from '../src/lib/media'
+import { toMedia } from '../src/services/exerciseMedia'
+import type { ExerciseMedia } from '../src/types'
+
+const id = 'bw-squat'
+const sha = (data: string) => createHash('sha256').update(data).digest('hex')
+const render = (media: ExerciseMedia) => renderToStaticMarkup(createElement(ExerciseVideoPlayer, { title: 'Squat', media }))
+const row = {
+  exercises: { key: id }, view: 'side', source: 'professional', license: 'Test licence',
+  verification_status: 'verified', asset_sha256: sha('approved'), video_url: 'https://example.test/side.mp4',
+} as const
+
+it('keeps a stale workout on the original bytes and keeps candidates out of the build', async ({ onTestFinished }) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'aura-media-'))
+  onTestFinished(() => rmSync(cwd, { recursive: true, force: true }))
+  for (const path of ['scripts', 'src', 'supabase/functions/_shared', 'package.json', 'vite.config.ts', 'index.html']) {
+    cpSync(path, join(cwd, path), { recursive: true })
+  }
+  symlinkSync(resolve('node_modules'), join(cwd, 'node_modules'), 'dir')
+  const run = (...args: string[]) => execFileSync(process.execPath, ['scripts/media.mjs', ...args], { cwd, stdio: 'pipe' })
+  const index = (): ExerciseMedia => JSON.parse(readFileSync(join(cwd, 'src/data/mediaIndex.json'), 'utf8'))[id]
+  const approve = (view: string, hash: string) => run('approve', id, view, '--sha256', hash)
+  const upload = (view: string, bytes: string, source: string, license: string) => {
+    writeFileSync(join(cwd, 'clip.mp4'), bytes)
+    run('import', id, view, 'clip.mp4', '--source', source, '--license', license)
+    return sha(bytes)
+  }
+  run() // Generate a clean manifest independent of real media.
+  const front = '0000ftyporiginal-front'
+  const side = '0000ftyporiginal-side'
+  const replacement = '0000ftypnew-candidate-marker'
+  approve('front', upload('front', front, 'ai_generated', 'Front licence'))
+  approve('side', upload('side', side, 'professional', 'Side licence'))
+  const retained = index()
+  const [originalFront, originalSide] = videoViews(retained)
+  expect(originalSide.url).toContain(sha(side))
+  expect(render(retained)).toContain('AI-generated demonstration')
+  expect(render(retained)).toContain('Front licence')
+  const onlySide = render({ exerciseId: id, clips: { side: retained.clips!.side } })
+  expect(onlySide).toContain('Side licence')
+  expect(onlySide).not.toContain('AI-generated')
+  const hash = upload('side', replacement, 'community', 'Replacement licence')
+  expect(videoViews(index())).toEqual([originalFront])
+  run()
+  expect(videoViews(index())).toEqual([originalFront])
+  expect(render(index())).toContain('Front licence')
+  expect(render(index())).not.toContain('Side view')
+  expect(videoViews(retained)).toEqual([originalFront, originalSide])
+  expect(render(retained)).toContain('Side view')
+
+  const file = join(cwd, '.media-candidates', id, `side.${hash}.mp4`)
+  writeFileSync(file, '0000ftypmodified-between-review-and-approval')
+  expect(() => approve('side', hash)).toThrow(/changed since review/)
+  expect(() => run()).toThrow(/digest mismatch/)
+  expect(videoViews(index())).toEqual([originalFront])
+  writeFileSync(file, replacement)
+  expect(() => approve('side', sha(side))).toThrow(/reviewed pending/)
+  run()
+  execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build'], { cwd, stdio: 'pipe' })
+  for (const dir of ['public', 'dist']) {
+    const files = readdirSync(join(cwd, dir), { recursive: true, withFileTypes: true })
+    for (const item of files.filter((f) => f.isFile())) {
+      expect(item.name).not.toContain(hash)
+      expect(readFileSync(join(item.parentPath, item.name)).includes(replacement)).toBe(false)
+    }
+  }
+  const server = await preview({ root: cwd, configFile: false, logLevel: 'silent', preview: { host: '127.0.0.1', port: 0 } })
+  try {
+    const base = server.resolvedUrls!.local[0]
+    const response = await fetch(new URL(originalSide.url, base))
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe(side)
+  } finally {
+    await server.close()
+  }
+
+  approve('side', hash)
+  run()
+  const [unchanged, published] = videoViews(index())
+  expect(unchanged).toEqual(originalFront)
+  expect(published).toMatchObject({ source: 'community', license: 'Replacement licence', sha256: hash })
+  expect(published.url).not.toBe(originalSide.url)
+  expect(readFileSync(join(cwd, 'public', originalSide.url), 'utf8')).toBe(side)
+  expect(readFileSync(join(cwd, 'public', published.url), 'utf8')).toBe(replacement)
+  writeFileSync(join(cwd, 'public', published.url), side)
+  expect(() => run()).toThrow(/digest mismatch/)
+  expect(() => execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build'], { cwd, stdio: 'pipe' }))
+    .toThrow(/digest mismatch/)
+}, 60_000)
+
+it.each([
+  '/media/exercises/', '/media//exercises/', '//media/exercises/', '/MEDIA/EXERCISES/', '/media%2fexercises/',
+  '/media%252Fexercises/', '/media/./exercises/', '/x/../media/exercises/', '/media\\exercises/', '/%6dedia/exercises/',
+])('rejects reserved or ambiguous %s paths for every playback source', (prefix) => {
+  const path = prefix + id + '/side.' + row.asset_sha256 + '.mp4'
+  const url = 'https://example.test' + path
+  expect(toMedia([{ ...row, video_url: url }])).toEqual({})
+  for (const candidate of [path, url, url + '?old=1']) {
+    expect(videoViews({ videoUrl: candidate, frontViewUrl: candidate, sideViewUrl: candidate, verification: 'verified' })).toEqual([])
+    const clip = { url: candidate, sha256: row.asset_sha256, source: row.source, verification: row.verification_status, license: row.license }
+    expect(videoViews({ exerciseId: id, clips: { side: clip } })).toEqual([])
+    if (prefix !== '/media/exercises/' || candidate !== path) {
+      expect(videoViews({ exerciseId: id, clips: { side: { ...clip, bundled: true } } })).toEqual([])
+    }
+  }
+})
+
+it('pins external playback to reviewed bytes even when a server replaces content at the same URL', async () => {
+  const url = 'https://example.test/side.' + row.asset_sha256 + '.mp4'
+  expect(toMedia([{ ...row, asset_sha256: null, video_url: url }])).toEqual({})
+  expect(toMedia([{ ...row, license: null }])).toEqual({})
+  const media = toMedia([{ ...row, video_url: url }, { ...row, view: 'front', source: 'ai_generated', license: 'Front terms' }])[id]
+  const [front, side] = videoViews(media)
+  expect(front).toMatchObject({ source: 'ai_generated', license: 'Front terms' })
+  expect(side).toMatchObject({ source: 'professional', license: 'Test licence' })
+  expect(render(media)).not.toContain('https://example.test')
+  expect(render(media)).not.toContain('Professionally verified')
+  const signal = new AbortController().signal
+  const get = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('approved')).mockResolvedValueOnce(new Response('changed'))
+  try {
+    expect(await (await verifiedVideo(side, signal)).text()).toBe('approved')
+    expect(get).toHaveBeenCalledWith(url, expect.objectContaining({ redirect: 'error', credentials: 'omit' }))
+    await expect(verifiedVideo(side, signal)).rejects.toThrow(/differs/)
+  } finally {
+    get.mockRestore()
+  }
+})
