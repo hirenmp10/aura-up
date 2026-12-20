@@ -53,9 +53,13 @@ function Say([string]$Level, [string]$Text) {
   }
 }
 function Stop-Setup([string]$Why) { Say FAIL $Why; Write-Host ''; Write-Host 'Setup stopped. Nothing else was changed.' -ForegroundColor Red; exit 1 }
+# Windows PowerShell 5.1 turns a native command's stderr into a terminating error while
+# $ErrorActionPreference is 'Stop' (npm, git and the Supabase CLI write progress there).
+# Native commands therefore run with 'Continue' and are judged by their exit code.
 function Run([string]$Exe, [string[]]$Arguments) {
   # Output goes straight to the console, so the function returns only the exit code.
-  & $Exe @Arguments | Out-Host
+  $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  try { & $Exe @Arguments 2>&1 | ForEach-Object { "$_" } | Out-Host } finally { $ErrorActionPreference = $old }
   return $LASTEXITCODE
 }
 function Capture([string]$Exe, [string[]]$Arguments) {
@@ -165,8 +169,7 @@ Say PASS "Node $(& node --version), npm $(& $npm --version)"
 $branch = (& git rev-parse --abbrev-ref HEAD).Trim()
 $head = (& git rev-parse --short HEAD).Trim()
 Say INFO "Branch $branch at $head"
-& git merge-base --is-ancestor 220a71a HEAD 2>$null
-if ($LASTEXITCODE -ne 0) { Say WARN 'This checkout does not contain the Sprint 03 merge (220a71a). Get development/ai-coach-latest first.' }
+if ((Capture git @('merge-base', '--is-ancestor', '220a71a', 'HEAD')).Code -ne 0) { Say WARN 'This checkout does not contain the Sprint 03 merge (220a71a). Get development/ai-coach-latest first.' }
 $dirty = @(& git status --porcelain)
 if ($dirty.Count) { Say INFO "Uncommitted changes ($($dirty.Count)) are left untouched." } else { Say PASS 'Working tree clean' }
 
@@ -243,7 +246,7 @@ if (Test-Path -LiteralPath 'supabase/.temp/project-ref') {
 }
 if (-not $dockerOk) { Say INFO 'Skipped: no Linux Docker engine. The app still runs in guest mode.' }
 else {
-  $others = @(& docker ps --format '{{.Names}}' | Where-Object { $_ -match '^supabase_db_(.+)$' -and $Matches[1] -ne $ProjectId } | ForEach-Object { $_.Substring(12) })
+  $others = @((Capture docker @('ps', '--format', '{{.Names}}')).Out -split "`r?`n" | Where-Object { $_ -match '^supabase_db_(.+)$' -and $Matches[1] -ne $ProjectId } | ForEach-Object { $_.Substring(12) })
   foreach ($o in $others) { Say WARN "Another Supabase project's stack ($o) is running and may hold the same ports. It is left alone; stop it with: npx.cmd supabase stop --project-id $o   (keeps its data)" }
 
   $s = Capture $npx @('--no-install', 'supabase', 'status', '-o', 'env')
