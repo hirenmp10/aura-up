@@ -126,11 +126,12 @@ jobs:
           if ($out -notmatch 'Windows containers only|not running|not installed') { throw 'Expected a Docker message' }
 
       - name: 'npm run setup (CheckOnly, then NoStart) via Windows PowerShell 5.1'
+          # npm.cmd, not npm: in PowerShell the npm.ps1 wrapper swallows "--", so the script would never see its options.
         run: |
-          npm run setup -- -CheckOnly -SkipStack -NonInteractive
+          npm.cmd run setup -- -CheckOnly -SkipStack -NonInteractive
           if ($LASTEXITCODE -ne 0) { throw "CheckOnly exited $LASTEXITCODE" }
           if (Test-Path supabase/functions/.env) { throw 'CheckOnly wrote a file' }
-          npm run setup -- -SkipStack -SkipTests -SkipBuild -NoStart -NonInteractive
+          npm.cmd run setup -- -SkipStack -SkipTests -SkipBuild -NoStart -NonInteractive
           if ($LASTEXITCODE -ne 0) { throw "NoStart exited $LASTEXITCODE" }
           if (-not (Test-Path supabase/functions/.env)) { throw 'NoStart did not create supabase/functions/.env' }
 
