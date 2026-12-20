@@ -1,6 +1,6 @@
 # Sprint 04 report: Windows verification, setup hardening, AI adapter, hosting prep, training and Coach improvements
 
-Branch `claude/sprint-04-setup`, on top of `aa4dd3e`. The first part was pushed with your approval. The training, Coach and hosting work in §6 is four local commits, not yet pushed. Nothing is merged.
+Branch `claude/sprint-04-setup`, on top of `aa4dd3e`. The first part was pushed with your approval. The training, Coach and hosting work in §6 is six local commits, not yet pushed. Nothing is merged.
 
 No deploys, no merges, no paid requests and no changes to hosted services. Only synthetic data was used.
 
@@ -14,7 +14,7 @@ No deploys, no merges, no paid requests and no changes to hosted services. Only 
 | 4. Real AI | **Adapter done; no live provider called** | `AI-PROVIDERS.md`; 7 unit tests; end to end through the real gateway to a labelled synthetic stub |
 | 5. Browser testing | **17/17 scripted steps passed, + 1 friends-only check** | `WALKTHROUGH-RESULTS.md`; screenshots 01–18 |
 | 6. Training, Coach, rebrand, layout | **Done locally** | §6 below |
-| Tests | **518/518 pass** in 35 files (484 at the first push), `tsc` clean, build passes | `npx vitest run`, `npx tsc --noEmit`, `npm run build` |
+| Tests | **522/522 pass** in 36 files (484 at the first push), `tsc` clean, build passes | `npx vitest run`, `npx tsc --noEmit`, `npm run build` |
 | Coach evaluations | 528/528 scenarios; held-out 40/40; Sprint 03 review set **113/117** (was 95) | `npm run coach:eval`, `coach:heldout` |
 
 ## 1. Automated Windows verification
@@ -158,13 +158,14 @@ The walkthrough ran against the local stack in a 390×844 phone viewport. All st
 - Brevo SMTP is checked against Brevo's own docs and is the recommended email option.
 - The deploy workflow now runs from a push to `deploy/hosted`: always a dry run unless the commit says `[deploy]`, so `main` stays untouched.
 - The workflow now works out the Pages name, app address, Supabase URL and Brevo host and port itself, so you enter two variables and seven secrets (plus the optional database password).
+- Bug fixed before it could bite: the workflow's "no secrets in the build" check matched the text `sb_secret_` inside supabase-js, so every hosted build would have failed. It now looks for full-length keys and service-role tokens (`scripts/hosted/scan-bundle.mjs`, 4 tests).
 - This session cannot change GitHub settings: the environments, variables and secrets APIs are blocked by its proxy. You make those settings in GitHub's screens (`HOSTING.md`, "Your steps").
 
 ## Blockers: what needs you
 
 | Needed | Why |
 | --- | --- |
-| Approval to push the four local commits to `claude/sprint-04-setup` | Nothing from §6 is on GitHub yet |
+| Approval to push the six local commits to `claude/sprint-04-setup` | Nothing from §6 is on GitHub yet |
 | Approval to run the integration workflow on that branch | Full-stack isolation and privacy evidence (stage 9); it can't complete in this sandbox |
 | Approval to open the pull request into `development/ai-coach-latest` | You asked to approve before it is published |
 | Supabase project + access token; Cloudflare account, Account ID + Pages token; Brevo sender + SMTP key | Hosting; only you can sign in and create credentials (`HOSTING.md`, steps 1–4) |
