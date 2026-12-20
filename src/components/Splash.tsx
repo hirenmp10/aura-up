@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Zap } from 'lucide-react'
+import { AuraMark } from './AuraMark'
 import { useEffect } from 'react'
 
 export function Splash({ onDone }: { onDone: () => void }) {
@@ -19,8 +19,8 @@ export function Splash({ onDone }: { onDone: () => void }) {
           <motion.circle cx="64" cy="64" r="58" fill="none" stroke="var(--color-lime)" strokeWidth="6" strokeLinecap="round"
             initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.4, ease: 'easeInOut' }} />
         </svg>
-        <motion.span initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', delay: 0.2 }} className="text-lime">
-          <Zap size={56} fill="currentColor" />
+        <motion.span initial={{ scale: 0, y: 12 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', delay: 0.2 }}>
+          <AuraMark size={84} />
         </motion.span>
       </div>
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }} className="text-center">
