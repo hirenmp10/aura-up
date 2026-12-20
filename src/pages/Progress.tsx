@@ -11,7 +11,8 @@ import { achievements } from '../data/achievements'
 import { exerciseById } from '../data/exercises'
 import { groupLabels } from '../engine/workouts'
 import { doneSets, fromUnit, toUnit, workoutVolume } from '../lib/calc'
-import { bestWeekStreak, weekStreak } from '../engine/motivation'
+import { bestWeekStreak } from '../engine/motivation'
+import { streakTarget, weekStreak } from '../engine/gamify'
 import { addDays, dayLabel, fmt, todayKey } from '../lib/date'
 import { useStore } from '../store/useStore'
 import { ToolLinks } from '../components/ToolLinks'
@@ -25,12 +26,11 @@ export default function Progress() {
   const [params] = useSearchParams()
   const asked = params.get('tab') as (typeof TABS)[number] | null
   const [tab, setTab] = useState<(typeof TABS)[number]>(asked && TABS.includes(asked) ? asked : 'insights')
-  const workouts = useStore((s) => s.workouts)
-  const days = useStore((s) => s.profile?.trainingDays.length ?? 3)
-  const real = workouts.filter((w) => !w.demo)
+  const state = useStore()
+  const real = state.workouts.filter((w) => !w.demo)
   // Weekly streaks: weeks that met the user's own target. Rest days never break one.
-  const current = weekStreak(real, days, todayKey()).weeks
-  const best = Math.max(current, bestWeekStreak(real, days))
+  const current = weekStreak(state, todayKey())
+  const best = Math.max(current, bestWeekStreak(real, streakTarget(state)))
   return (
     <>
       <PageHeader eyebrow="Track" title="Progress" />
@@ -182,7 +182,7 @@ function Awards() {
   // Badges are earned from the user's own records only, never from sample data.
   const list = achievements({
     workouts: state.workouts.filter((w) => !w.demo), food: state.food.filter((f) => !f.demo), water: state.water.filter((w) => !w.demo),
-    weights: state.weights.filter((w) => !w.demo), targets: state.targets, targetDays: state.profile?.trainingDays.length,
+    weights: state.weights.filter((w) => !w.demo), targets: state.targets, targetDays: streakTarget(state),
   })
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

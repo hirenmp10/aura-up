@@ -1,5 +1,6 @@
 import { achievements } from '../../data/achievements'
 import { equipmentLevel, withProfileDefaults } from '../../data/profileDefaults'
+import { streakTarget } from '../../engine/gamify'
 import { personalRecords } from '../../engine/analytics'
 import type { Adjustment, WeekPlan } from '../../engine/types'
 import { DEFAULT_NUTRITION, type CustomFood, type DayMenu, type NutritionPrefs, type ShoppingState } from '../../nutrition/types'
@@ -154,7 +155,7 @@ function addDerived(t: Tables, d: Data) {
   const food = real(d.food)
   const water = real(d.water)
   t.personal_records = personalRecords(workouts).map((r) => ({ exercise_key: r.exerciseId, record_type: r.type, value: r2(r.value), achieved_on: r.date }))
-  t.achievements = achievements({ workouts, food, water, weights: real(d.weights), targets: d.targets, targetDays: d.profile?.trainingDays.length })
+  t.achievements = achievements({ workouts, food, water, weights: real(d.weights), targets: d.targets, targetDays: streakTarget(d) })
     .filter((a) => a.unlocked)
     .map((a) => ({ achievement_key: a.id }))
   const dates = [...new Set([...workouts, ...food, ...water].map((x) => x.date))].sort()
