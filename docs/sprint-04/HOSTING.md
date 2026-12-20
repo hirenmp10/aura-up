@@ -60,11 +60,11 @@ GitHub only offers the **Run workflow** button (`workflow_dispatch`) for workflo
 
 No other branch, pull request or schedule starts it, so nothing deploys by accident. The `plan` job writes what it decided (target, dry run or real) to the run summary before anything else runs.
 
-Two GitHub settings, made once and only with your approval, make a real run impossible without you:
-1. **Settings → Environments → hosted → Required reviewers**: you. Every run (dry or real) pauses until you click Approve.
-2. **Deployment branches and tags**: only `deploy/hosted` (and later `main`). A workflow on any other branch can't read the secrets.
+Two settings on the `hosted` environment keep the secrets and real runs under your control:
+1. **Deployment branches and tags → Selected branches → `deploy/hosted`** (add `main` later if you want the button). A workflow on any other branch can't read the secrets. Strongly recommended.
+2. **Required reviewers → you** (optional). GitHub then asks you to approve each job that uses the environment: three clicks for a dry run (check, Supabase, Cloudflare) and four for a real run (plus the smoke test). Without it, a push to `deploy/hosted` runs straight away, and only commits marked `[deploy]` change anything.
 
-Nothing reaches the `hosted` secrets until both exist and you have pasted the secrets.
+This session can't change GitHub settings: the environments, variables and secrets APIs are blocked by its network proxy (checked 2026-12-20). You make these settings in GitHub's own screens; the list is in "Your steps" below.
 
 ## What the deploy workflow does
 
@@ -94,16 +94,17 @@ Variables are not secret and are visible in the repository settings. Secrets are
 | Name | Kind | Example / where to get it | Needed for |
 | --- | --- | --- | --- |
 | `SUPABASE_PROJECT_REF` | variable | 20 letters from the project URL | all |
-| `APP_URL` | variable | `https://aura-up.pages.dev` | all |
-| `VITE_SUPABASE_URL` | variable | `https://<ref>.supabase.co` | app |
 | `VITE_SUPABASE_ANON_KEY` | variable | Project Settings → API keys → **publishable** key (public by design) | app |
-| `CLOUDFLARE_PROJECT_NAME` | variable | `aura-up` (decides the `*.pages.dev` name) | app |
+| `CLOUDFLARE_PROJECT_NAME` | variable (optional) | Default `aura-up`; decides the `*.pages.dev` name | app |
+| `APP_URL` | variable (optional) | Default `https://<CLOUDFLARE_PROJECT_NAME>.pages.dev`. Set it if Cloudflare gives the project a different address (it adds a suffix when the name is taken). | all |
+| `VITE_SUPABASE_URL` | variable (optional) | Default `https://<ref>.supabase.co` | app |
 | `SUPABASE_ACCESS_TOKEN` | secret | supabase.com → Account → Access Tokens | backend |
 | `SUPABASE_DB_PASSWORD` | secret (optional) | Database password; without it the CLI uses a temporary login role | backend |
 | `CLOUDFLARE_API_TOKEN` | secret | dash.cloudflare.com → API Tokens → Custom: Account · Cloudflare Pages · Edit | app |
 | `CLOUDFLARE_ACCOUNT_ID` | secret | Cloudflare dashboard → Account ID | app |
 | `FRIEND_EMAILS` | secret | Friends' emails, separated by commas or new lines | allowlist |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL` | secrets | From Brevo or Resend | email |
+| `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL` | secrets | From Brevo (table above) | email |
+| `SMTP_HOST`, `SMTP_PORT` | secrets (optional) | Default `smtp-relay.brevo.com` and `587`; set them only for another provider | email |
 | `SMTP_SENDER_NAME`, `FRIENDS_ONLY` | variables (optional) | `Aura-Up`; `false` turns the allowlist hook off (not recommended). While it is on, the sign-up screen also says the app is invite-only. | |
 | `AI_ENABLED`, `AI_PROVIDER`, `AI_MODEL`, `AI_PER_DAY`, … | variables (optional) | See `AI-PROVIDERS.md`. Leave `AI_ENABLED` unset to keep the Coach offline. | AI |
 | `AI_API_KEY` | secret (optional) | Provider key | AI |
@@ -112,12 +113,20 @@ Recommended protection: see "How the deploy workflow can run without touching `m
 
 ## Your steps (logins and credentials only)
 
-1. **Supabase**: sign in, create a Free project (any region near your friends), and create an access token.
-2. **Cloudflare**: sign up (free) and create the Pages API token.
-3. **Email**: choose A, B or C above and create the account.
-4. **GitHub**: in the `hosted` environment, paste the secrets above. You paste them; they never go through this chat. I can create the environment and set the non-secret **variables** through the GitHub API once you approve that.
-5. Approve me creating the `deploy/hosted` branch. Pushing it starts a **dry run**; you click Approve on the run, and I read the log and report.
-6. After you approve the real run, I push a commit marked `[deploy]` to `deploy/hosted`; you click Approve again. The app is then at `APP_URL`. To add friends, update `FRIEND_EMAILS` and approve a `[deploy backend]` run.
+Each step is a sign-in or a paste into the provider's own screen. Nothing goes through this chat, and you run no commands.
+
+| # | Where | What you do | What you get |
+| --- | --- | --- | --- |
+| 1 | supabase.com | Sign in (GitHub sign-in works). New project, Free plan, region near your friends. Save the database password in your password manager. | Project ref (in the URL) and the **publishable** key (Project Settings → API keys) |
+| 2 | supabase.com → Account → Access Tokens | Generate a token named `aura-up-deploy` | `SUPABASE_ACCESS_TOKEN` |
+| 3 | dash.cloudflare.com | Sign up (free). Copy the **Account ID** from the account home. My Profile → API Tokens → Create Custom Token: **Account · Cloudflare Pages · Edit**, your account only. | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
+| 4 | brevo.com (free plan) | Sign up. Settings → Senders: add your sender address and enter the 6-digit code. Settings → SMTP & API → SMTP keys → Generate. | `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL` |
+| 5 | github.com/hirenmp10/aura-up → Settings → Environments | New environment `hosted`. Deployment branches: Selected → `deploy/hosted`. Optional: Required reviewers → you. | |
+| 6 | Same screen → Environment secrets / variables | Paste the secrets from steps 2–4, plus `FRIEND_EMAILS`. Add the variables `SUPABASE_PROJECT_REF` and `VITE_SUPABASE_ANON_KEY`. | |
+| 7 | This chat | Say "create deploy branch". I push `deploy/hosted`, which starts a **dry run**; I read the log and report. | Dry-run report |
+| 8 | This chat | Say "deploy" when you're happy. I push a `[deploy]` commit to `deploy/hosted`. | The app at `APP_URL` |
+
+Later: to add a friend, edit `FRIEND_EMAILS` and ask for a `[deploy backend]` run. AI Coach stays off until you choose a provider (`AI-PROVIDERS.md`); that adds one secret and three variables.
 
 ## Operating notes
 

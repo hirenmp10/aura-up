@@ -1,6 +1,6 @@
-# Sprint 04 report: Windows verification, setup hardening, AI adapter, hosting prep, app walkthrough
+# Sprint 04 report: Windows verification, setup hardening, AI adapter, hosting prep, training and Coach improvements
 
-Branch `claude/sprint-04-setup`, on top of `aa4dd3e`. Pushed with your approval; the branch is not merged.
+Branch `claude/sprint-04-setup`, on top of `aa4dd3e`. The first part was pushed with your approval. The training, Coach and hosting work in §6 is four local commits, not yet pushed. Nothing is merged.
 
 No deploys, no merges, no paid requests and no changes to hosted services. Only synthetic data was used.
 
@@ -10,10 +10,12 @@ No deploys, no merges, no paid requests and no changes to hosted services. Only 
 | --- | --- | --- |
 | 1. Windows verification | **Passed on GitHub's Windows and Linux runners** | [Run 50655681641](https://github.com/hirenmp10/aura-up/actions/runs/50655681641): both jobs green |
 | 2. Setup hardening | **Done, verified on Linux with the real Docker stack** | Harness: 30/30 checks pass (PowerShell 7, path with spaces); real stack: 14/14 migrations, data kept across restarts |
-| 3. Hosting (free tier, friends only) | **Prepared, not deployed** | `HOSTING.md`, `deploy-hosted.yml` (manual, dry run by default), migration 14 tested against the real Supabase Auth locally |
+| 3. Hosting (free tier, friends only) | **Prepared, not deployed** | `HOSTING.md`, `deploy-hosted.yml` (dry run by default; runs from a `deploy/hosted` branch without touching `main`), migration 14 tested against the real Supabase Auth locally |
 | 4. Real AI | **Adapter done; no live provider called** | `AI-PROVIDERS.md`; 7 unit tests; end to end through the real gateway to a labelled synthetic stub |
 | 5. Browser testing | **17/17 scripted steps passed, + 1 friends-only check** | `WALKTHROUGH-RESULTS.md`; screenshots 01–18 |
-| Tests | **484/484 pass** (was 462), `tsc` clean, build passes | `npx vitest run`, `npx tsc --noEmit`, `npm run build` |
+| 6. Training, Coach, rebrand, layout | **Done locally** | §6 below |
+| Tests | **518/518 pass** in 35 files (484 at the first push), `tsc` clean, build passes | `npx vitest run`, `npx tsc --noEmit`, `npm run build` |
+| Coach evaluations | 528/528 scenarios; held-out 40/40; Sprint 03 review set **113/117** (was 95) | `npm run coach:eval`, `coach:heldout` |
 
 ## 1. Automated Windows verification
 
@@ -124,14 +126,48 @@ The walkthrough ran against the local stack in a 390×844 phone viewport. All st
 - a second account isolated;
 - the friends-only refusal.
 
-## Findings (not fixed: small product decisions)
+## 6. Second round: training, Coach, rebrand, layout
 
-1. **A question asked in the first second after opening the Coach is answered offline**, because the gateway status check hasn't finished yet. Possible fix: hold the first open question until the check finishes (≤ 1 s).
-2. **After signing out and in again, the AI consent switch shows "off"** although the server still has the consent record. The app asks again rather than syncing the existing consent. This is safe but may confuse users.
+**Name.** Every user-visible "FitnessApp" is now "Aura-Up": page title, install name, logo, notifications, export file name. Storage keys and database names are unchanged, so existing data on phones and in Supabase still loads.
+
+**Calisthenics progression.** 15 new written exercises (dead hang, scapular pull, negative pull-up, inverted row, archer push-up, ring support, tuck L-sit and more) form seven ladders: pull-up, push-up, dip, squat, core, hanging and overhead.
+- Each exercise page shows its ladder: step x of n, the easier and harder step, and whether your kit and limits allow it.
+- Ladder steps appear in plans only in calisthenics mode or with a bodyweight goal, so gym plans are unchanged.
+- The Coach's pull-up answer names your furthest logged step and the next allowed one.
+
+**Resistance tubes.** 5 new movements (overhead press, split squat, pull-apart, face pull, woodchop), so 16 movements × 5 ratings. Anchored moves say where to anchor.
+
+**Beast Mode.** With calisthenics and tubes together, the generator pairs a tube move with a bodyweight move as a superset. The session preview labels Superset A, B…; the live session goes straight into the partner without rest. Time estimates count that. Swaps and removals keep pairs intact.
+
+**Coach.**
+- 18 of the 22 phrasings the Sprint 03 review set missed now work. Examples: a hotel or a friend's house, "2 hours", the weekend and next week (today's plan is left alone), "sore … something light", "calisthenics only from now on", "sub out the final two moves", "I don't like running", "did my squat go up?". The four left are the cases documented as disputed by design. Tests: `tests/coach-phrasing.test.ts`.
+- First-second questions now wait for the gateway status (up to 8 s) instead of being answered offline.
+- AI consent is restored from the server after signing in, so it no longer shows "off" when you had agreed.
+
+**Onboarding and Home.** Sample history is off unless you turn it on, is never synced, and can be added later in Profile. Rest days on Home say what's next and how long it takes. With `FRIENDS_ONLY` on (the hosted default), the sign-up screen says the app is invite-only.
+
+**Exercise demonstrations.** The new exercises are in the media pipeline (`EXERCISE_MEDIA_MANIFEST.json`: 74 exercises, written cues and pose plans; 0 videos, unchanged).
+
+**Layout.** `scripts/e2e/responsive.mjs` opens 12 screens at 6 widths (320 to 1366 px). It fails on sideways scrolling, a missing heading or a navigation target under 40 px. The one failure (Progress tabs at 320 px) was fixed: 72/72 pass.
+
+**Account isolation and privacy.**
+- `tests/isolation.test.ts` (RLS on the real migrations), `tests/consent-restore.test.ts` and the friends-only tests pass.
+- The full-stack check (integration stage 9: consent, isolation, account deletion) runs in GitHub Actions. In this sandbox stages 1–5 pass; stage 6 stops because the Edge Runtime container rejects this sandbox's inspecting proxy certificate (`UnknownIssuer`). Certificate checks were not disabled.
+
+**Hosting.**
+- Brevo SMTP is checked against Brevo's own docs and is the recommended email option.
+- The deploy workflow now runs from a push to `deploy/hosted`: always a dry run unless the commit says `[deploy]`, so `main` stays untouched.
+- The workflow now works out the Pages name, app address, Supabase URL and Brevo host and port itself, so you enter two variables and seven secrets (plus the optional database password).
+- This session cannot change GitHub settings: the environments, variables and secrets APIs are blocked by its proxy. You make those settings in GitHub's screens (`HOSTING.md`, "Your steps").
 
 ## Blockers: what needs you
 
 | Needed | Why |
 | --- | --- |
-| Supabase project + access token; Cloudflare account + Pages token; an email sender (Brevo, Resend or none: your choice) | Hosting; only you can log in and create credentials |
-| Your choice of AI provider, and its key (pasted by you into GitHub or Supabase secrets, never chat) | Live AI; Groq is free, Anthropic is paid |
+| Approval to push the four local commits to `claude/sprint-04-setup` | Nothing from §6 is on GitHub yet |
+| Approval to run the integration workflow on that branch | Full-stack isolation and privacy evidence (stage 9); it can't complete in this sandbox |
+| Approval to open the pull request into `development/ai-coach-latest` | You asked to approve before it is published |
+| Supabase project + access token; Cloudflare account, Account ID + Pages token; Brevo sender + SMTP key | Hosting; only you can sign in and create credentials (`HOSTING.md`, steps 1–4) |
+| The `hosted` GitHub environment, its branch rule and secrets | This session can't reach those settings (steps 5–6) |
+| Approval to create `deploy/hosted` (dry run), then to deploy | The workflow runs only from that branch |
+| Later: your AI provider choice and key | The Coach works offline until then; Groq is free, Anthropic is paid |

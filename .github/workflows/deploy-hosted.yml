@@ -80,9 +80,9 @@ jobs:
     timeout-minutes: 20
     env:
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      APP_URL: ${{ vars.APP_URL }}
-      CLOUDFLARE_PROJECT_NAME: ${{ vars.CLOUDFLARE_PROJECT_NAME }}
-      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      APP_URL: ${{ vars.APP_URL || format('https://{0}.pages.dev', vars.CLOUDFLARE_PROJECT_NAME || 'aura-up') }}
+      CLOUDFLARE_PROJECT_NAME: ${{ vars.CLOUDFLARE_PROJECT_NAME || 'aura-up' }}
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || format('https://{0}.supabase.co', vars.SUPABASE_PROJECT_REF) }}
       VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       VITE_INVITE_ONLY: ${{ vars.FRIENDS_ONLY != 'false' }}
       HAS_SUPABASE_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN != '' }}
@@ -100,13 +100,13 @@ jobs:
           fail=0
           need() { if [ -z "$2" ]; then echo "::error::Missing $1 in the hosted environment"; fail=1; else echo "ok  $1"; fi; }
           need vars.SUPABASE_PROJECT_REF "$SUPABASE_PROJECT_REF"
-          need vars.APP_URL "$APP_URL"
+          need "APP_URL (variable, or https://<Pages project>.pages.dev)" "$APP_URL"
           if [ "$TARGET" != frontend ]; then
             [ "$HAS_SUPABASE_TOKEN" = true ] && echo "ok  secrets.SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing secrets.SUPABASE_ACCESS_TOKEN"; fail=1; }
           fi
           if [ "$TARGET" != backend ]; then
-            need vars.CLOUDFLARE_PROJECT_NAME "$CLOUDFLARE_PROJECT_NAME"
-            need vars.VITE_SUPABASE_URL "$VITE_SUPABASE_URL"
+            need "CLOUDFLARE_PROJECT_NAME (variable, or aura-up)" "$CLOUDFLARE_PROJECT_NAME"
+            need "VITE_SUPABASE_URL (variable, or from the project ref)" "$VITE_SUPABASE_URL"
             need vars.VITE_SUPABASE_ANON_KEY "$VITE_SUPABASE_ANON_KEY"
             [ "$HAS_CLOUDFLARE" = true ] && echo "ok  secrets.CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing Cloudflare secrets"; fail=1; }
           fi
@@ -155,7 +155,7 @@ jobs:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      APP_URL: ${{ vars.APP_URL }}
+      APP_URL: ${{ vars.APP_URL || format('https://{0}.pages.dev', vars.CLOUDFLARE_PROJECT_NAME || 'aura-up') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -226,8 +226,9 @@ jobs:
 
       - name: Auth settings (site URL, redirects, friends-only hook, SMTP if none yet)
         env:
-          SMTP_HOST: ${{ secrets.SMTP_HOST }}
-          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          # Brevo's relay unless you set your own (docs/sprint-04/HOSTING.md); used only with SMTP_USER, SMTP_PASS and SMTP_ADMIN_EMAIL.
+          SMTP_HOST: ${{ secrets.SMTP_HOST || 'smtp-relay.brevo.com' }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT || '587' }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           SMTP_ADMIN_EMAIL: ${{ secrets.SMTP_ADMIN_EMAIL }}
@@ -243,13 +244,13 @@ jobs:
     runs-on: ubuntu-24.04
     environment:
       name: hosted
-      url: ${{ vars.APP_URL }}
+      url: ${{ vars.APP_URL || format('https://{0}.pages.dev', vars.CLOUDFLARE_PROJECT_NAME || 'aura-up') }}
     timeout-minutes: 10
     env:
       DRY_RUN: ${{ needs.plan.outputs.dry_run }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_PROJECT_NAME: ${{ vars.CLOUDFLARE_PROJECT_NAME }}
+      CLOUDFLARE_PROJECT_NAME: ${{ vars.CLOUDFLARE_PROJECT_NAME || 'aura-up' }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -280,7 +281,7 @@ jobs:
     environment: hosted
     timeout-minutes: 5
     env:
-      APP_URL: ${{ vars.APP_URL }}
+      APP_URL: ${{ vars.APP_URL || format('https://{0}.pages.dev', vars.CLOUDFLARE_PROJECT_NAME || 'aura-up') }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       TARGET: ${{ needs.plan.outputs.target }}
     steps:
