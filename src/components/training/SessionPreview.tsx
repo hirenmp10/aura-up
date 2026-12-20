@@ -1,3 +1,4 @@
+import { groupLabels } from '../../engine/workouts'
 import { ChevronDown, ScanLine, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -28,20 +29,22 @@ export function SessionPreview({ session, t, date }: { session: PlannedSession; 
     </div>
   )
 
+  const groups = groupLabels(session.exercises)
   return (
     <div className="space-y-4">
       <p className="text-sm font-bold text-fog">About {session.minutes} min · {session.muscles.join(', ') || 'Rest'}{constraints.areas.size > 0 && ` · avoiding ${[...constraints.areas].map((a) => AREA_LABELS[a].toLowerCase()).join(', ')}`}</p>
       {session.notes.map((n) => <p key={n} className="rounded-xl bg-raised px-3 py-2 text-sm">{n}</p>)}
       {drills('Warm-up', session.warmup)}
       <ul className="space-y-2">
-        {session.exercises.map((p) => {
+        {session.exercises.map((p, i) => {
           const e = exerciseById(p.exerciseId)
+          const group = groups[i]
           const expanded = open === p.exerciseId
           const options = expanded ? substitutes(p.exerciseId, constraints, session.exercises.map((x) => x.exerciseId)) : []
           return (
             <li key={p.exerciseId} className={cx('rounded-2xl border p-3', expanded ? 'border-lime/60' : 'border-line')}>
               <button type="button" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : p.exerciseId)} className="flex w-full items-center justify-between gap-3 text-left">
-                <span><span className="block font-bold">{e.name}</span><span className="text-xs text-fog">{prescription(p)} · rest {p.restSec}s</span></span>
+                <span>{group && <span className="block text-[10px] font-bold uppercase tracking-wider text-lime">{group}</span>}<span className="block font-bold">{e.name}</span><span className="text-xs text-fog">{prescription(p)} · {session.exercises[i + 1]?.linked ? 'straight into the next' : `rest ${p.restSec}s`}</span></span>
                 <ChevronDown size={18} className={cx('shrink-0 text-fog transition', expanded && 'rotate-180')} />
               </button>
               {expanded && (

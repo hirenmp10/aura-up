@@ -5,6 +5,7 @@ dist
 !.env.example
 # personal data exports and local settings
 fitnessapp-*.json
+aura-up-*.json
 .claude/settings.local.json
 supabase/.temp
 integration-logs

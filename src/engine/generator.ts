@@ -1,4 +1,5 @@
 import { exerciseById, TRAINING_LIBRARY, type LibraryExercise } from '../data/exercises'
+import { CALISTHENICS } from '../data/calisthenics'
 import { venue, readModes, type Mode } from './modes'
 import { addDays, fromKey } from '../lib/date'
 import type { Goal, Profile, WorkoutLog } from '../types'
@@ -71,15 +72,16 @@ function prescribe(e: LibraryExercise, goal: Goal, c: Constraints) {
   return { sets: s.sets, reps: isolation ? Math.max(10, s.reps) : s.reps, restSec: isolation ? Math.min(s.rest, 60) : s.rest }
 }
 
-const exerciseSeconds = (p: PlannedExercise) => {
+/** A superset leader's rest is skipped: the partner follows straight away and the pair rests once. */
+const exerciseSeconds = (p: PlannedExercise, straightIn = false) => {
   const measure = exerciseById(p.exerciseId).measure
   const work = measure === 'min' ? p.reps * 60 : measure === 'sec' ? p.reps : 40
-  return p.sets * work + (p.sets - 1) * p.restSec + 45
+  return p.sets * work + (straightIn ? 15 * p.sets : (p.sets - 1) * p.restSec) + 45
 }
 
 export function estimateMinutes(s: Pick<PlannedSession, 'warmup' | 'cooldown' | 'exercises'>) {
   const drills = [...s.warmup, ...s.cooldown].reduce((a, d) => a + d.minutes, 0)
-  return Math.round(drills + s.exercises.reduce((a, p) => a + exerciseSeconds(p), 0) / 60)
+  return Math.round(drills + s.exercises.reduce((a, p, i) => a + exerciseSeconds(p, !!s.exercises[i + 1]?.linked), 0) / 60)
 }
 
 export const sessionMuscles = (list: PlannedExercise[]) => [...new Set(list.map((p) => exerciseById(p.exerciseId).muscle))]
@@ -118,9 +120,13 @@ function plannedLoad(input: TrainingInput, exerciseId: string) {
   }
 }
 
+const PROGRESSION_IDS = new Set(CALISTHENICS.map((e) => e.id))
+
 function pick(pattern: Pattern, c: Constraints, goal: Goal, used: Map<string, number>, inSession: Set<string>) {
   const missingTube = c.training?.modes.includes('tube') && ![...inSession].some(id => id.startsWith('tube-'))
   const missingBody = c.training?.modes.includes('calisthenics') && ![...inSession].some(id => exerciseById(id).equipment === 'bodyweight')
+  // Progression steps lead the plan only for people training calisthenics; others still see them as swaps.
+  const skillWork = !!c.training?.modes.includes('calisthenics') || goal === 'bodyweight'
   const score = (e: LibraryExercise) =>
     (missingTube && e.equipment === 'resistance tube' ? 12 : 0) +
     (missingBody && e.equipment === 'bodyweight' ? 13 : 0) +
@@ -129,7 +135,7 @@ function pick(pattern: Pattern, c: Constraints, goal: Goal, used: Map<string, nu
     (['build', 'strength'].includes(goal) && e.needs.length ? 5 : 0) -
     (e.id === 'wall-pushup' && c.level !== 'beginner' ? 6 : 0) -
     (used.get(e.id) ?? 0) * 4
-  return TRAINING_LIBRARY.filter((e) => e.pattern === pattern && !inSession.has(e.id) && isAllowed(e, c))
+  return TRAINING_LIBRARY.filter((e) => e.pattern === pattern && !inSession.has(e.id) && (skillWork || !PROGRESSION_IDS.has(e.id)) && isAllowed(e, c))
     .sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id))[0]
 }
 
@@ -186,16 +192,42 @@ export function generateSession(input: TrainingInput, { id, focus, minutes, cons
     used.set(e.id, (used.get(e.id) ?? 0) + 1)
   }
 
+  const disciplines = c.training?.modes ?? []
+  if (disciplines.includes('calisthenics') && disciplines.includes('tube')) pairDisciplines(chosen)
   const notes = [...c.notes]
+  if (chosen.some((p) => p.linked)) notes.push('Beast Mode supersets: do one set of each paired exercise back to back, then rest.')
   if (!chosen.length && c.training) notes.push('No exercises fit this combination. Check equipment and restrictions or choose rest.')
   if (!chosen.length && !c.training) notes.push('No exercise is safe with the current limits. Rest today and consider speaking to a professional.')
   if (c.training?.modes.includes('tube') && !chosen.some(p => p.exerciseId.startsWith('tube-'))) notes.push('No tube movement fits this setup. Check your rating, accessories, time and goal.')
   const place = c.venue === 'gym' ? 'Gym' : c.venue === 'home' ? 'Home' : 'Portable'
-  const disciplines = c.training?.modes ?? []
   const style = disciplines.length > 1 ? 'Beast' : disciplines.includes('tube') ? 'Tube' : disciplines.includes('calisthenics') ? 'Calisthenics' : ''
   const prefix = c.training ? [place,style].filter(Boolean).join(' ') + ' · ' : ''
   const session = { id, focus, title: prefix + FOCUS_TITLES[focus], warmup, cooldown, exercises: chosen, notes }
   return { ...session, minutes: estimateMinutes(session), muscles: sessionMuscles(chosen) }
+}
+
+/**
+ * Beast Mode: a bodyweight move and a tube move next to each other become a superset. The tube
+ * works while the bodyweight muscles recover, so the pair shares one rest. Timed holds, cardio and
+ * mobility stay single. The partner is the nearest later move of the other kind; nothing is added or removed.
+ */
+export function pairDisciplines(list: PlannedExercise[]) {
+  const kind = (p: PlannedExercise) => {
+    const e = exerciseById(p.exerciseId)
+    if (e.measure !== 'reps' || ['conditioning', 'mobility'].includes(e.pattern)) return null
+    return e.equipment === 'resistance tube' ? 'tube' : e.equipment === 'bodyweight' ? 'body' : null
+  }
+  for (let i = 0; i + 1 < list.length; i++) {
+    const a = kind(list[i])
+    if (!a) continue
+    // The nearest later move of the other discipline moves up to sit beside this one.
+    const j = list.findIndex((p, k) => k > i && kind(p) !== null && kind(p) !== a)
+    if (j < 0) continue
+    const [partner] = list.splice(j, 1)
+    list.splice(i + 1, 0, { ...partner, linked: true, sets: Math.min(partner.sets, list[i].sets) })
+    i++
+  }
+  return list
 }
 
 export function mondayOf(date: string) {

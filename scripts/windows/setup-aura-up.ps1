@@ -41,7 +41,7 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)   # no BOM: Vite must read t
 $ProjectId = 'fitnessapp-integration'
 $AppPort = 5173
 $AppOrigin = "http://localhost:$AppPort"
-$AppTitle = '<title>FitnessApp</title>'
+$AppTitle = '<title>(Aura-Up|FitnessApp)</title>'  # regex; FitnessApp is a copy started before the rename
 
 function Say([string]$Level, [string]$Text) {
   switch ($Level) {
@@ -379,7 +379,7 @@ Say STEP '8. Start'
 # Vite may listen on IPv4 or IPv6 loopback, so ask over HTTP first and probe the IPv4 sockets as well.
 $appState = 'free'
 $page = Get-Http $AppOrigin
-if ($page.Code -eq 200 -and $page.Body.Contains($AppTitle)) { $appState = 'ours' }
+if ($page.Code -eq 200 -and ($page.Body -match $AppTitle)) { $appState = 'ours' }
 elseif ($page.Code -ne 0 -or -not (Test-PortFree $AppPort)) { $appState = 'other' }
 if ($appState -eq 'ours') { Say PASS "The app is already running at $AppOrigin; it is reused, not started twice." }
 elseif ($appState -eq 'other') {
@@ -408,7 +408,7 @@ elseif ($appState -eq 'free') {
     $p = Start-Process $npm -ArgumentList $devArgs -WorkingDirectory $root -RedirectStandardOutput '.setup-logs/app.log' -RedirectStandardError '.setup-logs/app.err.log' -PassThru
     Say INFO "App started in the background (PID $($p.Id)); log in .setup-logs/app.log"
   }
-  if (Wait-Until 'The app' 90 { $r = Get-Http $AppOrigin; ($r.Code -eq 200) -and $r.Body.Contains($AppTitle) }) { Say PASS "App running at $AppOrigin"; $appState = 'ours' }
+  if (Wait-Until 'The app' 90 { $r = Get-Http $AppOrigin; ($r.Code -eq 200) -and ($r.Body -match $AppTitle) }) { Say PASS "App running at $AppOrigin"; $appState = 'ours' }
 }
 if ($appState -eq 'ours' -and -not $CheckOnly -and -not $NoStart -and -not $NoBrowser -and $interactive) { Start-Process $AppOrigin }
 

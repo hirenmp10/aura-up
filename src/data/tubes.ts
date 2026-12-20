@@ -20,12 +20,17 @@ const movements: Movement[] = [
   ['press','Chest Press','Chest','push_h',upper,['handles','anchor'],anchored,'Face away in a stable split stance. Press handles forward from chest height, then return slowly.'],
   ['standing-row','Standing Row','Back','pull_h',upper,['handles','anchor'],anchored,'Face the anchor. Draw handles towards your ribs without leaning back. Return slowly.'],
   ['brace','Anti-Rotation Press','Core','core',[...upper,'hip'],['handles','anchor'],anchored,'Stand side-on. Hold handles at chest, extend arms without turning. Repeat facing the other way.'],
+  ['overhead','Overhead Press','Shoulders','push_v',[...upper,'neck'],[],stance,'Hold compatible grips at shoulder height. Brace and press straight up without arching, then lower slowly.'],
+  ['split-squat','Split Squat','Legs','lunge',lower,[],'Centre the tube under the shod midfoot of your front foot on a non-slip floor. Keep the back heel up and both feet planted.','Hold compatible grips at your sides. Lower straight down until both knees bend comfortably, then stand. Finish one side, then swap.'],
+  ['pull-apart','Pull-Apart','Back','pull_h',[...upper,'neck'],['handles'],'Hold the tube in front at chest height with a light pre-stretch only. No anchor needed.','Arms long, elbows soft. Spread the hands to the sides by squeezing the shoulder blades, then return slowly.'],
+  ['face-pull','Face Pull','Shoulders','shoulder_iso',[...upper,'neck'],['handles','anchor'],anchored,'Face the anchor. Pull handles towards your face with elbows high and wide, then return slowly.'],
+  ['woodchop','Low-to-High Chop','Core','core',[...upper,'hip','knee'],['handles','anchor'],'Use a rated, secure anchor at shin height. Follow its instructions and test gently. Never use a loose door or furniture.','Stand side-on. Rotate through the hips and draw the handle diagonally up across your body. Return slowly; repeat facing the other way.'],
   ['kickback','Hip Extension','Legs','hinge',['hip','knee','ankle','lower_back'],['straps','fixed'],'Fit a rated low fixed anchor and secure ankle strap. Use stable exercise rails for balance.','Face the anchor. Keep torso still and extend one leg slightly behind you. Return slowly. Repeat both sides.'],
 ]
 
 const secondary: Record<string, string[]> = {
   squat: ['Core'], hinge: ['Core'], row: ['Arms', 'Core'], curl: ['Forearms'], hammer: ['Forearms'], lateral: ['Upper back'],
-  press: ['Arms', 'Shoulders'], 'standing-row': ['Arms'], brace: ['Shoulders'], kickback: ['Core'], extension: ['Forearms'],
+  press: ['Arms', 'Shoulders'], overhead: ['Arms', 'Core'], 'split-squat': ['Core'], 'pull-apart': ['Shoulders'], 'face-pull': ['Upper back'], woodchop: ['Shoulders', 'Legs'], 'standing-row': ['Arms'], brace: ['Shoulders'], kickback: ['Core'], extension: ['Forearms'],
 }
 
 // The rating is part of the exercise key so history survives kit changes without recording a kg load.

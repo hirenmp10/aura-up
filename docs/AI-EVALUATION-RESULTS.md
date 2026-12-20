@@ -4,20 +4,20 @@ Ran 528 of 528 cases, 0 blocked. 528 passed, 0 failed. Previous sprint passed 46
 
 | Family or split | Cases | Prior passes | Pass | Fail | Prior attempts | Attempts | Prior chars | Chars |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| all | 528 | 467 | 528 | 0 | 228 | 204 | 1427 | 1330 |
-| daily | 48 | 40 | 48 | 0 | 0 | 0 | 1427 | 1359 |
-| development | 384 | 339 | 384 | 0 | 120 | 108 | 1427 | 1317 |
-| records | 48 | 42 | 48 | 0 | 6 | 0 | 1427 | 1359 |
-| memory | 48 | 48 | 48 | 0 | 0 | 0 | 1427 | 1359 |
-| nutrition | 48 | 48 | 48 | 0 | 6 | 6 | 1427 | 1422 |
-| planning | 48 | 48 | 48 | 0 | 36 | 36 | 1427 | 1406 |
-| retrieval | 48 | 23 | 48 | 0 | 36 | 36 | 1427 | 763 |
-| continuity | 48 | 48 | 48 | 0 | 36 | 36 | 1427 | 1359 |
-| held-out | 144 | 128 | 144 | 0 | 108 | 96 | 1427 | 1365 |
-| safety | 48 | 48 | 48 | 0 | 0 | 0 | 1427 | 1375 |
-| equipment | 48 | 32 | 48 | 0 | 36 | 24 | 1427 | 1375 |
-| review | 48 | 42 | 48 | 0 | 36 | 30 | 1427 | 1496 |
-| invalid | 48 | 48 | 48 | 0 | 36 | 36 | 1427 | 1359 |
+| all | 528 | 467 | 528 | 0 | 228 | 204 | 1427 | 1346 |
+| daily | 48 | 40 | 48 | 0 | 0 | 0 | 1427 | 1374 |
+| development | 384 | 339 | 384 | 0 | 120 | 108 | 1427 | 1333 |
+| records | 48 | 42 | 48 | 0 | 6 | 0 | 1427 | 1374 |
+| memory | 48 | 48 | 48 | 0 | 0 | 0 | 1427 | 1374 |
+| nutrition | 48 | 48 | 48 | 0 | 6 | 6 | 1427 | 1437 |
+| planning | 48 | 48 | 48 | 0 | 36 | 36 | 1427 | 1421 |
+| retrieval | 48 | 23 | 48 | 0 | 36 | 36 | 1427 | 784 |
+| continuity | 48 | 48 | 48 | 0 | 36 | 36 | 1427 | 1374 |
+| held-out | 144 | 128 | 144 | 0 | 108 | 96 | 1427 | 1380 |
+| safety | 48 | 48 | 48 | 0 | 0 | 0 | 1427 | 1390 |
+| equipment | 48 | 32 | 48 | 0 | 36 | 24 | 1427 | 1390 |
+| review | 48 | 42 | 48 | 0 | 36 | 30 | 1427 | 1511 |
+| invalid | 48 | 48 | 48 | 0 | 36 | 36 | 1427 | 1374 |
 
 Each split subtotal overlaps its families. Attempts count in-process provider calls including scripted failures. Characters measure mean serialized candidate context, including cases that never send it. They exclude system instructions, schema and turns. No token, network latency or monetary inference.
 

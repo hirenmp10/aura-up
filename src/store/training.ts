@@ -135,6 +135,7 @@ export const toActiveSession = (s: PlannedSession): Session => ({
   exercises: s.exercises.map((p) => ({
     exerciseId: p.exerciseId,
     restSec: p.restSec,
+    ...(p.linked && { linked: true }),
     sets: Array.from({ length: p.sets }, () => ({ weight: p.weightKg, reps: p.reps, done: false })),
   })),
 })

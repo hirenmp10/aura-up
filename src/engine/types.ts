@@ -20,6 +20,8 @@ export interface PlannedExercise {
   /** 0 = bodyweight or not yet known */
   weightKg: number
   why: string
+  /** done back to back with the exercise above (Beast Mode superset); rest comes after the pair */
+  linked?: boolean
 }
 
 export interface Drill { name: string; minutes: number }

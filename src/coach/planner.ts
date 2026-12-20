@@ -4,7 +4,9 @@
  * Returns null when the request isn't one this planner handles, so the existing coach answers.
  */
 import type { AiAction, ChatTurn } from '../../supabase/functions/_shared/protocol'
+import { PROGRESSIONS, STEP_GOALS } from '../data/calisthenics'
 import { exerciseById } from '../data/exercises'
+import { isAllowed } from '../engine/constraints'
 import { exerciseTrends, muscleFrequency, weeklyComparison } from '../engine/analytics'
 import type { CoachState } from '../engine/coach'
 import { labels, modes as MODE_ORDER, readModes, type Mode, type TrainingModes } from '../engine/modes'
@@ -92,6 +94,19 @@ export function continued(u: Understanding, history: ChatTurn[]): Understanding 
     if (p.harder) { delete merged.easier; delete merged.tired }
   }
   return { ...u, ...merged, wantsWorkout: true }
+}
+
+/** Where the user is on the pull-up ladder, from logged sets only, and the next step their kit and limits allow. */
+function pullUpLadder(logs: WorkoutLog[], state: CoachState) {
+  const steps = PROGRESSIONS.pullup.steps
+  const done = (id: string) => logs.filter((w) => w.exercises.some((e) => e.exerciseId === id && e.sets.some((s) => s.done && s.reps > 0))).length
+  const reached = steps.reduce((at, id, i) => (done(id) ? i : at), -1)
+  const allowed = steps.filter((id, i) => i > reached && isAllowed(exerciseById(id), state.constraints))
+  const at = reached >= 0 ? `Your furthest logged step is ${exerciseById(steps[reached]).name} (${plural(done(steps[reached]), 'day')}).` : ''
+  const next = allowed[0]
+  if (!next) return at
+  const goal = STEP_GOALS[steps[reached] ?? '']
+  return [at, `Next step on the ladder: ${exerciseById(next).name}${goal && reached >= 0 ? ` once ${exerciseById(steps[reached]).name} feels solid at ${goal}` : ''}.`].filter(Boolean).join(' ')
 }
 
 export function planReply(question: string, state: CoachState, history: ChatTurn[] = []): PlannedReply | null {
@@ -182,11 +197,13 @@ export function planReply(question: string, state: CoachState, history: ChatTurn
     const rows = logs.filter((w) => w.exercises.some((e) => ['db-row', 'band-row', 'lat-pull', 'prone-w'].includes(e.exerciseId))).length
     const bar = input.profile.availableEquipment.includes('pullup_bar')
     const evidence = best ? `You’ve logged an unassisted best of ${plural(best, 'rep')}.` : assisted.length ? `You’ve logged ${plural(assisted.length, 'assisted session')} and no unassisted rep yet.` : 'I don’t see any pull-up sets in your log yet.'
+    const ladder = pullUpLadder(logs, state)
     const text = [
       `Great goal. ${evidence} ${rows ? `You’ve also logged rowing work on ${plural(rows, 'day')}.` : ''}`.trim(),
       'A safe path: build pulling strength with rows and pulldowns, practise hanging and slow lowering only when your shoulders are pain-free, and treat band assistance as a separate record. I won’t mark you ready from a single session.',
+      ladder,
       bar ? 'You have a pull-up bar listed, so I can add a pulling session today.' : 'There’s no pull-up bar in your equipment, so I’ll focus on rows for now. Add one in Profile when you have it.',
-    ].join('\n')
+    ].filter(Boolean).join('\n')
     return reply('skill', text, [
       { type: 'remember', text: 'Goal: first unassisted pull-up' },
       { type: 'custom_workout', focus: 'pull', minutes: Math.min(45, input.profile.sessionMinutes) },

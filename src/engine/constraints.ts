@@ -43,6 +43,9 @@ export interface Constraints {
   notes: string[]
 }
 
+/** Training-modes kit that is not tube-specific. */
+export const CALISTHENICS_GEAR = ['mat', 'parallel', 'station', 'rings', 'parallettes', 'assistance']
+
 const LEVELS: Experience[] = ['beginner', 'intermediate', 'advanced']
 const oneOf = <T,>(v: unknown, list: readonly T[], fallback: T): T => (list.includes(v as T) ? (v as T) : fallback)
 
@@ -68,6 +71,8 @@ export function buildConstraints(profile: Partial<Profile>, prefs: ExercisePrefs
     if (!training.modes.some(x => x === 'home' || x === 'gym')) {
       for (const key of ['machines','barbell','dumbbells','cables','cardio','bands']) equipment.delete(key)
     }
+    // Bodyweight kit chosen in Training modes (bars, rings, a dip station) counts for calisthenics on any day.
+    if (training.modes.includes('calisthenics')) for (const key of CALISTHENICS_GEAR) if (training.gear.includes(key)) equipment.add(key)
     if (training.modes.includes('tube') && profile.goal === 'bodyweight') notes.push('Your bodyweight-only goal excludes tubes. Change your goal to include resisted work.')
     if (training.modes.includes('tube')) notes.push('Single tube only. Check fittings and rated stretch. Use built-in grips or compatible handles. Warm-up and cooldown are optional and unresisted.')
   }
@@ -80,7 +85,7 @@ export function buildConstraints(profile: Partial<Profile>, prefs: ExercisePrefs
     equipment.delete('cables')
   }
   if (profile.goal === 'bodyweight') {
-    for (const e of [...equipment]) if (e !== 'pullup_bar') equipment.delete(e)
+    for (const e of [...equipment]) if (e !== 'pullup_bar' && !CALISTHENICS_GEAR.includes(e)) equipment.delete(e)
   }
 
   const age = Number(profile.age)

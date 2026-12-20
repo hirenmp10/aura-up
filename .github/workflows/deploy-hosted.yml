@@ -1,8 +1,14 @@
 # Manual deploy of the hosted, friends-only Aura-Up:
 # Supabase (database, Auth settings, Edge Functions, secrets) plus the app on Cloudflare Pages.
 #
-# Nothing runs on push. Someone with write access starts it from the Actions tab.
-# The default is a dry run: it builds, tests and reports what would change, and writes nothing.
+# Two ways to start it, and neither touches main:
+#   * a push to the branch deploy/hosted (works today, because GitHub only offers the
+#     Actions "Run workflow" button for workflows that are on the default branch), or
+#   * the Actions tab "Run workflow" button, once this file has reached main through a reviewed PR.
+# Every run is a dry run unless asked otherwise: it builds, tests and reports what would
+# change, and writes nothing. A push deploys for real only when the newest commit message
+# holds [deploy], [deploy backend] or [deploy frontend]. Set required reviewers on the
+# "hosted" environment and each run also waits for a click on "Approve and deploy".
 # All values come from the "hosted" environment (Settings → Environments → hosted).
 # See docs/sprint-04/HOSTING.md for the list. The log never shows a secret or a friend's email.
 # It never deletes data, never unsets a secret, never replaces an SMTP server set in the dashboard,
@@ -10,6 +16,8 @@
 name: Deploy hosted app (manual)
 
 on:
+  push:
+    branches: [deploy/hosted]
   workflow_dispatch:
     inputs:
       target:
@@ -31,11 +39,42 @@ concurrency:
 
 env:
   NODE_VERSION: 22.12.0
-  DRY_RUN: ${{ inputs.dry_run }}
 
 jobs:
+  plan:
+    name: Decide what this run does
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      target: ${{ steps.mode.outputs.target }}
+      dry_run: ${{ steps.mode.outputs.dry_run }}
+    steps:
+      - id: mode
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_TARGET: ${{ inputs.target }}
+          IN_DRY_RUN: ${{ inputs.dry_run }}
+          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          target=everything; dry_run=true
+          if [ "$EVENT" = workflow_dispatch ]; then
+            target="$IN_TARGET"
+            [ "$IN_DRY_RUN" = false ] && dry_run=false
+          else
+            marker="$(printf '%s' "$HEAD_MESSAGE" | grep -oE '\[deploy( (everything|backend|frontend))?\]' | head -n1 || true)"
+            if [ -n "$marker" ]; then
+              dry_run=false
+              case "$marker" in *backend*) target=backend ;; *frontend*) target=frontend ;; esac
+            fi
+          fi
+          case "$target" in everything|backend|frontend) ;; *) echo "::error::Unknown target"; exit 1 ;; esac
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+          echo "dry_run=$dry_run" >> "$GITHUB_OUTPUT"
+          if [ "$dry_run" = true ]; then echo "### Dry run · $target" ; else echo "### REAL deploy · $target"; fi | tee -a "$GITHUB_STEP_SUMMARY"
+
   preflight:
     name: Check settings, test and build
+    needs: plan
     runs-on: ubuntu-24.04
     environment: hosted
     timeout-minutes: 20
@@ -47,7 +86,7 @@ jobs:
       VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       HAS_SUPABASE_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN != '' }}
       HAS_CLOUDFLARE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
-      TARGET: ${{ inputs.target }}
+      TARGET: ${{ needs.plan.outputs.target }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -87,30 +126,31 @@ jobs:
       - name: Unit tests
         run: npx vitest run
       - name: Build the app with the hosted public settings
-        if: inputs.target != 'backend'
+        if: needs.plan.outputs.target != 'backend'
         run: npm run build
       - name: Check the build holds no secrets
-        if: inputs.target != 'backend'
+        if: needs.plan.outputs.target != 'backend'
         run: |
           if grep -rElq 'sb_secret_|service_role|AI_API_KEY|sk-ant-|gsk_|AIza' dist; then
             echo "::error::The build contains something that looks like a secret:"; grep -rEl 'sb_secret_|service_role|AI_API_KEY|sk-ant-|gsk_|AIza' dist; exit 1
           fi
           echo "ok  no secret-looking strings in dist/"
       - uses: actions/upload-artifact@v4
-        if: inputs.target != 'backend'
+        if: needs.plan.outputs.target != 'backend'
         with:
           name: dist
           path: dist
           retention-days: 3
 
   backend:
-    name: Supabase · database, Auth, functions${{ inputs.dry_run && ' (dry run)' || '' }}
-    needs: preflight
-    if: inputs.target != 'frontend'
+    name: Supabase · database, Auth, functions${{ needs.plan.outputs.dry_run == 'true' && ' (dry run)' || '' }}
+    needs: [plan, preflight]
+    if: needs.plan.outputs.target != 'frontend'
     runs-on: ubuntu-24.04
     environment: hosted
     timeout-minutes: 20
     env:
+      DRY_RUN: ${{ needs.plan.outputs.dry_run }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
@@ -196,15 +236,16 @@ jobs:
           if [ "$DRY_RUN" = false ]; then node scripts/hosted/auth-config.mjs --apply; else node scripts/hosted/auth-config.mjs; fi
 
   frontend:
-    name: Cloudflare Pages · app${{ inputs.dry_run && ' (dry run)' || '' }}
-    needs: [preflight, backend]
-    if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.backend.result != 'failure' && inputs.target != 'backend' }}
+    name: Cloudflare Pages · app${{ needs.plan.outputs.dry_run == 'true' && ' (dry run)' || '' }}
+    needs: [plan, preflight, backend]
+    if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.backend.result != 'failure' && needs.plan.outputs.target != 'backend' }}
     runs-on: ubuntu-24.04
     environment:
       name: hosted
       url: ${{ vars.APP_URL }}
     timeout-minutes: 10
     env:
+      DRY_RUN: ${{ needs.plan.outputs.dry_run }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_PROJECT_NAME: ${{ vars.CLOUDFLARE_PROJECT_NAME }}
@@ -232,15 +273,15 @@ jobs:
 
   smoke:
     name: Smoke test the hosted app
-    needs: [backend, frontend]
-    if: ${{ !cancelled() && !inputs.dry_run && needs.backend.result != 'failure' && needs.frontend.result != 'failure' }}
+    needs: [plan, backend, frontend]
+    if: ${{ !cancelled() && needs.plan.outputs.dry_run == 'false' && needs.backend.result != 'failure' && needs.frontend.result != 'failure' }}
     runs-on: ubuntu-24.04
     environment: hosted
     timeout-minutes: 5
     env:
       APP_URL: ${{ vars.APP_URL }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      TARGET: ${{ inputs.target }}
+      TARGET: ${{ needs.plan.outputs.target }}
     steps:
       - name: App, deep link, Coach gateway and friends-only sign-up
         run: |
@@ -248,10 +289,10 @@ jobs:
           ok=0
           if [ "$TARGET" != backend ]; then
             for i in $(seq 1 12); do
-              curl -fsS "$APP_URL/" | grep -q '<title>FitnessApp</title>' && { ok=1; break; }; sleep 10
+              curl -fsS "$APP_URL/" | grep -q '<title>Aura-Up</title>' && { ok=1; break; }; sleep 10
             done
             [ "$ok" = 1 ] && echo "ok  app answers at $APP_URL" || { echo "::error::$APP_URL does not serve the app"; exit 1; }
-            curl -fsS "$APP_URL/progress" | grep -q '<title>FitnessApp</title>' && echo "ok  deep link /progress serves the app (SPA fallback)" || { echo "::error::deep links do not fall back to index.html"; exit 1; }
+            curl -fsS "$APP_URL/progress" | grep -q '<title>Aura-Up</title>' && echo "ok  deep link /progress serves the app (SPA fallback)" || { echo "::error::deep links do not fall back to index.html"; exit 1; }
           fi
           if [ "$TARGET" != frontend ]; then
             code=$(curl -s -o /dev/null -w '%{http_code}' "https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/coach")

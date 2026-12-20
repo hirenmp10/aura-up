@@ -18,8 +18,8 @@ async function show(kind: ReminderKind) {
   try {
     // Mobile browsers only allow notifications through the service worker.
     const registration = await navigator.serviceWorker?.getRegistration()
-    if (registration) await registration.showNotification('FitnessApp', options)
-    else new Notification('FitnessApp', options)
+    if (registration) await registration.showNotification('Aura-Up', options)
+    else new Notification('Aura-Up', options)
   } catch {
     /* the in-app reminder is still shown */
   }
@@ -72,7 +72,7 @@ export function ReminderSettings() {
         title="Reminders"
         action={anyOn && <Button variant="ghost" className="!min-h-9" onClick={() => change((p) => ({ notify: false, items: Object.fromEntries(Object.entries(p.items).map(([k, v]) => [k, { ...v, on: false }])) as ReminderPrefs['items'] }))}>Turn all off</Button>}
       />
-      <p className="mb-3 text-sm text-fog">Reminders appear while FitnessApp is open. There are no background push notifications: nothing arrives when the app is closed.</p>
+      <p className="mb-3 text-sm text-fog">Reminders appear while Aura-Up is open. There are no background push notifications: nothing arrives when the app is closed.</p>
       <ul className="space-y-2">
         {(Object.keys(KINDS) as ReminderKind[]).map((k) => (
           <li key={k} className="flex items-center gap-3">

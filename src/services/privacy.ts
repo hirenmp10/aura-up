@@ -4,7 +4,7 @@ import { supabase } from './supabase'
 /** Everything the app holds for the current owner, in one readable file. */
 export function exportAll(d: Data, email?: string) {
   const data = Object.fromEntries((Object.keys(initial) as (keyof Data)[]).map((k) => [k, d[k]]))
-  return JSON.stringify({ app: 'FitnessApp', exportedAt: new Date().toISOString(), ...(email && { account: email }), data }, null, 2)
+  return JSON.stringify({ app: 'Aura-Up', exportedAt: new Date().toISOString(), ...(email && { account: email }), data }, null, 2)
 }
 
 export const HISTORY = {
