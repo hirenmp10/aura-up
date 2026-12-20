@@ -1,4 +1,5 @@
-import { exerciseById, EXERCISES, type LibraryExercise } from '../data/exercises'
+import { exerciseById, TRAINING_LIBRARY, type LibraryExercise } from '../data/exercises'
+import { venue, readModes, type Mode } from './modes'
 import { addDays, fromKey } from '../lib/date'
 import type { Goal, Profile, WorkoutLog } from '../types'
 import { buildConstraints, isAllowed, recentPainAreas, type Constraints } from './constraints'
@@ -13,10 +14,17 @@ export interface TrainingInput {
   today: string
 }
 
-export const constraintsFor = (i: TrainingInput) =>
-  buildConstraints(i.profile, i.prefs, recentPainAreas(i.checkIns, i.workouts, i.today))
+export function constraintsFor(i: TrainingInput, date = i.today) {
+  const location = venue(i.profile,date)
+  const selection = readModes(i.profile.training)
+  const modes: Mode[] = location==='gym' ? ['gym'] : ['calisthenics','tube']
+  const training = selection?.weekendSplit ? {...selection,modes} : selection
+  return buildConstraints({...i.profile,training,location},i.prefs,recentPainAreas(i.checkIns,i.workouts,i.today))
+}
 
 const SLOTS: Record<Focus, Pattern[]> = {
+  arms: ['elbow_flex', 'elbow_ext'],
+  core: ['core', 'core', 'core'],
   full: ['squat', 'push_h', 'pull_h', 'hinge', 'core', 'push_v', 'lunge'],
   upper: ['push_h', 'pull_h', 'push_v', 'pull_v', 'elbow_flex', 'elbow_ext', 'shoulder_iso'],
   lower: ['squat', 'hinge', 'lunge', 'core', 'squat', 'core'],
@@ -28,7 +36,7 @@ const SLOTS: Record<Focus, Pattern[]> = {
 }
 
 export const FOCUS_TITLES: Record<Focus, string> = {
-  full: 'Full Body', upper: 'Upper Body', lower: 'Lower Body', push: 'Push', pull: 'Pull', legs: 'Legs', cardio: 'Conditioning', mobility: 'Mobility Flow',
+  arms: 'Arms', core: 'Core', full: 'Full Body', upper: 'Upper Body', lower: 'Lower Body', push: 'Push', pull: 'Pull', legs: 'Legs', cardio: 'Conditioning', mobility: 'Mobility Flow',
 }
 
 /** Ordered session types for a week with `n` training days. */
@@ -111,13 +119,17 @@ function plannedLoad(input: TrainingInput, exerciseId: string) {
 }
 
 function pick(pattern: Pattern, c: Constraints, goal: Goal, used: Map<string, number>, inSession: Set<string>) {
+  const missingTube = c.training?.modes.includes('tube') && ![...inSession].some(id => id.startsWith('tube-'))
+  const missingBody = c.training?.modes.includes('calisthenics') && ![...inSession].some(id => exerciseById(id).equipment === 'bodyweight')
   const score = (e: LibraryExercise) =>
+    (missingTube && e.equipment === 'resistance tube' ? 12 : 0) +
+    (missingBody && e.equipment === 'bodyweight' ? 13 : 0) +
     (c.favorites.has(e.id) ? 20 : 0) +
     (e.level === c.level ? 3 : 0) +
     (['build', 'strength'].includes(goal) && e.needs.length ? 5 : 0) -
     (e.id === 'wall-pushup' && c.level !== 'beginner' ? 6 : 0) -
     (used.get(e.id) ?? 0) * 4
-  return EXERCISES.filter((e) => e.pattern === pattern && !inSession.has(e.id) && isAllowed(e, c))
+  return TRAINING_LIBRARY.filter((e) => e.pattern === pattern && !inSession.has(e.id) && isAllowed(e, c))
     .sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id))[0]
 }
 
@@ -126,7 +138,7 @@ function explain(e: LibraryExercise, c: Constraints) {
   const parts = [`Covers your ${e.pattern.replace('_h', ' (horizontal)').replace('_v', ' (vertical)').replace('_', ' ')} work (${e.muscle.toLowerCase()}).`]
   parts.push(e.needs.length ? `You have the equipment: ${e.needs.join(', ').replace('_', ' ')}.` : 'Needs no equipment.')
   parts.push(`Suits ${c.level} level.`)
-  if (c.areas.size) parts.push('Does not load the areas you flagged.')
+  if (c.areas.size) parts.push('No conflict found in the recorded exercise limits.')
   if (c.favorites.has(e.id)) parts.push('You marked it as a favourite.')
   return parts.join(' ')
 }
@@ -134,7 +146,7 @@ function explain(e: LibraryExercise, c: Constraints) {
 export function toPlanned(e: LibraryExercise, input: TrainingInput, c: Constraints): PlannedExercise {
   const base = prescribe(e, input.profile.goal, c)
   const load = plannedLoad(input, e.id)
-  return { exerciseId: e.id, ...base, reps: load.reps ?? base.reps, weightKg: e.equipment === 'bodyweight' ? 0 : load.weightKg, why: explain(e, c) }
+  return { exerciseId: e.id, ...base, reps: load.reps ?? base.reps, weightKg: e.equipment === 'bodyweight' || e.equipment === 'resistance tube' ? 0 : load.weightKg, why: explain(e, c) }
 }
 
 export interface SessionOptions { id: string; focus: Focus; minutes?: number; constraints?: Constraints; used?: Map<string, number> }
@@ -149,7 +161,11 @@ export function generateSession(input: TrainingInput, { id, focus, minutes, cons
   const inSession = new Set<string>()
 
   // If a focus has too little safe material, fall back to core, low-impact cardio and mobility.
-  for (const pattern of [...SLOTS[focus], 'core', 'conditioning', 'mobility', 'mobility'] as Pattern[]) {
+  const tubeOnly = c.training?.modes.length === 1 && c.training.modes[0] === 'tube'
+  const targeted = tubeOnly || focus === 'arms' || focus === 'core'
+  const slots: Pattern[] = targeted ? SLOTS[focus] : [...SLOTS[focus], 'core', 'conditioning', 'mobility', 'mobility']
+  for (const pattern of slots) {
+    if (tubeOnly && (focus === 'mobility' || focus === 'cardio')) break
     const fallback = chosen.length >= Math.min(3, cap)
     if (chosen.length >= cap || (fallback && !SLOTS[focus].includes(pattern))) continue
     const e = pick(pattern, c, input.profile.goal, used, inSession)
@@ -164,15 +180,21 @@ export function generateSession(input: TrainingInput, { id, focus, minutes, cons
       if (planned.sets > 1) planned.sets--
       else planned.reps--
     }
-    if (!fits() && chosen.length >= 2) continue
+    if (!fits()) continue
     chosen.push(planned)
     inSession.add(e.id)
     used.set(e.id, (used.get(e.id) ?? 0) + 1)
   }
 
   const notes = [...c.notes]
-  if (!chosen.length) notes.push('No exercise is safe with the current limits. Rest today and consider speaking to a professional.')
-  const session = { id, focus, title: FOCUS_TITLES[focus], warmup, cooldown, exercises: chosen, notes }
+  if (!chosen.length && c.training) notes.push('No exercises fit this combination. Check equipment and restrictions or choose rest.')
+  if (!chosen.length && !c.training) notes.push('No exercise is safe with the current limits. Rest today and consider speaking to a professional.')
+  if (c.training?.modes.includes('tube') && !chosen.some(p => p.exerciseId.startsWith('tube-'))) notes.push('No tube movement fits this setup. Check your rating, accessories, time and goal.')
+  const place = c.venue === 'gym' ? 'Gym' : c.venue === 'home' ? 'Home' : 'Portable'
+  const disciplines = c.training?.modes ?? []
+  const style = disciplines.length > 1 ? 'Beast' : disciplines.includes('tube') ? 'Tube' : disciplines.includes('calisthenics') ? 'Calisthenics' : ''
+  const prefix = c.training ? [place,style].filter(Boolean).join(' ') + ' · ' : ''
+  const session = { id, focus, title: prefix + FOCUS_TITLES[focus], warmup, cooldown, exercises: chosen, notes }
   return { ...session, minutes: estimateMinutes(session), muscles: sessionMuscles(chosen) }
 }
 
@@ -182,7 +204,7 @@ export function mondayOf(date: string) {
 
 export function planSignature({ profile: p, prefs }: Pick<TrainingInput, 'profile' | 'prefs'>) {
   const limits = [p.avoidAreas, p.okAreas, p.noImpact, p.medicalCondition]
-  return JSON.stringify([p.goal, p.experience, [...(p.availableEquipment ?? [])].sort(), p.location, [...(p.trainingDays ?? [])].sort(), p.sessionMinutes, p.intensity, p.limitations, p.age, [...prefs.favorites].sort(), [...prefs.avoided].sort(), ...(limits.some((x) => x !== undefined) ? limits : [])])
+  return JSON.stringify([p.goal, p.experience, [...(p.availableEquipment ?? [])].sort(), p.location, [...(p.trainingDays ?? [])].sort(), p.sessionMinutes, p.intensity, p.limitations, p.age, [...prefs.favorites].sort(), [...prefs.avoided].sort(), ...(limits.some((x) => x !== undefined) ? limits : []), ...(p.training ? [p.training] : [])])
 }
 
 /** Which weekdays (0 = Monday) to train, thinned evenly if more than is advisable. */
@@ -199,12 +221,16 @@ export function generateWeek(input: TrainingInput): WeekPlan {
   const weekStart = mondayOf(input.today)
   const weekdays = trainingWeekdays(input.profile.trainingDays, c.maxDays)
   const split = weekSplit(input.profile.goal, weekdays.length, c.level === 'beginner')
+  // There is no resisted mobility/cardio catalogue. Never relabel a loaded core movement as recovery.
+  if (c.training?.modes.length === 1 && c.training.modes[0] === 'tube') {
+    split.forEach((focus, i) => { if (focus === 'cardio') split[i] = 'full' })
+  }
   const used = new Map<string, number>()
   const days: ScheduleDay[] = Array.from({ length: 7 }, (_, i) => {
     const date = addDays(weekStart, i)
     const n = weekdays.indexOf(i)
     if (n < 0) return { date, type: weekdays.includes(i - 1) ? 'recovery' : 'rest' }
-    return { date, type: 'training', session: generateSession(input, { id: `${weekStart}.${i}`, focus: split[n], constraints: c, used }) }
+    return { date, type: 'training', session: generateSession(input, { id: `${weekStart}.${i}`, focus: split[n], constraints: constraintsFor(input, date), used }) }
   })
   return { weekStart, signature: planSignature(input), days }
 }

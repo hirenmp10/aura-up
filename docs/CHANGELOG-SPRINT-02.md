@@ -1,0 +1,13 @@
+# Sprint 02 recovery and change log
+
+- Verified the previous ZIP and all 48 file bodies against the working tree on sprint/coach-training at 06dcc54. Saved the previous tree fb56ea363d2f464daf653f907a09374bed195310 and a separate recovery patch before edits. Original bundle untouched.
+- Running baseline and local environment checks. No hosted operations or live model calls.
+- Baseline reproduced with 397 tests and successful production build. Implemented session evidence, optional per-movement ratings, difficulty-aware progression guard, local dashboard and validated review proposals. Added editable, time-limited preferences and targeted exercise retrieval.
+- CLI parsing now ignores unrelated upgrade notices. Official Playwright shell download returned HTTP 403 Domain forbidden. Running diagnostic copy with system Chromium, independent service readiness probes and a copy of the existing trusted CA bundle.
+- Added home and hybrid schedule previews, single-tube proposals, recent workout swaps, privacy filters and conversation follow-ups. Drafts are rebuilt locally on acceptance.
+- Added 528 scenario fixtures. After an initial routing pass, requiring an actual eligible tube draft exposed two failures. Removed a duplicate equipment filter stripping valid home tube gear. Rerun passed. Added seeded simulation and mobile/browser feedback and acceptance checks.
+- Split assisted history from unassisted records, added controlled-practice review cues, a handle-only hammer curl and a guard against missing disciplines in home hybrid sessions. Fixed the simulation's preference assignment and added rating, swap and rep-increase checks.
+- Reached Stage 6 in the diagnostic copy and reproduced HTTP 503 from worker graph resolution. The correct mounted CA bundle path removed the file error. The npm registry still returned an untrusted certificate chain. The disposable stack was removed.
+- Saved intermediate trees for review and milestone2. Full suite passed 406 tests across 25 files. Type check, production build, media scan, offline evaluation, simulation, guest browser and simulated browser passed. Adjusted chat screenshots to show the actual viewport around fixed navigation. No hosted changes.
+- The stronger retrieval checks exercised matching set values, number of matching sessions and unrelated movement exclusion. Both runner passes reproduced 467/528 and 528/528. The offline runner disables its development WebSocket. Window screenshots were recaptured and inspected.
+- Prepared Windows worktree and rollback instructions, architecture, training, troubleshooting and release reports. The download contains independent cumulative and incremental patches with a verification record.

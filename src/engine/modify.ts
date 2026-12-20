@@ -1,4 +1,4 @@
-import { customLibrary, exerciseById, EXERCISES } from '../data/exercises'
+import { customLibrary, exerciseById, TRAINING_LIBRARY } from '../data/exercises'
 import { isAllowed, type Constraints } from './constraints'
 import { estimateMinutes, generateSession, sessionMuscles, toPlanned, type TrainingInput } from './generator'
 import type { Focus, PlannedExercise, PlannedSession } from './types'
@@ -43,8 +43,8 @@ export function makeEasier(s: PlannedSession): PlannedSession {
 /** Replacements that pass the limit checks: same movement pattern first, then same muscle. */
 export function substitutes(exerciseId: string, c: Constraints, exclude: string[] = []) {
   const from = exerciseById(exerciseId)
-  const rank = (e: (typeof EXERCISES)[number]) => (!from.custom && !e.custom && e.pattern === from.pattern ? 2 : e.muscle === from.muscle ? 1 : 0)
-  return [...EXERCISES, ...customLibrary()].filter((e) => e.id !== exerciseId && !exclude.includes(e.id) && rank(e) > 0 && isAllowed(e, c)).sort(
+  const rank = (e: (typeof TRAINING_LIBRARY)[number]) => (!from.custom && !e.custom && e.pattern === from.pattern ? 2 : e.muscle === from.muscle ? 1 : 0)
+  return [...TRAINING_LIBRARY, ...customLibrary()].filter((e) => e.id !== exerciseId && !exclude.includes(e.id) && rank(e) > 0 && isAllowed(e, c)).sort(
     (a, b) => rank(b) - rank(a) || Number(!!a.custom) - Number(!!b.custom) || a.id.localeCompare(b.id),
   )
 }

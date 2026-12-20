@@ -24,7 +24,7 @@ const clean = (t: WorkoutTemplate): WorkoutTemplate => ({
   items: t.items.slice(0, 30).map((x, i) => ({
     exerciseId: x.exerciseId,
     sets: Math.round(clamp(x.sets, 1, 20)), reps: Math.round(clamp(x.reps, 1, 999)),
-    weightKg: clamp(x.weightKg, 0, 1000), restSec: Math.round(clamp(x.restSec, 0, 900)),
+    weightKg: exerciseById(x.exerciseId)?.equipment === 'resistance tube' ? 0 : clamp(x.weightKg, 0, 1000), restSec: Math.round(clamp(x.restSec, 0, 900)),
     // The first exercise has nothing above it to link to.
     ...(x.linked && i > 0 ? { linked: true } : {}),
   })),

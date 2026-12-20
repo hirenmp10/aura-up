@@ -1,7 +1,10 @@
+import { useAuth } from '../auth/useAuth'
+import { supabase } from '../services/supabase'
 import { motion } from 'framer-motion'
 import { History, Plus, RotateCcw, Send, Shield, Square, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { CoachOverview } from '../components/coach/CoachOverview'
 import { PrivacySheet } from '../components/coach/PrivacySheet'
 import { ProposalCard } from '../components/coach/ProposalCard'
 import { useTraining } from '../components/training/useTraining'
@@ -12,6 +15,8 @@ import { NUTRITION_QUESTIONS } from '../nutrition/coach'
 import { estimateNutrition } from '../nutrition/estimate'
 import { askCoach, MAX_QUESTION } from '../services/ai'
 import { gatewayProvider, gatewayStatus, type GatewayStatus } from '../services/aiGateway'
+import { followUp } from '../services/coachInsights'
+import { previewKey, propose } from '../services/coachActions'
 import { buildContext } from '../services/coachContext'
 import { addMessage, deleteConversation, editMessage, hasAiConsent, removeMessage, type ChatMessage, type Conversation } from '../store/coach'
 import { planContext } from '../store/nutrition'
@@ -27,13 +32,20 @@ export default function Coach() {
   const consent = useStore(hasAiConsent)
   const recent = [...conversations].sort((a, b) => lastId(b).localeCompare(lastId(a)))
   const [activeId, setActiveId] = useState(() => recent[0]?.id ?? uid())
-  const [draft, setDraft] = useState('')
+  const signedIn = useAuth(s => !!s.user)
+  const abort = useRef<AbortController | null>(null)
+  const [diagnostic, setDiagnostic] = useState('')
+  const personalise = useStore(s => s.coach.personalise)
+  useEffect(() => {
+    return () => abort.current?.abort()
+  }, [consent, personalise])
+  const [params] = useSearchParams()
+  const [draft, setDraft] = useState(params.get('review') === 'last' ? 'Review my last workout and suggest my next step' : '')
   const [busy, setBusy] = useState(false)
   /** why the last question has no answer */
   const [failed, setFailed] = useState('')
   const [status, setStatus] = useState<GatewayStatus>('offline')
   const [sheet, setSheet] = useState<'history' | 'privacy' | null>(null)
-  const abort = useRef<AbortController | null>(null)
   const navigate = useNavigate()
   const end = useRef<HTMLDivElement>(null)
 
@@ -48,6 +60,7 @@ export default function Coach() {
     return () => {
       live = false
       abort.current?.abort()
+      abort.current = null
     }
   }, [])
   useEffect(() => {
@@ -60,6 +73,7 @@ export default function Coach() {
 
   /** Answers the last question in a conversation. */
   const answer = async (conversationId: string, question: string) => {
+    const started = performance.now()
     setBusy(true)
     setFailed('')
     const controller = new AbortController()
@@ -72,28 +86,35 @@ export default function Coach() {
       const reply = await askCoach(question, { input: t.input, constraints: t.constraints, plan: t.plan, session: t.session, readiness: t.readiness, nutrition }, {
         consent: hasAiConsent(s),
         provider: status === 'connected' ? gatewayProvider : null,
-        context: buildContext(s, todayKey()),
+        getContext: () => buildContext(s,todayKey(),question),
+        shareHistory: followUp.test(question),
         // Offline answers can mention sample data, so they are never sent to an AI.
         history: earlier.filter((m) => m.role === 'user' || m.source === 'ai').map((m) => ({ role: m.role, text: m.text })),
         signal: controller.signal,
       })
+      const now = useStore.getState()
+      if (hasAiConsent(now) !== hasAiConsent(s) || now.coach.personalise !== s.coach.personalise) controller.abort()
+      if (controller.signal.aborted) throw new DOMException('Stopped', 'AbortError')
+      if (import.meta.env.DEV) setDiagnostic(`${reply.safety ? 'local safety' : reply.notice ? 'gateway fallback' : reply.source === 'ai' ? 'validated gateway reply (provider identity unknown)' : 'local rules'} · ${Math.round(performance.now()-started)} ms`)
       // The conversation may have been deleted while waiting.
       if (useStore.getState().coach.conversations.some((c) => c.id === conversationId)) {
         post(conversationId, {
           role: 'coach', text: reply.text, source: reply.source, notice: reply.notice, actions: reply.actions,
-          proposals: reply.proposals.map((action) => ({ action })), followUps: reply.followUps,
+          proposals: reply.proposals.map((action) => ({ action, ...(['plan_week','ease_recent','tube_session','generate_workout','replace_exercise','modify_today','adjust_duration','reschedule'].includes(action.type) && {preview:previewKey(propose(action,s,todayKey()))}) })), followUps: reply.followUps,
         })
       }
     } catch (e) {
+      if (controller !== abort.current) return
+      setDiagnostic(controller.signal.aborted ? 'stopped' : 'failed')
       setFailed((e as Error).name === 'AbortError' ? 'Stopped.' : 'Something went wrong.')
     } finally {
-      setBusy(false)
+      if (abort.current === controller) { abort.current = null; setBusy(false) }
     }
   }
 
   const send = (question: string) => {
     const q = question.trim().slice(0, MAX_QUESTION)
-    if (!q || busy) return
+    if (!q || busy || abort.current) return
     setDraft('')
     post(activeId, { role: 'user', text: q })
     void answer(activeId, q)
@@ -101,13 +122,16 @@ export default function Coach() {
 
   const retry = () => {
     const question = [...messages].reverse().find((m) => m.role === 'user')?.text
-    if (!question || busy) return
+    if (!question || busy || abort.current) return
     if (last?.role === 'coach') update((d) => removeMessage(d, activeId, last.id))
     void answer(activeId, question)
   }
 
   const open = (id: string) => {
     abort.current?.abort()
+    abort.current = null
+    setBusy(false)
+    setDiagnostic('')
     setActiveId(id)
     setFailed('')
     setSheet(null)
@@ -138,14 +162,17 @@ export default function Coach() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader eyebrow={usingAi ? 'AI connected' : 'Offline · rule-based'} title="Coach" />
+      <PageHeader eyebrow={usingAi ? 'AI gateway ready' : 'Offline · rule-based'} title="Coach" />
       <DemoBanner />
+      {import.meta.env.DEV && <details className="text-xs text-fog"><summary>Coach diagnostics</summary>
+        Supabase {supabase ? 'configured' : 'absent'} · signed in {signedIn ? 'yes' : 'no'} · gateway {status === 'connected' ? 'configured' : 'unconfirmed'} · consent {consent ? 'on' : 'off'} · personalisation {personalise ? 'on' : 'off'} · {busy ? 'pending' : diagnostic || 'no recent request'}. Live vs simulated unknown.
+      </details>}
       <p className="mb-3 rounded-2xl border border-line bg-panel p-3 text-sm text-fog" data-testid="coach-mode">
         {usingAi
-          ? 'Connected: training and food rules answer first; open questions go to an AI. Check anything important. This isn’t medical advice.'
+          ? 'Connected: gateway configured. Simple tasks stay local. Open questions can use AI. Check anything important. This isn’t medical advice.'
           : status === 'connected'
             ? 'Offline answers from your own data and fixed rules. An AI is available if you allow it under Privacy. This isn’t medical advice.'
-            : 'Offline: answers come from your own data and fixed training rules. No AI model is connected, and this isn’t medical advice.'}
+            : 'Offline: local rules are available. AI requires sign-in, a configured gateway and your consent. This isn’t medical advice.'}
       </p>
       <div className="mb-4 flex flex-wrap gap-2">
         <Button variant="ghost" onClick={() => open(uid())} disabled={!messages.length}><Plus size={16} /> New chat</Button>
@@ -153,11 +180,13 @@ export default function Coach() {
         <Button variant="ghost" onClick={() => setSheet('privacy')}><Shield size={16} /> Privacy</Button>
       </div>
 
+      {!messages.length && <CoachOverview t={t} fill={setDraft} />}
       <div className="space-y-3" aria-live="polite">
         {messages.map((m) => (
           <motion.div key={m.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={cx('flex', m.role === 'user' && 'justify-end')}>
             <div className={cx('max-w-[88%] rounded-3xl px-4 py-3 text-sm', m.role === 'user' ? 'bg-lime font-bold text-ink' : 'border border-line bg-panel')}>
-              <p className="whitespace-pre-line">{m.text}</p>
+              <p className="whitespace-pre-line [overflow-wrap:anywhere]">{m.text}</p>
+              {m.source === 'rules' && <p className="mt-1 text-xs text-fog">Local answer</p>}
               {m.source === 'ai' && <p className="mt-1 text-xs text-fog">AI answer</p>}
               {m.notice && <p className="mt-1 text-xs text-ember">{m.notice}</p>}
               {m.proposals?.map((_, i) => <ProposalCard key={i} conversationId={activeId} message={m} index={i} />)}
@@ -191,7 +220,7 @@ export default function Coach() {
         {SUGGESTIONS.map((q) => <Button key={q} variant="ghost" className="shrink-0" disabled={busy} onClick={() => send(q)}>{q}</Button>)}
       </div>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(draft) }}>
-        <input aria-label="Ask the coach" placeholder="Ask about training or food…" maxLength={MAX_QUESTION} value={draft} onChange={(e) => setDraft(e.target.value)} className={inputClass} />
+        <input aria-label="Ask the coach" placeholder="Ask about training or food…" maxLength={MAX_QUESTION} value={draft} onChange={(e) => setDraft(e.target.value)} className={cx(inputClass, "min-w-0")} />
         <Button type="submit" aria-label="Send" disabled={!draft.trim() || busy}><Send size={17} /></Button>
       </form>
 
@@ -208,7 +237,7 @@ export default function Coach() {
                 onClick={() => {
                   if (!window.confirm('Delete this conversation?')) return
                   update((d) => deleteConversation(d, c.id))
-                  if (c.id === activeId) { abort.current?.abort(); setActiveId(uid()) }
+                  if (c.id === activeId) open(uid())
                 }}>
                 <Trash2 size={16} />
               </button>

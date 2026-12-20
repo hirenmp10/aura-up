@@ -3,6 +3,7 @@ import { Check, Plus, Timer, Trash2, Trophy, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ExerciseBrowser } from '../components/ExerciseBrowser'
+import { WorkoutReview } from '../components/coach/WorkoutReview'
 import { FeedbackForm } from '../components/FeedbackForm'
 import { LimitNote } from '../components/LimitNote'
 import { useNow } from '../components/RestTimer'
@@ -63,7 +64,8 @@ export default function Session() {
       <div className="space-y-4">
         {session.exercises.map((item, ex) => {
           const info = exerciseById(item.exerciseId)
-          const weighted = info.equipment !== 'bodyweight'
+          const tube = info.equipment === 'resistance tube'
+          const weighted = !tube && info.equipment !== 'bodyweight'
           const repsLabel = info.measure === 'reps' ? 'Reps' : info.measure === 'sec' ? 'Seconds' : 'Minutes'
           const grid = 'grid grid-cols-[2rem_1fr_1fr_2.75rem_2rem] items-center gap-2'
           return (
@@ -72,6 +74,7 @@ export default function Session() {
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h2 className="display text-2xl">{info.name}</h2>
+                  {tube && <p className="text-xs text-fog">{info.cues.join(' ')}</p>}
                   <LimitNote id={item.exerciseId} />
                 </div>
                 <button type="button" aria-label={`Remove ${info.name}`} onClick={() => removeExercise(ex)} className="grid size-9 place-items-center text-fog hover:text-ember"><Trash2 size={17} /></button>
@@ -84,7 +87,7 @@ export default function Session() {
                   <span className="display text-center text-xl text-fog">{i + 1}</span>
                   {weighted
                     ? <NumberInput label={`${info.name} set ${i + 1} weight`} value={toUnit(s.weight, unit)} max={2000} className="text-center" onChange={(v) => updateSet(ex, i, { weight: fromUnit(v, unit) })} />
-                    : <span className="text-center text-sm text-fog">Bodyweight</span>}
+                    : <span className="text-center text-sm text-fog">{tube ? 'Variable' : 'Bodyweight'}</span>}
                   <NumberInput label={`${info.name} set ${i + 1} ${repsLabel}`} value={s.reps} min={1} max={999} className="text-center" onChange={(reps) => updateSet(ex, i, { reps })} />
                   <motion.button
                     type="button" whileTap={{ scale: 0.8 }} aria-pressed={s.done} aria-label={`Mark ${info.name} set ${i + 1} done`}
@@ -178,6 +181,7 @@ function Complete({ log }: { log: WorkoutLog }) {
           </motion.div>
         ))}
       </div>
+      <WorkoutReview id={log.id} />
       <FeedbackForm workoutId={log.id} />
       <div className="mt-8 flex justify-center gap-2">
         <Link to="/"className="rounded-full bg-lime px-6 py-3 text-sm font-bold text-ink">Back home</Link>

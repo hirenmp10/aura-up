@@ -1,0 +1,16 @@
+users,usage,days,per_day_per_user,input_tokens_per_call,output_tokens_per_call,local_fraction,all_remote_calls,routed_calls,all_remote_cost,routed_cost
+5,light,30,5,1800,350,0.6,750,300,unpriced,unpriced
+5,moderate,30,15,1800,350,0.6,2250,900,unpriced,unpriced
+5,heavy,30,30,1800,350,0.6,4500,1800,unpriced,unpriced
+10,light,30,5,1800,350,0.6,1500,600,unpriced,unpriced
+10,moderate,30,15,1800,350,0.6,4500,1800,unpriced,unpriced
+10,heavy,30,30,1800,350,0.6,9000,3600,unpriced,unpriced
+25,light,30,5,1800,350,0.6,3750,1500,unpriced,unpriced
+25,moderate,30,15,1800,350,0.6,11250,4500,unpriced,unpriced
+25,heavy,30,30,1800,350,0.6,22500,9000,unpriced,unpriced
+50,light,30,5,1800,350,0.6,7500,3000,unpriced,unpriced
+50,moderate,30,15,1800,350,0.6,22500,9000,unpriced,unpriced
+50,heavy,30,30,1800,350,0.6,45000,18000,unpriced,unpriced
+100,light,30,5,1800,350,0.6,15000,6000,unpriced,unpriced
+100,moderate,30,15,1800,350,0.6,45000,18000,unpriced,unpriced
+100,heavy,30,30,1800,350,0.6,90000,36000,unpriced,unpriced

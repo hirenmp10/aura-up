@@ -1,6 +1,7 @@
 import { Clock, Play, Plus, Repeat, ScanLine } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ModeSession } from '../components/ModeSession'
 import { ExerciseBrowser } from '../components/ExerciseBrowser'
 import { ExerciseDetail } from '../components/ExerciseDetail'
 import { ToolLinks } from '../components/ToolLinks'
@@ -26,6 +27,10 @@ export default function Workouts() {
         </Button>}
       />
       <ToolLinks />
+      <details className="mb-4 rounded-3xl border border-lime/40 bg-panel p-4">
+        <summary className="display cursor-pointer text-2xl">Build a session · Beast Mode</summary>
+        <ModeSession />
+      </details>
       <Link to="/live" className="mb-5 flex items-center gap-4 rounded-3xl border border-lime/40 bg-lime/10 p-4">
         <span className="grid size-12 shrink-0 place-items-center rounded-full bg-lime text-ink"><ScanLine size={22} /></span>
         <span>

@@ -9,3 +9,9 @@ fitnessapp-*.json
 supabase/.temp
 integration-logs
 /.media-candidates/
+# Local sprint review packages and private key exports
+/AuraUp*.zip
+/AuraUp*.patch
+*.p12
+*.pfx
+*.key

@@ -254,7 +254,7 @@ function Editor({ template, onSave, onClose }: { template: WorkoutTemplate; onSa
                 <div className="grid grid-cols-4 gap-2">
                   <Field label="Sets"><NumberInput label={`${info.name} sets`} value={x.sets} min={1} max={20} onChange={(sets) => patch(i, { sets })} /></Field>
                   <Field label={reps}><NumberInput label={`${info.name} ${reps}`} value={x.reps} min={1} max={999} onChange={(v) => patch(i, { reps: v })} /></Field>
-                  <Field label={unit}><NumberInput label={`${info.name} weight`} value={toUnit(x.weightKg, unit)} max={2000} onChange={(v) => patch(i, { weightKg: fromUnit(v, unit) })} /></Field>
+                  {info.equipment !== 'resistance tube' && <Field label={unit}><NumberInput label={`${info.name} weight`} value={toUnit(x.weightKg, unit)} max={2000} onChange={(v) => patch(i, { weightKg: fromUnit(v, unit) })} /></Field>}
                   <Field label="Rest s"><NumberInput label={`${info.name} rest seconds`} value={x.restSec} max={900} onChange={(restSec) => patch(i, { restSec })} /></Field>
                 </div>
                 {i > 0 && (

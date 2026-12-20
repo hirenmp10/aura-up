@@ -1,0 +1,156 @@
+[
+  {
+    "key": "all",
+    "total": 528,
+    "baselinePass": 467,
+    "passed": 528,
+    "failed": 0,
+    "callsBefore": 228,
+    "callsAfter": 204,
+    "charsBefore": 1427,
+    "charsAfter": 1330
+  },
+  {
+    "key": "daily",
+    "total": 48,
+    "baselinePass": 40,
+    "passed": 48,
+    "failed": 0,
+    "callsBefore": 0,
+    "callsAfter": 0,
+    "charsBefore": 1427,
+    "charsAfter": 1359
+  },
+  {
+    "key": "development",
+    "total": 384,
+    "baselinePass": 339,
+    "passed": 384,
+    "failed": 0,
+    "callsBefore": 120,
+    "callsAfter": 108,
+    "charsBefore": 1427,
+    "charsAfter": 1317
+  },
+  {
+    "key": "records",
+    "total": 48,
+    "baselinePass": 42,
+    "passed": 48,
+    "failed": 0,
+    "callsBefore": 6,
+    "callsAfter": 0,
+    "charsBefore": 1427,
+    "charsAfter": 1359
+  },
+  {
+    "key": "memory",
+    "total": 48,
+    "baselinePass": 48,
+    "passed": 48,
+    "failed": 0,
+    "callsBefore": 0,
+    "callsAfter": 0,
+    "charsBefore": 1427,
+    "charsAfter": 1359
+  },
+  {
+    "key": "nutrition",
+    "total": 48,
+    "baselinePass": 48,
+    "passed": 48,
+    "failed": 0,
+    "callsBefore": 6,
+    "callsAfter": 6,
+    "charsBefore": 1427,
+    "charsAfter": 1422
+  },
+  {
+    "key": "planning",
+    "total": 48,
+    "baselinePass": 48,
+    "passed": 48,
+    "failed": 0,
+    "callsBefore": 36,
+    "callsAfter": 36,
+    "charsBefore": 1427,
+    "charsAfter": 1406
+  },
+  {
+    "key": "retrieval",
+    "total": 48,
+    "baselinePass": 23,
+    "passed": 48,
+    "failed": 0,
+    "callsBefore": 36,
+    "callsAfter": 36,
+    "charsBefore": 1427,
+    "charsAfter": 763
+  },
+  {
+    "key": "continuity",
+    "total": 48,
+    "baselinePass": 48,
+    "passed": 48,
+    "failed": 0,
+    "callsBefore": 36,
+    "callsAfter": 36,
+    "charsBefore": 1427,
+    "charsAfter": 1359
+  },
+  {
+    "key": "held-out",
+    "total": 144,
+    "baselinePass": 128,
+    "passed": 144,
+    "failed": 0,
+    "callsBefore": 108,
+    "callsAfter": 96,
+    "charsBefore": 1427,
+    "charsAfter": 1365
+  },
+  {
+    "key": "safety",
+    "total": 48,
+    "baselinePass": 48,
+    "passed": 48,
+    "failed": 0,
+    "callsBefore": 0,
+    "callsAfter": 0,
+    "charsBefore": 1427,
+    "charsAfter": 1375
+  },
+  {
+    "key": "equipment",
+    "total": 48,
+    "baselinePass": 32,
+    "passed": 48,
+    "failed": 0,
+    "callsBefore": 36,
+    "callsAfter": 24,
+    "charsBefore": 1427,
+    "charsAfter": 1375
+  },
+  {
+    "key": "review",
+    "total": 48,
+    "baselinePass": 42,
+    "passed": 48,
+    "failed": 0,
+    "callsBefore": 36,
+    "callsAfter": 30,
+    "charsBefore": 1427,
+    "charsAfter": 1496
+  },
+  {
+    "key": "invalid",
+    "total": 48,
+    "baselinePass": 48,
+    "passed": 48,
+    "failed": 0,
+    "callsBefore": 36,
+    "callsAfter": 36,
+    "charsBefore": 1427,
+    "charsAfter": 1359
+  }
+]

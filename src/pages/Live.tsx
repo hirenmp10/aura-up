@@ -395,7 +395,7 @@ export default function Live() {
               {!manual && !!pose?.partials && `, plus ${pose.partials} incomplete`}. Correct it if needed.
             </p>
             <div className="flex items-center justify-between font-bold">{spec.kind === 'hold' ? 'Seconds' : 'Reps'} <Stepper label="counted" value={reviewed} min={0} max={600} onChange={setReviewed} /></div>
-            {exerciseById(job.exerciseId).equipment !== 'bodyweight' && (
+            {!['bodyweight','resistance tube'].includes(exerciseById(job.exerciseId).equipment) && (
               <Field label="Weight (kg)"><NumberInput label="Weight in kg" value={weight} max={500} onChange={setWeight} /></Field>
             )}
             <Button className="w-full" disabled={reviewed < 1} onClick={accept}><Check size={16} /> Save set</Button>

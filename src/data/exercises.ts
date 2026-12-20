@@ -1,3 +1,4 @@
+import { tubes } from './tubes'
 import type { Area, Pattern } from '../engine/types'
 import type { CustomExercise, Equipment, Exercise, Experience, Muscle } from '../types'
 
@@ -47,7 +48,7 @@ const BASE = [
   ex('wall-sit', 'Wall Sit', 'Legs', 'bodyweight', 'beginner', ['Back flat against a wall', 'Slide down to a comfortable depth', 'Keep knees over ankles'], 'sec'),
   ex('good-morning', 'Bodyweight Good Morning', 'Legs', 'bodyweight', 'beginner', ['Hands behind your head, knees soft', 'Hinge hips back with a flat back', 'Stand by squeezing the glutes']),
   ex('single-bridge', 'Single-Leg Glute Bridge', 'Legs', 'bodyweight', 'intermediate', ['One foot planted, other leg raised', 'Lift hips level', 'Lower slowly']),
-  ex('incline-pushup', 'Incline Push-Up', 'Chest', 'bodyweight', 'beginner', ['Hands on a sturdy table or step', 'Body in a straight line', 'Lower chest to the edge, then press']),
+  ex('incline-pushup', 'Incline Push-Up', 'Chest', 'bodyweight', 'beginner', ['Hands on a stable exercise bench', 'Body in a straight line', 'Lower chest to the edge, then press']),
   ex('knee-pushup', 'Knee Push-Up', 'Chest', 'bodyweight', 'beginner', ['Knees on a soft surface', 'Straight line from head to knees', 'Lower with control']),
   ex('diamond-pushup', 'Close-Grip Push-Up', 'Arms', 'bodyweight', 'intermediate', ['Hands close under your chest', 'Elbows stay near your ribs', 'Drop to knees if form breaks']),
   ex('wall-triceps', 'Wall Triceps Press', 'Arms', 'bodyweight', 'beginner', ['Forearms-width hands on a wall', 'Bend only at the elbows', 'Press back to straight arms']),
@@ -114,8 +115,8 @@ const META: Record<string, Meta> = {
   burpee: m('conditioning', [], ['knee', 'ankle', 'wrist', 'shoulder', 'lower_back'], ['Legs', 'Chest'], 'Landing with stiff knees', true),
   climber: m('conditioning', [], ['wrist', 'shoulder'], ['Core'], 'Bouncing the hips', true),
   march: m('conditioning', [], [], ['Legs'], 'Slouching'),
-  'glute-bridge': m('hinge', [], [], ['Core'], 'Arching the lower back at the top'),
-  'wall-pushup': m('push_h', [], [], ['Arms'], 'Bending at the hips'),
+  'glute-bridge': m('hinge', [], ['hip'], ['Core'], 'Arching the lower back at the top'),
+  'wall-pushup': m('push_h', [], ['shoulder','elbow','wrist'], ['Arms'], 'Bending at the hips'),
   'band-row': m('pull_h', ['bands'], ['elbow'], ['Arms'], 'Shrugging the shoulders'),
   'bird-dog': m('core', [], [], ['Back'], 'Rotating the hips'),
   'reverse-lunge': m('lunge', [], ['knee', 'hip'], ['Core'], 'Leaning far forward'),
@@ -123,13 +124,13 @@ const META: Record<string, Meta> = {
   'wall-sit': m('squat', [], ['knee'], ['Core'], 'Resting hands on the thighs'),
   'good-morning': m('hinge', [], ['lower_back'], ['Back'], 'Rounding the back'),
   'single-bridge': m('hinge', [], ['hip'], ['Core'], 'Letting one hip drop'),
-  'incline-pushup': m('push_h', [], ['shoulder', 'wrist'], ['Arms', 'Core'], 'Using an unstable surface'),
+  'incline-pushup': m('push_h', ['bench'], ['shoulder', 'wrist'], ['Arms', 'Core'], 'Using an unstable surface'),
   'knee-pushup': m('push_h', [], ['shoulder', 'wrist'], ['Arms'], 'Bending at the hips'),
   'diamond-pushup': m('elbow_ext', [], ['shoulder', 'wrist', 'elbow'], ['Chest'], 'Elbows flaring out'),
   'wall-triceps': m('elbow_ext', [], ['elbow'], ['Chest'], 'Letting elbows drift wide'),
   'prone-y': m('shoulder_iso', [], ['shoulder', 'neck'], ['Back'], 'Lifting with the lower back'),
   'snow-angel': m('pull_v', [], ['shoulder'], ['Shoulders'], 'Rushing the sweep'),
-  'prone-w': m('pull_h', [], [], ['Shoulders'], 'Shrugging toward the ears'),
+  'prone-w': m('pull_h', [], ['shoulder'], ['Shoulders'], 'Shrugging toward the ears'),
   'side-plank': m('core', [], ['shoulder'], [], 'Hips sagging'),
   'shoulder-tap': m('core', [], ['shoulder', 'wrist'], ['Shoulders'], 'Rocking the hips'),
   'shadow-box': m('conditioning', [], ['elbow'], ['Arms', 'Core'], 'Snapping the elbows straight'),
@@ -184,6 +185,9 @@ export const EXERCISES: LibraryExercise[] = BASE.map((e) => {
   }
 })
 
+// Keep the seeded media catalogue separate from local, written-only tube variants.
+export const TRAINING_LIBRARY = [...EXERCISES, ...tubes]
+
 export const beginnerAlternative = (id: string) => {
   const e = exerciseById(id)
   return e && EASIER[e.pattern]?.find((x) => x !== id)
@@ -216,7 +220,7 @@ export const customExercise = (id: string) => custom.get(id)
 export const customLibrary = () => [...custom.values()].map(toLibrary)
 
 export const exerciseById = (id: string): LibraryExercise => {
-  const found = EXERCISES.find((e) => e.id === id)
+  const found = TRAINING_LIBRARY.find((e) => e.id === id)
   if (found || !isCustomId(id)) return found!
   return toLibrary(custom.get(id) ?? { id, name: 'Removed exercise', muscle: 'Core', muscles: [], equipment: 'bodyweight', measure: 'reps', archived: true })
 }

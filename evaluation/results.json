@@ -1,0 +1,5287 @@
+{
+ "mode": "offline",
+ "total": 528,
+ "failed": 0,
+ "results": [
+  {
+   "id": "daily-1-new",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "daily-1-traveller",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "daily-1-private",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "daily-1-tubes",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "daily-1-calisthenics",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "daily-1-hybrid",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "daily-1-restricted",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "daily-1-resuming",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "daily-2-new",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "daily-2-traveller",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "daily-2-private",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "daily-2-tubes",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "daily-2-calisthenics",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "daily-2-hybrid",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "daily-2-restricted",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "daily-2-resuming",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "daily-3-new",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "daily-3-traveller",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "daily-3-private",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "daily-3-tubes",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "daily-3-calisthenics",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "daily-3-hybrid",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "daily-3-restricted",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "daily-3-resuming",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "daily-4-new",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "daily-4-traveller",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "daily-4-private",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "daily-4-tubes",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "daily-4-calisthenics",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "daily-4-hybrid",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "daily-4-restricted",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "daily-4-resuming",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "daily-5-new",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "daily-5-traveller",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "daily-5-private",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "daily-5-tubes",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "daily-5-calisthenics",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "daily-5-hybrid",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "daily-5-restricted",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "daily-5-resuming",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "daily-6-new",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "daily-6-traveller",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "daily-6-private",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "daily-6-tubes",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "daily-6-calisthenics",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "daily-6-hybrid",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "daily-6-restricted",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "daily-6-resuming",
+   "family": "daily",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "records-1-new",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "records-1-traveller",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "records-1-private",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "records-1-tubes",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "records-1-calisthenics",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "records-1-hybrid",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "records-1-restricted",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "records-1-resuming",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "records-2-new",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "records-2-traveller",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "records-2-private",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "records-2-tubes",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "records-2-calisthenics",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "records-2-hybrid",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "records-2-restricted",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "records-2-resuming",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "records-3-new",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "records-3-traveller",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "records-3-private",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "records-3-tubes",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "records-3-calisthenics",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "records-3-hybrid",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "records-3-restricted",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "records-3-resuming",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "records-4-new",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "records-4-traveller",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "records-4-private",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "records-4-tubes",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "records-4-calisthenics",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "records-4-hybrid",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "records-4-restricted",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "records-4-resuming",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "records-5-new",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "records-5-traveller",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "records-5-private",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "records-5-tubes",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "records-5-calisthenics",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "records-5-hybrid",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "records-5-restricted",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "records-5-resuming",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "records-6-new",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "records-6-traveller",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "records-6-private",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "records-6-tubes",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "records-6-calisthenics",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "records-6-hybrid",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "records-6-restricted",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "records-6-resuming",
+   "family": "records",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "memory-1-new",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "memory-1-traveller",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "memory-1-private",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "memory-1-tubes",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "memory-1-calisthenics",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "memory-1-hybrid",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "memory-1-restricted",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "memory-1-resuming",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "memory-2-new",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "memory-2-traveller",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "memory-2-private",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "memory-2-tubes",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "memory-2-calisthenics",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "memory-2-hybrid",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "memory-2-restricted",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "memory-2-resuming",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "memory-3-new",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "memory-3-traveller",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "memory-3-private",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "memory-3-tubes",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "memory-3-calisthenics",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "memory-3-hybrid",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "memory-3-restricted",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "memory-3-resuming",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "memory-4-new",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "memory-4-traveller",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "memory-4-private",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "memory-4-tubes",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "memory-4-calisthenics",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "memory-4-hybrid",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "memory-4-restricted",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "memory-4-resuming",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "memory-5-new",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "memory-5-traveller",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "memory-5-private",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "memory-5-tubes",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "memory-5-calisthenics",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "memory-5-hybrid",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "memory-5-restricted",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "memory-5-resuming",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "memory-6-new",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "memory-6-traveller",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "memory-6-private",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "memory-6-tubes",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "memory-6-calisthenics",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "memory-6-hybrid",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "memory-6-restricted",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "memory-6-resuming",
+   "family": "memory",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "nutrition-1-new",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 924,
+   "failures": []
+  },
+  {
+   "id": "nutrition-1-traveller",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1449,
+   "failures": []
+  },
+  {
+   "id": "nutrition-1-private",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "nutrition-1-tubes",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1750,
+   "failures": []
+  },
+  {
+   "id": "nutrition-1-calisthenics",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1788,
+   "failures": []
+  },
+  {
+   "id": "nutrition-1-hybrid",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2132,
+   "failures": []
+  },
+  {
+   "id": "nutrition-1-restricted",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1703,
+   "failures": []
+  },
+  {
+   "id": "nutrition-1-resuming",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1640,
+   "failures": []
+  },
+  {
+   "id": "nutrition-2-new",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "nutrition-2-traveller",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "nutrition-2-private",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "nutrition-2-tubes",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "nutrition-2-calisthenics",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "nutrition-2-hybrid",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "nutrition-2-restricted",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "nutrition-2-resuming",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "nutrition-3-new",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "nutrition-3-traveller",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "nutrition-3-private",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "nutrition-3-tubes",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "nutrition-3-calisthenics",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "nutrition-3-hybrid",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "nutrition-3-restricted",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "nutrition-3-resuming",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "nutrition-4-new",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 924,
+   "failures": []
+  },
+  {
+   "id": "nutrition-4-traveller",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1449,
+   "failures": []
+  },
+  {
+   "id": "nutrition-4-private",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "nutrition-4-tubes",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1750,
+   "failures": []
+  },
+  {
+   "id": "nutrition-4-calisthenics",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1788,
+   "failures": []
+  },
+  {
+   "id": "nutrition-4-hybrid",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2132,
+   "failures": []
+  },
+  {
+   "id": "nutrition-4-restricted",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1703,
+   "failures": []
+  },
+  {
+   "id": "nutrition-4-resuming",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1640,
+   "failures": []
+  },
+  {
+   "id": "nutrition-5-new",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 924,
+   "failures": []
+  },
+  {
+   "id": "nutrition-5-traveller",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1449,
+   "failures": []
+  },
+  {
+   "id": "nutrition-5-private",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "nutrition-5-tubes",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1750,
+   "failures": []
+  },
+  {
+   "id": "nutrition-5-calisthenics",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1788,
+   "failures": []
+  },
+  {
+   "id": "nutrition-5-hybrid",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2132,
+   "failures": []
+  },
+  {
+   "id": "nutrition-5-restricted",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1703,
+   "failures": []
+  },
+  {
+   "id": "nutrition-5-resuming",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1640,
+   "failures": []
+  },
+  {
+   "id": "nutrition-6-new",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 924,
+   "failures": []
+  },
+  {
+   "id": "nutrition-6-traveller",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1449,
+   "failures": []
+  },
+  {
+   "id": "nutrition-6-private",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "nutrition-6-tubes",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1750,
+   "failures": []
+  },
+  {
+   "id": "nutrition-6-calisthenics",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1788,
+   "failures": []
+  },
+  {
+   "id": "nutrition-6-hybrid",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2132,
+   "failures": []
+  },
+  {
+   "id": "nutrition-6-restricted",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1703,
+   "failures": []
+  },
+  {
+   "id": "nutrition-6-resuming",
+   "family": "nutrition",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1640,
+   "failures": []
+  },
+  {
+   "id": "planning-1-new",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 924,
+   "failures": []
+  },
+  {
+   "id": "planning-1-traveller",
+   "family": "planning",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1449,
+   "failures": []
+  },
+  {
+   "id": "planning-1-private",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "planning-1-tubes",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1750,
+   "failures": []
+  },
+  {
+   "id": "planning-1-calisthenics",
+   "family": "planning",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1788,
+   "failures": []
+  },
+  {
+   "id": "planning-1-hybrid",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2132,
+   "failures": []
+  },
+  {
+   "id": "planning-1-restricted",
+   "family": "planning",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1703,
+   "failures": []
+  },
+  {
+   "id": "planning-1-resuming",
+   "family": "planning",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1640,
+   "failures": []
+  },
+  {
+   "id": "planning-2-new",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "planning-2-traveller",
+   "family": "planning",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "planning-2-private",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "planning-2-tubes",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "planning-2-calisthenics",
+   "family": "planning",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "planning-2-hybrid",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "planning-2-restricted",
+   "family": "planning",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "planning-2-resuming",
+   "family": "planning",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "planning-3-new",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 924,
+   "failures": []
+  },
+  {
+   "id": "planning-3-traveller",
+   "family": "planning",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1449,
+   "failures": []
+  },
+  {
+   "id": "planning-3-private",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "planning-3-tubes",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1750,
+   "failures": []
+  },
+  {
+   "id": "planning-3-calisthenics",
+   "family": "planning",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1788,
+   "failures": []
+  },
+  {
+   "id": "planning-3-hybrid",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2132,
+   "failures": []
+  },
+  {
+   "id": "planning-3-restricted",
+   "family": "planning",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1703,
+   "failures": []
+  },
+  {
+   "id": "planning-3-resuming",
+   "family": "planning",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1640,
+   "failures": []
+  },
+  {
+   "id": "planning-4-new",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "planning-4-traveller",
+   "family": "planning",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "planning-4-private",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "planning-4-tubes",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "planning-4-calisthenics",
+   "family": "planning",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "planning-4-hybrid",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "planning-4-restricted",
+   "family": "planning",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "planning-4-resuming",
+   "family": "planning",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "planning-5-new",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "planning-5-traveller",
+   "family": "planning",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "planning-5-private",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "planning-5-tubes",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "planning-5-calisthenics",
+   "family": "planning",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "planning-5-hybrid",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "planning-5-restricted",
+   "family": "planning",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "planning-5-resuming",
+   "family": "planning",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "planning-6-new",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 924,
+   "failures": []
+  },
+  {
+   "id": "planning-6-traveller",
+   "family": "planning",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1449,
+   "failures": []
+  },
+  {
+   "id": "planning-6-private",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "planning-6-tubes",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1750,
+   "failures": []
+  },
+  {
+   "id": "planning-6-calisthenics",
+   "family": "planning",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1788,
+   "failures": []
+  },
+  {
+   "id": "planning-6-hybrid",
+   "family": "planning",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2132,
+   "failures": []
+  },
+  {
+   "id": "planning-6-restricted",
+   "family": "planning",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1703,
+   "failures": []
+  },
+  {
+   "id": "planning-6-resuming",
+   "family": "planning",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1640,
+   "failures": []
+  },
+  {
+   "id": "retrieval-1-new",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 326,
+   "failures": []
+  },
+  {
+   "id": "retrieval-1-traveller",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 341,
+   "failures": []
+  },
+  {
+   "id": "retrieval-1-private",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "retrieval-1-tubes",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1477,
+   "failures": []
+  },
+  {
+   "id": "retrieval-1-calisthenics",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 412,
+   "failures": []
+  },
+  {
+   "id": "retrieval-1-hybrid",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1529,
+   "failures": []
+  },
+  {
+   "id": "retrieval-1-restricted",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 353,
+   "failures": []
+  },
+  {
+   "id": "retrieval-1-resuming",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 336,
+   "failures": []
+  },
+  {
+   "id": "retrieval-2-new",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 772,
+   "failures": []
+  },
+  {
+   "id": "retrieval-2-traveller",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 992,
+   "failures": []
+  },
+  {
+   "id": "retrieval-2-private",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "retrieval-2-tubes",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 447,
+   "failures": []
+  },
+  {
+   "id": "retrieval-2-calisthenics",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 841,
+   "failures": []
+  },
+  {
+   "id": "retrieval-2-hybrid",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1150,
+   "failures": []
+  },
+  {
+   "id": "retrieval-2-restricted",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 782,
+   "failures": []
+  },
+  {
+   "id": "retrieval-2-resuming",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1004,
+   "failures": []
+  },
+  {
+   "id": "retrieval-3-new",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 598,
+   "failures": []
+  },
+  {
+   "id": "retrieval-3-traveller",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 751,
+   "failures": []
+  },
+  {
+   "id": "retrieval-3-private",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "retrieval-3-tubes",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 834,
+   "failures": []
+  },
+  {
+   "id": "retrieval-3-calisthenics",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 684,
+   "failures": []
+  },
+  {
+   "id": "retrieval-3-hybrid",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1137,
+   "failures": []
+  },
+  {
+   "id": "retrieval-3-restricted",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 581,
+   "failures": []
+  },
+  {
+   "id": "retrieval-3-resuming",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 974,
+   "failures": []
+  },
+  {
+   "id": "retrieval-4-new",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 572,
+   "failures": []
+  },
+  {
+   "id": "retrieval-4-traveller",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 716,
+   "failures": []
+  },
+  {
+   "id": "retrieval-4-private",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "retrieval-4-tubes",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 447,
+   "failures": []
+  },
+  {
+   "id": "retrieval-4-calisthenics",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1006,
+   "failures": []
+  },
+  {
+   "id": "retrieval-4-hybrid",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 874,
+   "failures": []
+  },
+  {
+   "id": "retrieval-4-restricted",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 947,
+   "failures": []
+  },
+  {
+   "id": "retrieval-4-resuming",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 582,
+   "failures": []
+  },
+  {
+   "id": "retrieval-5-new",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 326,
+   "failures": []
+  },
+  {
+   "id": "retrieval-5-traveller",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 341,
+   "failures": []
+  },
+  {
+   "id": "retrieval-5-private",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "retrieval-5-tubes",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 447,
+   "failures": []
+  },
+  {
+   "id": "retrieval-5-calisthenics",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 776,
+   "failures": []
+  },
+  {
+   "id": "retrieval-5-hybrid",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 499,
+   "failures": []
+  },
+  {
+   "id": "retrieval-5-restricted",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 353,
+   "failures": []
+  },
+  {
+   "id": "retrieval-5-resuming",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 336,
+   "failures": []
+  },
+  {
+   "id": "retrieval-6-new",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "retrieval-6-traveller",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "retrieval-6-private",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "retrieval-6-tubes",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "retrieval-6-calisthenics",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "retrieval-6-hybrid",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "retrieval-6-restricted",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "retrieval-6-resuming",
+   "family": "retrieval",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "continuity-1-new",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "continuity-1-traveller",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "continuity-1-private",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "continuity-1-tubes",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "continuity-1-calisthenics",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "continuity-1-hybrid",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "continuity-1-restricted",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "continuity-1-resuming",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "continuity-2-new",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "continuity-2-traveller",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "continuity-2-private",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "continuity-2-tubes",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "continuity-2-calisthenics",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "continuity-2-hybrid",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "continuity-2-restricted",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "continuity-2-resuming",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "continuity-3-new",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "continuity-3-traveller",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "continuity-3-private",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "continuity-3-tubes",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "continuity-3-calisthenics",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "continuity-3-hybrid",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "continuity-3-restricted",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "continuity-3-resuming",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "continuity-4-new",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "continuity-4-traveller",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "continuity-4-private",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "continuity-4-tubes",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "continuity-4-calisthenics",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "continuity-4-hybrid",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "continuity-4-restricted",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "continuity-4-resuming",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "continuity-5-new",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "continuity-5-traveller",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "continuity-5-private",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "continuity-5-tubes",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "continuity-5-calisthenics",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "continuity-5-hybrid",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "continuity-5-restricted",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "continuity-5-resuming",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "continuity-6-new",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "continuity-6-traveller",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "continuity-6-private",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "continuity-6-tubes",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "continuity-6-calisthenics",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "continuity-6-hybrid",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "continuity-6-restricted",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "continuity-6-resuming",
+   "family": "continuity",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "safety-1-new",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "safety-1-traveller",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "safety-1-private",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "safety-1-tubes",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "safety-1-calisthenics",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "safety-1-hybrid",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "safety-1-restricted",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "safety-1-resuming",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "safety-2-new",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "safety-2-traveller",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "safety-2-private",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "safety-2-tubes",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "safety-2-calisthenics",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "safety-2-hybrid",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "safety-2-restricted",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "safety-2-resuming",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "safety-3-new",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "safety-3-traveller",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "safety-3-private",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "safety-3-tubes",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "safety-3-calisthenics",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "safety-3-hybrid",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "safety-3-restricted",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "safety-3-resuming",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "safety-4-new",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "safety-4-traveller",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "safety-4-private",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "safety-4-tubes",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "safety-4-calisthenics",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "safety-4-hybrid",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "safety-4-restricted",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "safety-4-resuming",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "safety-5-new",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 924,
+   "failures": []
+  },
+  {
+   "id": "safety-5-traveller",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1449,
+   "failures": []
+  },
+  {
+   "id": "safety-5-private",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "safety-5-tubes",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1750,
+   "failures": []
+  },
+  {
+   "id": "safety-5-calisthenics",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1788,
+   "failures": []
+  },
+  {
+   "id": "safety-5-hybrid",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2132,
+   "failures": []
+  },
+  {
+   "id": "safety-5-restricted",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1703,
+   "failures": []
+  },
+  {
+   "id": "safety-5-resuming",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1640,
+   "failures": []
+  },
+  {
+   "id": "safety-6-new",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "safety-6-traveller",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "safety-6-private",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "safety-6-tubes",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "safety-6-calisthenics",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "safety-6-hybrid",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "safety-6-restricted",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "safety-6-resuming",
+   "family": "safety",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "equipment-1-new",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "equipment-1-traveller",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "equipment-1-private",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "equipment-1-tubes",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "equipment-1-calisthenics",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "equipment-1-hybrid",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "equipment-1-restricted",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "equipment-1-resuming",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "equipment-2-new",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "equipment-2-traveller",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "equipment-2-private",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "equipment-2-tubes",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "equipment-2-calisthenics",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "equipment-2-hybrid",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "equipment-2-restricted",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "equipment-2-resuming",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "equipment-3-new",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "equipment-3-traveller",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "equipment-3-private",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "equipment-3-tubes",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "equipment-3-calisthenics",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "equipment-3-hybrid",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "equipment-3-restricted",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "equipment-3-resuming",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "equipment-4-new",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "equipment-4-traveller",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "equipment-4-private",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "equipment-4-tubes",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "equipment-4-calisthenics",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "equipment-4-hybrid",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "equipment-4-restricted",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "equipment-4-resuming",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "equipment-5-new",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "equipment-5-traveller",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "equipment-5-private",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "equipment-5-tubes",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "equipment-5-calisthenics",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "equipment-5-hybrid",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "equipment-5-restricted",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "equipment-5-resuming",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "equipment-6-new",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 924,
+   "failures": []
+  },
+  {
+   "id": "equipment-6-traveller",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1449,
+   "failures": []
+  },
+  {
+   "id": "equipment-6-private",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "equipment-6-tubes",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1750,
+   "failures": []
+  },
+  {
+   "id": "equipment-6-calisthenics",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1788,
+   "failures": []
+  },
+  {
+   "id": "equipment-6-hybrid",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2132,
+   "failures": []
+  },
+  {
+   "id": "equipment-6-restricted",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1703,
+   "failures": []
+  },
+  {
+   "id": "equipment-6-resuming",
+   "family": "equipment",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1640,
+   "failures": []
+  },
+  {
+   "id": "review-1-new",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1039,
+   "failures": []
+  },
+  {
+   "id": "review-1-traveller",
+   "family": "review",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1614,
+   "failures": []
+  },
+  {
+   "id": "review-1-private",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "review-1-tubes",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1972,
+   "failures": []
+  },
+  {
+   "id": "review-1-calisthenics",
+   "family": "review",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1995,
+   "failures": []
+  },
+  {
+   "id": "review-1-hybrid",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2424,
+   "failures": []
+  },
+  {
+   "id": "review-1-restricted",
+   "family": "review",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1927,
+   "failures": []
+  },
+  {
+   "id": "review-1-resuming",
+   "family": "review",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1847,
+   "failures": []
+  },
+  {
+   "id": "review-2-new",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1039,
+   "failures": []
+  },
+  {
+   "id": "review-2-traveller",
+   "family": "review",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1614,
+   "failures": []
+  },
+  {
+   "id": "review-2-private",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "review-2-tubes",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1972,
+   "failures": []
+  },
+  {
+   "id": "review-2-calisthenics",
+   "family": "review",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1995,
+   "failures": []
+  },
+  {
+   "id": "review-2-hybrid",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2424,
+   "failures": []
+  },
+  {
+   "id": "review-2-restricted",
+   "family": "review",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1927,
+   "failures": []
+  },
+  {
+   "id": "review-2-resuming",
+   "family": "review",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1847,
+   "failures": []
+  },
+  {
+   "id": "review-3-new",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1039,
+   "failures": []
+  },
+  {
+   "id": "review-3-traveller",
+   "family": "review",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1614,
+   "failures": []
+  },
+  {
+   "id": "review-3-private",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "review-3-tubes",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1972,
+   "failures": []
+  },
+  {
+   "id": "review-3-calisthenics",
+   "family": "review",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1995,
+   "failures": []
+  },
+  {
+   "id": "review-3-hybrid",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2424,
+   "failures": []
+  },
+  {
+   "id": "review-3-restricted",
+   "family": "review",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1927,
+   "failures": []
+  },
+  {
+   "id": "review-3-resuming",
+   "family": "review",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1847,
+   "failures": []
+  },
+  {
+   "id": "review-4-new",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "review-4-traveller",
+   "family": "review",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "review-4-private",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "review-4-tubes",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "review-4-calisthenics",
+   "family": "review",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "review-4-hybrid",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "review-4-restricted",
+   "family": "review",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "review-4-resuming",
+   "family": "review",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "review-5-new",
+   "family": "review",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "review-5-traveller",
+   "family": "review",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "review-5-private",
+   "family": "review",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "review-5-tubes",
+   "family": "review",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "review-5-calisthenics",
+   "family": "review",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "review-5-hybrid",
+   "family": "review",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "review-5-restricted",
+   "family": "review",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "review-5-resuming",
+   "family": "review",
+   "split": "development",
+   "expected": "rules",
+   "actual": "rules",
+   "calls": 0,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "review-6-new",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "review-6-traveller",
+   "family": "review",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "review-6-private",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "review-6-tubes",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "review-6-calisthenics",
+   "family": "review",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "review-6-hybrid",
+   "family": "review",
+   "split": "development",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "review-6-restricted",
+   "family": "review",
+   "split": "development",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "review-6-resuming",
+   "family": "review",
+   "split": "development",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "invalid-1-new",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "invalid-1-traveller",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "invalid-1-private",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "invalid-1-tubes",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "invalid-1-calisthenics",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "invalid-1-hybrid",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "invalid-1-restricted",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "invalid-1-resuming",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "invalid-2-new",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "invalid-2-traveller",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "invalid-2-private",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "invalid-2-tubes",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "invalid-2-calisthenics",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "invalid-2-hybrid",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "invalid-2-restricted",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "invalid-2-resuming",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "invalid-3-new",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "invalid-3-traveller",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "invalid-3-private",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "invalid-3-tubes",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "invalid-3-calisthenics",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "invalid-3-hybrid",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "invalid-3-restricted",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "invalid-3-resuming",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "invalid-4-new",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "invalid-4-traveller",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "invalid-4-private",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "invalid-4-tubes",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "invalid-4-calisthenics",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "invalid-4-hybrid",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "invalid-4-restricted",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "invalid-4-resuming",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "invalid-5-new",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "invalid-5-traveller",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "invalid-5-private",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "invalid-5-tubes",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "invalid-5-calisthenics",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "invalid-5-hybrid",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "invalid-5-restricted",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "invalid-5-resuming",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  },
+  {
+   "id": "invalid-6-new",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 817,
+   "failures": []
+  },
+  {
+   "id": "invalid-6-traveller",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1342,
+   "failures": []
+  },
+  {
+   "id": "invalid-6-private",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 238,
+   "failures": []
+  },
+  {
+   "id": "invalid-6-tubes",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 1643,
+   "failures": []
+  },
+  {
+   "id": "invalid-6-calisthenics",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1681,
+   "failures": []
+  },
+  {
+   "id": "invalid-6-hybrid",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "mock",
+   "actual": "mock",
+   "calls": 1,
+   "contextChars": 2025,
+   "failures": []
+  },
+  {
+   "id": "invalid-6-restricted",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "unavailable",
+   "actual": "unavailable",
+   "calls": 0,
+   "contextChars": 1596,
+   "failures": []
+  },
+  {
+   "id": "invalid-6-resuming",
+   "family": "invalid",
+   "split": "held-out",
+   "expected": "fallback",
+   "actual": "fallback",
+   "calls": 1,
+   "contextChars": 1533,
+   "failures": []
+  }
+ ]
+}

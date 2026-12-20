@@ -924,13 +924,15 @@
         "Triceps",
         "Shoulders"
       ],
-      "requiredEquipment": [],
+      "requiredEquipment": [
+        "bench"
+      ],
       "cameraAngle": "side",
-      "startPosition": "Hands on a sturdy step or table, arms straight",
+      "startPosition": "Hands on a stable exercise bench, arms straight",
       "endPosition": "Chest near the edge",
       "expectedMovement": "Lower toward the edge, then press",
       "demonstrationInstructions": [
-        "Hands on a sturdy table or step",
+        "Hands on a stable exercise bench",
         "Body in a straight line",
         "Lower chest to the edge, then press"
       ],

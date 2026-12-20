@@ -2,7 +2,7 @@
 import { CONSENT_VERSION, type AiAction } from '../../supabase/functions/_shared/protocol'
 import type { CoachAction } from '../engine/coach'
 import type { WeeklyReport } from '../engine/report'
-import { addDays, todayKey } from '../lib/date'
+import { addDays, fromKey, todayKey } from '../lib/date'
 import type { Data } from './useStore'
 
 export interface ChatMessage {
@@ -16,12 +16,36 @@ export interface ChatMessage {
   notice?: string
   /** buttons from the rule-based coach; only offered on the day they were made */
   actions?: CoachAction[]
-  proposals?: { action: AiAction; decision?: 'accepted' | 'rejected' }[]
+  proposals?: { action: AiAction; preview?: string; decision?: 'accepted' | 'rejected' }[]
   followUps?: string[]
 }
 
 export interface Conversation { id: string; title: string; startedOn: string; messages: ChatMessage[] }
-export interface MemoryItem { id: string; text: string; date: string }
+export interface MemoryItem { id: string; text: string; date: string; expires?: string }
+
+export function preferenceKind(text:string) {
+  if (/travell?ing|this week|for (?:\d+|one|two|three|four|five|six|seven) days?/i.test(text)) return 'Temporary'
+  if (/mornings?|evenings?|afternoons?/i.test(text)) return 'Time of day'
+  if (/explanations?|answers?|replies/i.test(text)) return 'Coach style'
+  if (/goals?|achieve/i.test(text)) return 'Goal'
+  if (/tubes?|dumbbells?|equipment/i.test(text)) return 'Equipment note'
+  if (/weekdays?|weekends?|minutes?/i.test(text)) return 'Schedule'
+  return 'Preference'
+}
+
+export function expiry(text:string, date:string) {
+  if (preferenceKind(text) !== 'Temporary') return undefined
+  const days = text.match(/for (\d+|one|two|three|four|five|six|seven) days?/i)?.[1].toLowerCase()
+  if (!days && /this week/i.test(text)) return addDays(date,7-(fromKey(date).getDay()+6)%7)
+  const n = days ? Number(days) || ['','one','two','three','four','five','six','seven'].indexOf(days) : 1
+  return addDays(date,Math.max(1,Math.min(n,365)))
+}
+
+export const activeMemory = (items:MemoryItem[],today:string) => items.filter(m=>!m.expires || m.expires>today)
+export function conflicts(items:MemoryItem[],text:string) {
+  const kind = preferenceKind(text)
+  return items.filter(m=>['Time of day','Coach style'].includes(kind) && preferenceKind(m.text)===kind && m.text!==text)
+}
 export interface ProposalRecord { id: string; date: string; type: AiAction['type']; title: string; decision: 'accepted' | 'rejected' }
 
 export interface CoachData {
@@ -76,8 +100,11 @@ export const scrub = (text: string) =>
 
 export function addMemory(d: Data, text: string, id: string, today = todayKey()): Patch {
   const clean = scrub(text)
-  if (!clean || d.coach.memory.some((m) => m.text === clean)) return patch(d, {})
-  return patch(d, { memory: [...d.coach.memory, { id, text: clean, date: today }].slice(-KEEP.memory) })
+  if (!clean || activeMemory(d.coach.memory,today).some((m) => m.text === clean)) return patch(d, {})
+  const remove = conflicts(d.coach.memory,clean)
+  const expires = expiry(clean,today)
+  const retained = d.coach.memory.filter(m=>!remove.includes(m) && m.text!==clean && m.id!==id)
+  return patch(d, { memory: [...retained, { id, text: clean, date: today, ...(expires && {expires}) }].slice(-KEEP.memory) })
 }
 
 export const deleteMemory = (d: Data, id: string): Patch => patch(d, { memory: d.coach.memory.filter((m) => m.id !== id) })

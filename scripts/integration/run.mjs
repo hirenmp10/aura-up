@@ -125,7 +125,7 @@ function preflight() {
   if (major < 20 || (major === 20 && minor < 19)) problems.push(`Node ${process.versions.node} is too old. Install Node 22.`)
   const cli = exec(npxBin, ['--no-install', 'supabase', '--version'], { timeout: 60_000 })
   if (!cli.ok) problems.push('The pinned Supabase CLI is not installed. Fix: npm ci')
-  else if (cli.out.trim().split(/\s+/).pop() !== PINNED_CLI) problems.push(`Supabase CLI is ${cli.out.trim()} but ${PINNED_CLI} is pinned. Fix: npm ci`)
+  else if (cli.out.split(/\r?\n/).find(line => /^\d+\.\d+\.\d+$/.test(line.trim()))?.trim() !== PINNED_CLI) problems.push(`Supabase CLI is ${cli.out.trim()} but ${PINNED_CLI} is pinned. Fix: npm ci`)
   const docker = exec('docker', ['info', '--format', '{{.ServerVersion}}'], { timeout: 30_000 })
   if (!docker.ok) problems.push('No working container runtime: "docker info" failed. Start Docker (Windows and macOS: install and open Docker Desktop; Linux: install Docker Engine and make sure your user can run docker).')
   let chromium = false

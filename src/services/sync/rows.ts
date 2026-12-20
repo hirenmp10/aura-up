@@ -213,8 +213,11 @@ export function fromRows(t: Tables, local: Data): Data {
       }
       exercises[exercises.length - 1].sets.push({ weight: num(x.weight_kg), reps: num(x.reps), done: true })
     }
+    const localLog = local.workouts.find(w=>!w.demo && w.id === id && w.date === s.performed_on)
     const f = t.user_feedback.find((x) => x.session_client_id === id)
     return {
+      ...(localLog?.practice && {practice:localLog.practice}),
+      ...(localLog?.skippedIds && {skippedIds:localLog.skippedIds}),
       id, date: str(s.performed_on), name: str(s.name), durationMin: num(s.duration_min), exercises,
       ...(s.plan_key ? { planId: str(s.plan_key) } : {}),
       ...(f && {

@@ -3,8 +3,11 @@
  * A model only ever names what it wants; the app's own rules build the actual change.
  * Nothing is stored until `decide` is called with "accepted".
  */
-import type { AiAction } from '../../supabase/functions/_shared/protocol'
+import { coachWeek } from './coachWeek'
+import { easePreview } from '../engine/review'
+import { parseAction, type AiAction } from '../../supabase/functions/_shared/protocol'
 import { exerciseById } from '../data/exercises'
+import { isAllowed } from '../engine/constraints'
 import { recoveryTrends } from '../engine/analytics'
 import { constraintsFor, generateSession, FOCUS_TITLES } from '../engine/generator'
 import { makeEasier, shorten, substitutes, swapExercise, withoutEquipment } from '../engine/modify'
@@ -17,7 +20,7 @@ import { estimateNutrition } from '../nutrition/estimate'
 import { restrictionReason, scale, servingView, totals } from '../nutrition/foods'
 import { generateDay, generateWeekMenus, replaceMeal, shoppingList } from '../nutrition/planner'
 import { mealOfSlot } from '../nutrition/summary'
-import { addMemory, KEEP, saveReport, scrub } from '../store/coach'
+import { expiry, conflicts, addMemory, KEEP, saveReport, scrub } from '../store/coach'
 import { planContext, putMenus } from '../store/nutrition'
 import { currentPlan, reschedule, setDaySession, trainingInput } from '../store/training'
 import type { Data } from '../store/useStore'
@@ -31,12 +34,14 @@ export interface Proposal {
   confirmLabel?: string
 }
 
+export const previewKey = (p: ProposalResult) => JSON.stringify(p)
 export type ProposalResult = Proposal | { rejected: string }
 
 const no = (rejected: string): ProposalResult => ({ rejected })
 const sessionLines = (s: PlannedSession) => s.exercises.map((p) => `${exerciseById(p.exerciseId).name}: ${p.sets} × ${p.reps}${p.weightKg ? ` @ ${p.weightKg} kg` : ''}`)
 
 export function propose(action: AiAction, d: Data, today: string): ProposalResult {
+  if (!parseAction(action)) return no('Invalid or unsupported proposal.')
   const input = trainingInput(d, today)
   if (!input) return no('Set up your profile first.')
   const c = constraintsFor(input)
@@ -51,17 +56,33 @@ export function propose(action: AiAction, d: Data, today: string): ProposalResul
     if (input.workouts.some((w) => w.date === today)) return no('You’ve already trained today. Rest and recover.')
     // The check-in limits apply to anything proposed.
     const safe = ready ? applyReadiness(session, ready, input, c) : session
-    if (!safe?.exercises.length) return no('No safe exercises fit that with your limits and equipment.')
+    if (!safe?.exercises.length || safe.exercises.some(p => !isAllowed(exerciseById(p.exerciseId), c))) return no('No safe exercises fit that with your limits and equipment.')
     return {
       title,
       lines: [`About ${safe.minutes} minutes, replacing today’s plan:`, ...sessionLines(safe)],
-      warnings: c.notes,
+      warnings: safe.notes,
       confirmLabel: 'Use this workout',
       apply: (now) => setDaySession(now, today, safe),
     }
   }
 
   switch (action.type) {
+    case 'plan_week': return coachWeek(action,d,today)
+    case 'ease_recent': {
+      const draft = easePreview(input,plan,action.when,action.scope)
+      if (!draft.session) return no(draft.error)
+      return {title:'Ease an upcoming session',lines:draft.lines,warnings:['Only this session changes.'],confirmLabel:'Apply these changes',
+        apply: now => setDaySession(now,draft.date,draft.session)}
+    }
+    case 'tube_session': {
+      const kit = c.training
+      if (!kit?.modes.includes('tube') || kit.selected !== action.pounds || !kit.ratings.includes(action.pounds)) return no('Select this owned tube in Profile first.')
+      if (!kit.gear.some(k => k === 'grips' || k === 'handles')) return no('Do you have compatible handles or factory grips? Confirm them in Profile first.')
+      const temporary = { ...input, profile:{ ...input.profile,training:{ ...kit,modes:['tube'] as ('tube')[],gear:kit.gear.filter(k=>['handles','grips'].includes(k)) } } }
+      if (ready?.suggestion === 'light') return no('Your check-in calls for light activity. Skip resisted work today.')
+      const draft = generateSession(temporary,{id:today+'.tube',focus:'full',minutes:action.minutes})
+      return workout(draft, `Single ${action.pounds} lb tube · no anchor`)
+    }
     case 'generate_workout':
       return workout(generateSession(input, { id: `${today}.coach`, focus: action.focus, minutes: action.minutes, constraints: c }), `${FOCUS_TITLES[action.focus]} workout`)
     case 'recovery_session':
@@ -168,7 +189,9 @@ export function propose(action: AiAction, d: Data, today: string): ProposalResul
       const text = scrub(action.text)
       if (!text) return no('There’s nothing to remember there.')
       if (!d.coach.personalise) return no('Personalisation is off, so nothing is remembered.')
-      return { title: 'Remember this?', lines: [text], warnings: [], confirmLabel: 'Remember', apply: (now, newId) => addMemory(now, text, newId(), today) }
+      const expires = expiry(text,today)
+      const warnings = conflicts(d.coach.memory,text).map(m=>'Replaces “'+m.text+'”')
+      return { title: 'Remember this?', lines: [text,...(expires ? ['Expires '+expires] : [])], warnings, confirmLabel: 'Remember', apply: (now, newId) => addMemory(now, text, newId(), today) }
     }
   }
 }
@@ -182,6 +205,7 @@ export function decide(d: Data, conversationId: string, messageId: string, index
   const item = message?.proposals?.[index]
   if (!message || !item || item.decision) return { patch: {}, error: 'That suggestion is no longer available.' }
   const result = propose(item.action, d, today)
+  if (decision === 'accepted' && item.preview && previewKey(result) !== item.preview) return {patch:{},error:'Your data changed. Ask for a fresh preview.'}
   if (decision === 'accepted') {
     if (message.date !== today) return { patch: {}, error: 'That suggestion is out of date. Ask again.' }
     if ('rejected' in result) return { patch: {}, error: result.rejected }

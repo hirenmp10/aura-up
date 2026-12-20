@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { EQUIPMENT_OPTIONS, equipmentLevel } from '../data/profileDefaults'
 import { fromUnit, toUnit } from '../lib/calc'
 import type { Diet, Experience, Goal, Location, Profile, Sex } from '../types'
+import { ModePicker } from './ModePicker'
 import { LimitationFields } from './LimitationFields'
 import { Chip, cx, Field, inputClass, NumberInput, Segmented, Stepper } from './ui'
 
@@ -133,6 +134,8 @@ export function PreferenceFields({ value: p, onChange }: Props) {
           }}>{l}</Chip>
         ))}
       </ChipGroup>
+      <ModePicker value={p.training} change={training => onChange({ training })} />
+      <p className="text-xs text-fog">Mode defaults are saved on this device.</p>
       <ChipGroup label="Food preference">
         {diets.map(([id, l]) => <Chip key={id} active={p.diet === id} onClick={() => onChange({ diet: id })}>{l}</Chip>)}
       </ChipGroup>

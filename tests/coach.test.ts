@@ -306,3 +306,187 @@ describe('weekly report', () => {
     expect(coachReply('What should I train today?', state(d)).text.length).toBeGreaterThan(10)
   })
 })
+
+describe('conversation routing and data boundaries', () => {
+  const questions = [
+    'Explain why you selected these exercises for me.', 'Create a four-day workout using only dumbbells.',
+    'Compare my last three completed sessions.', 'How can I improve my push-up performance?',
+    'I missed Monday and Tuesday. Rearrange my remaining week.', 'Make my previous workout easier without changing equipment.',
+    'I have only 25 minutes and no gym access.', 'What changes have I made over the last month?',
+    'Adapt that plan for three days instead.', 'Can you explain that in simpler words?',
+    'Compare my performance with last week.', 'Suggest a routine based on my recent recovery.',
+    'Make the second day shorter.', 'Replace the last exercise.', 'Create a Beast Mode plan for five days.',
+  ]
+  it('routes reasoning even when it contains a local keyword, preserving safe follow-up history', async () => {
+    const history = [{ role: 'user' as const, text: 'I only have dumbbells.' }]
+    for (const q of questions) {
+      let sent
+      const provider = { complete: async (r: unknown) => { sent = r; return { version: 1, text: 'test reply' } } }
+      expect((await askCoach(q, state(data()), { consent: true, provider, history })).source, q).toBe('ai')
+      expect(sent).toMatchObject({ question: q, history })
+    }
+  })
+
+  it('does no remote work or context building for local tasks, safety and no consent', async () => {
+    let calls = 0
+    const options = { provider: { complete: async () => { calls++ } }, getContext: () => { calls++; return {} } }
+    for (const q of ['What is my workout today?', 'Give me my weekly report', 'I have chest pain. Explain why.', 'Replace this exercise','Forget my burpee preference.']) {
+      expect((await askCoach(q,state(data()),{...options,consent:true})).source,q).toBe('rules')
+    }
+    await askCoach(questions[0],state(data()),{...options,consent:false})
+    expect(calls).toBe(0)
+  })
+
+  it('offers a specific preference for confirmation, never a literal “that”', async () => {
+    const d = data()
+    for (const q of ['I dislike burpees. Remember that.', 'Remember that.']) {
+      const reply = await askCoach(q,state(d),{consent:false,history:[{role:'user',text:'I dislike burpees'}]})
+      expect(reply.proposals).toEqual([{type:'remember',text:'I dislike burpees'}])
+    }
+    expect(d.coach.memory).toEqual([])
+    expect((await askCoach('Remember that.',state(d),{consent:false})).proposals).toEqual([])
+  })
+
+  it('distinguishes missing nutrition and future plans from real completed sessions', () => {
+    const d = data({workouts:[workout('a',MONDAY,25),workout('b','2026-02-28',10),workout('c','2026-03-03',60),workout('d',MONDAY,0,{exercises:[]})]})
+    currentPlan(d,MONDAY)!.days[0].skipped = true
+    expect(buildContext(d,MONDAY)).toMatchObject({todaySession:null,recentWorkouts:[{daysAgo:2},{daysAgo:0}],nutrition:{proteinToday:null,avgProtein:null}})
+  })
+
+  it('sends distinct bounded context for ten synthetic profiles and strips history on opt-out', async () => {
+    const profiles: Partial<typeof DEFAULT_PROFILE>[] = [
+      { experience:'beginner', location:'home', availableEquipment:[], age:16 },
+      { experience:'intermediate', location:'gym' },
+      { experience:'advanced', goal:'strength' },
+      { availableEquipment:['dumbbells'], location:'home' },
+      { sessionMinutes:20 },
+      { trainingDays:[2,4], daysPerWeek:2 },
+      { avoidAreas:['wrist'], noImpact:true },
+      { goal:'maintain', daysPerWeek:3, trainingDays:[0,3,5] },
+      { age:68 },
+      { experience:'advanced', sessionMinutes:60 },
+    ]
+    const facts = profiles.map((patch,i) => {
+      const profile = {...DEFAULT_PROFILE,name:'Hidden',...patch}
+      const dates = i===5 ? ['2025-12-01'] : i===8 ? [] : i===9 ? ['2026-02-02','2026-02-16',MONDAY] : [MONDAY]
+      const d = data({profile,workouts:dates.map((date,n) => workout(String(n),date,10+n))})
+      const context = buildContext(d,MONDAY)
+      expect(context).toMatchObject({
+        schedule:{sessionMinutes:profile.sessionMinutes,location:profile.location,trainingDays:profile.trainingDays},
+        profile:{goal:profile.goal,experience:profile.experience,ageBand:i===0?'under18':i===8?'65plus':'adult'},
+      })
+      expect(JSON.stringify(context)).not.toContain('Hidden')
+      expect(parseRequest({version:1,history:[],question:'test',context})).toBeTruthy()
+      return context
+    })
+    expect(facts[3].limits).toMatchObject({equipment:['dumbbells']})
+    expect(facts[5].recentWorkouts).toMatchObject([{daysAgo:91}])
+    expect(facts[6].limits).toMatchObject({avoidAreas:['wrist'],noImpact:true})
+    expect(facts[8].recentWorkouts).toEqual([])
+    expect(facts[9].performance).toMatchObject([{id:'bench',sessions:3,changePct:20}])
+    let sent
+    const d = data()
+    await askCoach(questions[1],state(d),{consent:true,context:buildContext({...d,...setPersonalise(d,false)},MONDAY),history:[{role:'user',text:'private'}],provider:{complete:async r=>{sent=r;return {version:1,text:'ok'}}}})
+    expect(sent).toMatchObject({history:[],context:{personalised:false}})
+  })
+})
+
+it('compares recorded sessions offline without turning planned or demo work into results', async () => {
+  const d = data({workouts:[workout('last',MONDAY,15),workout('old','2026-02-27',20),workout('demo','2026-01-01',100,{demo:true})]})
+  const reply = await askCoach('Compare my last three completed sessions',state(d),{consent:false})
+  expect(reply.text).toContain('2026-03-02 · 1 completed set · 40 min')
+  expect(reply.text.indexOf('2026-02-27')).toBeLessThan(reply.text.indexOf(MONDAY))
+  expect(reply.text).not.toContain('2026-01-01')
+  const memory = await askCoach('Remember that I like tubes',state(d),{consent:false})
+  expect(memory.proposals[0]).toEqual({type:'remember',text:'I like tubes'})
+})
+
+describe('Coach evidence and consent journeys',()=>{
+  const kit = {modes:['tube' as const],gear:['handles'],ratings:[10,15,25],selected:15,gymDays:[]}
+  const journey = async (d:Data,turns:string[])=>{
+    const history:{role:'user';text:string}[]=[]
+    const answers=[]
+    for(const text of turns){
+      answers.push(await askCoach(text,state(d),{consent:false,provider:null,history}))
+      history.push({role:'user',text})
+    }
+    return answers
+  }
+  it.each([false,true])('A/C previews a four-day schedule against actual owned gear, weekend gym %s',async hybrid=>{
+    const d=data({profile:{...DEFAULT_PROFILE,goal:'strength',location:hybrid?'both':'home',training:kit}})
+    const answers=await journey(d,hybrid?['Activate Beast Mode','Gym on weekends and home on weekdays','Include calisthenics and resistance tubes','Make each session shorter']:
+      ['I want to build strength at home','I only have resistance tubes','I have 10, 15 and 25 lbs','Make it four days','I cannot train on Wednesday','Show me the final plan'])
+    const action=answers.at(-1)!.proposals[0]
+    expect(action.type).toBe('plan_week')
+    const draft=propose(action,d,MONDAY)
+    expect(draft.rejected).toBeUndefined()
+    expect(d.profile?.training).toEqual(kit)
+    const next={...d,...draft.apply!(d,newId)}
+    const days=currentPlan(next,MONDAY)!.days.filter(x=>x.type==='training')
+    expect(days.map(x=>x.date.slice(-2))).toEqual(hybrid?['02','04','06','07']:['02','03','05','07'])
+    for(const day of days){
+      const c=constraintsFor(trainingInput(next,MONDAY)!,day.date)
+      const gym=hybrid&&day.date.endsWith('07')
+      expect(c.venue).toBe(gym?'gym':'home')
+      const moves=day.session!.exercises
+      expect(moves.every(p=>isAllowed(exerciseById(p.exerciseId),c))).toBe(true)
+      expect(moves.some(p=>p.exerciseId.startsWith('tube-'))).toBe(!gym)
+      if(!hybrid)expect(moves.every(p=>p.exerciseId.endsWith('-15'))).toBe(true)
+      if(hybrid)expect(day.session!.minutes).toBeLessThan(45)
+    }
+  })
+  it('B keeps claims separate from reported assisted sets',async()=>{
+    const turns=['I want to achieve my first pull-up','I can currently do assisted pull-ups','I completed three sets yesterday','What should I focus on next?']
+    expect((await journey(data(),turns)).at(-1)?.text).toContain('cannot confirm')
+    const d=data({workouts:[{...workout('a','2026-03-01',0),exercises:[{exerciseId:'pullup',sets:Array(3).fill({done:true,reps:4,weight:0})}],practice:{pullup:{assistance:'Band'}}}]})
+    expect((await journey(d,turns)).at(-1)?.text).toContain('3 logged assisted')
+  })
+  it('D calculates rolling periods and ranks comparable sets',async()=>{
+    const d=data({workouts:[6,7,9].map((reps,i)=>({...workout(String(i),'2026-02-2'+i,0),exercises:[{exerciseId:'pushup',sets:[{done:true,reps,weight:0}]}]}))})
+    const replies=await journey(d,['Show my progress this month','Compare it with the previous month','Which exercise improved most?','Explain how you calculated that'])
+    expect(replies[0].text).toContain('Workouts · 3 vs 0')
+    expect(replies[1].text).toContain('Minutes · 120 vs 0')
+    for(const reply of replies.slice(2))expect(reply.text).toContain('+50% across 3')
+  })
+  it('E previews actual last movements, rejects stale evidence and persists one decision',async()=>{
+    const d=data({workouts:[{...workout('last','2026-03-01',0),exercises:['plank','pushup','split-squat'].map(exerciseId=>({exerciseId,sets:[{weight:0,reps:5,done:true}]}))}]})
+    const day=currentPlan(d,MONDAY)!.days[2].session!
+    day.exercises=['pushup','split-squat'].map(exerciseId=>({...day.exercises[0],exerciseId,sets:3}))
+    const replies=await journey(d,["Yesterday's workout was too difficult",'The final two exercises were the problem','Replace them with easier alternatives','Apply that change'])
+    expect(replies[3].text).toContain('confirmation button')
+    const action=replies[2].proposals[0]
+    expect(action).toEqual({type:'ease_recent',scope:'final_two',when:'yesterday'})
+    const preview=propose(action,d,MONDAY)
+    expect(preview.lines?.filter(l=>l.includes('→'))).toHaveLength(2)
+    const pending={...d,...addMessage(d,'c',{id:'m',role:'coach',text:'review',date:MONDAY,proposals:[{action,preview:JSON.stringify(preview)}]},MONDAY)}
+    const accept=(snapshot:Data)=>decide(snapshot,'c','m',0,'accepted',MONDAY,newId)
+    expect(accept({...pending,workouts:[]}).error).toContain('changed')
+    const result=accept(pending)
+    expect(result.error).toBeNull()
+    const saved=upgradeData(JSON.parse(JSON.stringify({...pending,...result.patch})))
+    expect(currentPlan(saved,MONDAY)!.days[2].session!.exercises.map(x=>x.exerciseId)).toEqual([expect.stringMatching(/incline|wall/),'bw-squat'])
+    expect(accept(saved).patch).toEqual({})
+    expect(saved.workouts).toHaveLength(1)
+  })
+  it('F excludes deleted and expired preferences and makes no provider call without consent',async()=>{
+    let d=data()
+    for(const [i,text] of ['I prefer mornings','I prefer evenings','I am travelling for two days'].entries()) d={...d,...addMemory(d,text,String(i),MONDAY)}
+    expect(d.coach.memory).toHaveLength(2)
+    expect(JSON.stringify(buildContext(d,'2026-03-04'))).not.toContain('travelling')
+    d={...d,...clearMemory(d)}
+    let calls=0
+    const provider={complete:async(req:unknown)=>{calls++;expect(JSON.stringify(req)).not.toContain('evenings');return {version:1 as const,text:'ok',actions:[]}}}
+    const options={provider,context:buildContext(d,MONDAY),history:[{role:'user' as const,text:'I prefer evenings'}]}
+    await askCoach('Compare my last three sessions',state(d),{...options,consent:false})
+    expect(calls).toBe(0)
+    expect((await askCoach('Compare my last three sessions',state(d),{...options,consent:true})).source).toBe('ai')
+    expect(calls).toBe(1)
+  })
+  it('G/H exposes provider failure and missing records without inventing progress',async()=>{
+    const d=data()
+    const failed=await askCoach('Create a beginner calisthenics plan',state(d),{consent:true,provider:{complete:async()=>{throw Error('hidden')}}})
+    expect(failed.notice).toBeTruthy()
+    expect(failed.text).not.toContain('hidden')
+    for(const r of await journey(d,['Show my progress this month','Show my personal records','Review my last workout']))expect(r.text).toMatch(/no .*workout|no personal records/i)
+  })
+})

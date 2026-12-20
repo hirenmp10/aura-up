@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { exerciseById, isCustomId } from '../data/exercises'
 import { buildConstraints, recentPainAreas, restrictionReasons } from '../engine/constraints'
+import { venue } from '../engine/modes'
 import { todayKey } from '../lib/date'
 import { useStore } from '../store/useStore'
 
@@ -10,7 +11,7 @@ export function useConstraints() {
   const prefs = useStore((s) => s.exercisePrefs)
   const checkIns = useStore((s) => s.checkIns)
   const workouts = useStore((s) => s.workouts)
-  return useMemo(() => buildConstraints(profile ?? {}, prefs, recentPainAreas(checkIns, workouts, todayKey())), [profile, prefs, checkIns, workouts])
+  return useMemo(() => buildConstraints({ ...profile, location: venue(profile ?? {},todayKey()) }, prefs, recentPainAreas(checkIns, workouts, todayKey())), [profile, prefs, checkIns, workouts])
 }
 
 /**

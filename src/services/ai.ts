@@ -6,6 +6,8 @@
 import { CONSENT_VERSION, MAX_ANSWER, MAX_HISTORY, MAX_QUESTION, parseResponse, type AiAction, type ChatTurn, type CoachRequest } from '../../supabase/functions/_shared/protocol'
 import { isUnsafeAnswer, redact, screenQuestion, shareableHistory } from '../../supabase/functions/_shared/safety'
 import { coachReply, detectIntent, type CoachReply, type CoachState } from '../engine/coach'
+import { insight, reviewQuestion } from './coachInsights'
+import { doneSets } from '../lib/calc'
 import { muscleFrequency } from '../engine/analytics'
 import { nutritionIntent } from '../nutrition/coach'
 import { isFoodLog, parseFoodLog } from '../nutrition/parseLog'
@@ -24,6 +26,7 @@ export type CoachAnswer = CoachReply & {
   proposals: AiAction[]
   followUps: string[]
   notice?: string
+  safety?: boolean
 }
 
 export interface AskOptions {
@@ -31,6 +34,8 @@ export interface AskOptions {
   provider?: CoachProvider | null
   timeoutMs?: number
   /** from buildContext; a minimal one is derived from `state` if absent */
+  shareHistory?: boolean
+  getContext?: () => Record<string, unknown>
   context?: Record<string, unknown>
   history?: ChatTurn[]
   signal?: AbortSignal
@@ -69,7 +74,9 @@ export function resolveFollowUp(question: string, history: ChatTurn[]) {
 /** Requests the offline coach answers with a confirmable proposal. */
 function offlineProposal(question: string): { text: string; proposals: AiAction[] } | null {
   const q = question.trim()
-  const memory = q.match(/^(?:please )?remember (?:that )?(.{3,200})$/i)?.[1]
+  if (/^(forget|delete .*memory|what preferences do you remember|what do you remember|show .*memory)/i.test(q)) return { text: 'Open Privacy → Coaching memory to review or delete preferences. Chat history is separate.', proposals: [] }
+  if (/^(please )?remember that[.!?]*$/i.test(q)) return { text: 'Which preference should I remember? Try “Remember that I prefer mornings”.', proposals: [] }
+  const memory = q.match(/^(.{3,200}?)[.,!]\s*(?:please )?remember that[.!]?$/i)?.[1] ?? q.match(/^(?:please )?remember (?:that )?(.{3,200})$/i)?.[1]
   if (memory) return { text: 'I can save that to your coaching memory.', proposals: [{ type: 'remember', text: memory }] }
   if (isFoodLog(q)) {
     const log = parseFoodLog(q)
@@ -83,42 +90,91 @@ function offlineProposal(question: string): { text: string; proposals: AiAction[
   return null
 }
 
+/** Safety is checked before this policy. Match explicit tasks before broad topic keywords. */
+export function coachRoute(q: string) {
+  if (/^(?:please )?(?:remember |forget|delete .*memory|what preferences do you remember|what do you remember|show .*memory)|[.,!]\s*(?:please )?remember that[.!]?$/i.test(q) || isFoodLog(q)) return 'local'
+  const reasoning = /\b(analy[sz]e|reason|plateau|modify|combine|customi[sz]e|recommend|compare|explain|adapt|rearrange|improved?|simpler|difference|create|design|strategy|routine)\b/i
+  const contextual = /\b(second day|last exercise|handstand|first pull-up|instead|without|based on|previous|last month|no gym|beast mode|calisthenics|tubes?)\b/i
+  const multipart = /\?\s*\w|\band (?:why|what|how|then|suggest|replace|give|plan|adjust)\b/i
+  if (reasoning.test(q) || contextual.test(q) || multipart.test(q) || /\b(why did|how (can|do|should))\b/i.test(q)) return 'reasoning'
+  if (reviewQuestion.test(q) || /same as yesterday|replace them|what should i do tomorrow|no gym today/i.test(q)) return 'reasoning'
+  if (offlineProposal(q) || nutritionIntent(q)) return 'local'
+  const intent = detectIntent(q)
+  if (intent === 'today' && !/\btoday\b|what (?:should|do) i train|show (?:me )?my workout/i.test(q)) return 'open'
+  if (intent === 'why' && !/selected|chosen|picked/i.test(q)) return 'reasoning'
+  if (intent !== 'help') return 'local'
+  return 'open'
+}
+
 export async function askCoach(question: string, state: CoachState, options: AskOptions): Promise<CoachAnswer> {
-  const asked = question.slice(0, MAX_QUESTION)
+  const asked = question.trim().slice(0, MAX_QUESTION)
   const answer = (a: Partial<CoachAnswer> & { text: string }): CoachAnswer => ({ actions: [], proposals: [], followUps: [], source: 'rules', ...a })
   const minor = !(state.input.profile.age >= 18)
 
   const hit = screenQuestion(asked, minor)
   // Pain gets the rule coach's reply, which links to the check-in.
-  if (hit && hit.category !== 'pain') return answer({ text: hit.reply })
-  if (hit || detectIntent(asked) === 'safety') return answer({ ...coachReply('pain', state), text: coachReply(asked.match(/pain|hurt|injur|dizz/i) ? asked : 'pain', state).text })
+  if (hit && hit.category !== 'pain') return answer({ safety: true, text: hit.reply })
+  if (hit || detectIntent(asked) === 'safety') return answer({ safety: true, ...coachReply('pain', state), text: coachReply(asked.match(/pain|hurt|injur|dizz/i) ? asked : 'pain', state).text })
 
   const history = options.history ?? []
-  const effective = resolveFollowUp(asked, history)
+  const prior = [...history].reverse().find(h => h.role === 'user')?.text.trim()
+  const effective = /^(please )?remember that[.!?]*$/i.test(asked.trim()) && prior && /^I (like|prefer|dislike|avoid|don['’]t like) /i.test(prior) && prior.length <= 200 && !screenQuestion(prior, minor)
+    ? 'Remember that ' + prior : resolveFollowUp(asked, history)
+  const facts = insight(effective,state,history)
+  const route = coachRoute(effective)
+  if (facts && !reviewQuestion.test(effective) && !/replace them|explain|suggest|compare it/i.test(effective)) return answer(facts)
   const offline = () => {
-    const proposal = offlineProposal(effective)
-    return proposal ? answer(proposal) : answer(coachReply(effective, state))
+    if (facts) return answer(facts)
+    if (route === 'local') {
+      const proposal = offlineProposal(effective)
+      return proposal ? answer(proposal) : answer(coachReply(effective, state))
+    }
+    if (/compare.*last (?:three|3) (?:completed )?(?:workouts|sessions)/i.test(effective)) {
+      const logs = state.input.workouts.filter(w => !w.demo && w.date <= state.input.today && doneSets(w))
+        .sort((a,b) => a.date.localeCompare(b.date)).slice(-3)
+      const lines = logs.map(w => `${w.date} · ${doneSets(w)} completed set${doneSets(w) === 1 ? '' : 's'} · ${w.durationMin} min`)
+      return answer({
+        text: logs.length ? ['Recorded sessions, oldest first', ...lines, 'Different exercises and loads can change these totals.'].join('\n')
+          : 'Offline, I can show a comparison once you finish a workout. No completed sessions are recorded yet.',
+        actions: [{type:'open',path:'/progress',label:'Review progress'}],
+      })
+    }
+    if (/compare.*(?:last week|previous week)/i.test(effective)) return answer(coachReply('weekly progress',state))
+    if (/calisthenics|beast mode|tubes?/i.test(effective)) return answer({
+      text: 'In Workouts, open Build a session. Choose your modes, confirm the kit you have today and review the exercises. This leaves your weekly settings unchanged.',
+      actions: [{ type: 'open', path: '/workouts', label: 'Build a session' }, { type: 'open', path: '/progress', label: 'Practice history' }],
+    })
+    if (route === 'reasoning') return answer({
+      text: 'Offline, I can show your recorded progress or help you build a session with your available equipment. I can’t interpret all of those details here.',
+      actions: [{ type: 'open', path: '/progress', label: 'Review progress' }, { type: 'open', path: '/workouts', label: 'Build a session' }],
+    })
+    return answer(coachReply('help', state))
   }
 
   const ai = options.provider
-  // The rules handle what they know for free; the AI gets open questions and follow-ups they can't resolve.
-  const open = !offlineProposal(effective) && !nutritionIntent(effective) && detectIntent(effective) === 'help'
-  if (!ai || !options.consent || !open) return offline()
+  if (options.signal?.aborted) throw new DOMException('Stopped', 'AbortError')
+  if (!ai || !options.consent || route === 'local') return offline()
 
   const controller = new AbortController()
   const stop = () => controller.abort()
   options.signal?.addEventListener('abort', stop)
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
+    const context = options.getContext?.() ?? options.context
     const interrupted = new Promise<never>((_, reject) => {
       const fail = () => reject(options.signal?.aborted ? new DOMException('Stopped', 'AbortError') : new CoachUnavailable('The AI took too long.'))
       controller.signal.addEventListener('abort', fail)
       if (options.signal?.aborted) stop()
       timer = setTimeout(stop, options.timeoutMs ?? 35_000)
     })
-    const response = parseResponse(await Promise.race([ai.complete(buildRequest(asked, state, { context: options.context, history: options.context?.personalised === false ? [] : history }), controller.signal), interrupted]))
+    // Keep local memory commands and minor-only safety disclosures out of subsequent turns.
+    const shared = options.shareHistory === false || context?.personalised === false ? [] : shareableHistory(history).filter(h =>
+      !/\b(?:remember|forget|prefer|dislike|travell?ing|my preference)\b/i.test(h.text) && (h.role !== 'user' || !screenQuestion(h.text, minor)))
+    const request = buildRequest(asked, state, { context, history: shared.slice(-4) })
+    const response = parseResponse(await Promise.race([ai.complete(request, controller.signal), interrupted]))
     if (!response || isUnsafeAnswer(response.text)) throw new CoachUnavailable('The AI’s answer didn’t pass the app’s checks.')
-    return answer({ text: response.text, proposals: response.actions, followUps: response.followUps, source: 'ai' })
+    // Keep the verified log summary visible even when the provider only offers prose.
+    return answer({ text: facts ? facts.text+'\n\nCoach · '+response.text : response.text, proposals: facts?.proposals.length ? facts.proposals : response.actions, followUps: response.followUps, source: 'ai' })
   } catch (e) {
     if (options.signal?.aborted) throw new DOMException('Stopped', 'AbortError')
     // Not logged: errors may echo the user's question.

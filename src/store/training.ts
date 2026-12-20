@@ -34,10 +34,9 @@ export interface Conflict {
 export function planConflicts(d: Data, plan: WeekPlan | undefined, today = todayKey()): Conflict[] {
   const input = trainingInput(d, today)
   if (!input || !plan) return []
-  const c = constraintsFor(input)
   return plan.days.flatMap((day) => {
     if (!day.edited || !day.session || day.movedTo || day.date < today) return []
-    const resolved = makeSafe(day.session, input, c)
+    const resolved = makeSafe(day.session, input, constraintsFor(input, day.date))
     if (resolved === day.session) return []
     const before = day.session.exercises.map((x) => x.exerciseId)
     const after = resolved.exercises.map((x) => x.exerciseId)

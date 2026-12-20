@@ -26,6 +26,11 @@ export function TodayCard({ t }: { t: Training }) {
   const { session, planned, day, today } = t
 
   const apply = (next: PlannedSession, text: string) => {
+    if (!next.exercises.length) {
+      setMessage('No exercises fit that change. Your plan is unchanged. Check the equipment and modes in Workouts.')
+      close()
+      return
+    }
     useStore.getState().setDaySession(today, next)
     setMessage(text)
     close()
@@ -39,7 +44,7 @@ export function TodayCard({ t }: { t: Training }) {
 
   const title = active ? active.name : session ? session.title : t.readiness?.suggestion === 'rest' ? 'Rest today' : day?.type === 'recovery' ? 'Recovery day' : day?.movedTo ? 'Moved' : 'Rest day'
   const sub = session
-    ? session.exercises.map((p) => exerciseById(p.exerciseId).name).join(' · ')
+    ? session.exercises.map((p) => exerciseById(p.exerciseId).name).join(' · ') || 'No matching exercises. Review your equipment and restrictions.'
     : t.readiness?.suggestion === 'rest' ? 'Your check-in suggests taking the day off.'
     : day?.movedTo ? `Today’s session is now on ${dayLabel(day.movedTo)}.`
     : day?.type === 'recovery' ? 'An easy walk or gentle stretching helps you recover.' : 'Nothing scheduled. Enjoy the break.'

@@ -15,6 +15,9 @@ export const SLOTS = ['Breakfast', 'Lunch', 'Snack', 'Dinner'] as const
 
 /** Everything the coach may propose. None of these runs without the user confirming it. */
 export type AiAction =
+  | { type:'plan_week'; pattern:'weekend_gym'|'home_tubes'|'saturday_home'; minutes:number }
+  | { type: 'ease_recent'; when: 'last' | 'yesterday'; scope: 'final_two' | 'flagged' }
+  | { type: 'tube_session'; pounds: number; minutes: number }
   | { type: 'generate_workout'; focus: (typeof FOCUSES)[number]; minutes: number }
   | { type: 'modify_today'; change: 'easier' | 'no_equipment' }
   | { type: 'replace_exercise'; exerciseId: string; replacementId?: string }
@@ -45,6 +48,9 @@ const items: Check = (v) =>
   v.every((i) => isObject(i) && Object.keys(i).length === 2 && id(i.foodId) && between(0.25, 10)(i.servings))
 
 const SHAPES: Record<AiAction['type'], Record<string, Check>> = {
+  plan_week: { pattern:oneOf(['weekend_gym','home_tubes','saturday_home']), minutes:v=>Number.isInteger(v) && between(10,120)(v) },
+  ease_recent: { when: oneOf(['last','yesterday']), scope: oneOf(['final_two','flagged']) },
+  tube_session: { pounds: v => typeof v === 'number' && [10,15,20,25,30].includes(v), minutes: v => Number.isInteger(v) && between(10,120)(v) },
   generate_workout: { focus: oneOf(FOCUSES), minutes: between(10, 120) },
   modify_today: { change: oneOf(['easier', 'no_equipment']) },
   replace_exercise: { exerciseId: id, replacementId: optional(id) },

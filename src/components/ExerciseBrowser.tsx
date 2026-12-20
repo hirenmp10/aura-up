@@ -1,6 +1,6 @@
 import { ChevronRight, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
-import { EXERCISES, exerciseById, MUSCLES } from '../data/exercises'
+import { TRAINING_LIBRARY, exerciseById, MUSCLES } from '../data/exercises'
 import { useStore } from '../store/useStore'
 import type { Exercise, Muscle } from '../types'
 import { LimitNote } from './LimitNote'
@@ -9,11 +9,13 @@ import { Chip, Empty, inputClass } from './ui'
 export function ExerciseBrowser({ onSelect, mode = 'view' }: { onSelect: (e: Exercise) => void; mode?: 'view' | 'add' }) {
   const [query, setQuery] = useState('')
   const [muscle, setMuscle] = useState<Muscle | 'All'>('All')
+  const [discipline, setDiscipline] = useState('All types')
   const q = query.trim().toLowerCase()
   const custom = useStore((s) => s.customExercises)
-  const all = [...custom.filter((c) => !c.archived).map((c) => exerciseById(c.id)), ...EXERCISES]
+  const all = [...custom.filter((c) => !c.archived).map((c) => exerciseById(c.id)), ...TRAINING_LIBRARY]
   const list = all.filter(
-    (e) => (muscle === 'All' || e.muscle === muscle) && `${e.name} ${e.muscle} ${e.equipment}`.toLowerCase().includes(q),
+    (e) => (discipline === 'All types' || (discipline === 'Calisthenics' ? e.equipment === 'bodyweight' && !e.needs.includes('bands') : e.equipment === 'resistance tube')) &&
+      (muscle === 'All' || e.muscle === muscle) && `${e.name} ${e.muscle} ${e.equipment} ${e.needs.join(" ")} ${e.level}`.toLowerCase().includes(q),
   )
 
   return (
@@ -25,6 +27,7 @@ export function ExerciseBrowser({ onSelect, mode = 'view' }: { onSelect: (e: Exe
       <div className="no-scrollbar my-3 flex gap-2 overflow-x-auto py-1">
         {(['All', ...MUSCLES] as const).map((m) => <Chip key={m} active={muscle === m} onClick={() => setMuscle(m)}>{m}</Chip>)}
       </div>
+      <div className="mb-3 flex flex-wrap gap-2">{['All types','Calisthenics','Resistance Tube'].map(x => <Chip key={x} active={discipline === x} onClick={() => setDiscipline(x)}>{x}</Chip>)}</div>
       {!list.length && <Empty>No exercises match. Try another search or filter.</Empty>}
       <ul className={mode === 'view' ? 'grid gap-2 md:grid-cols-2 xl:grid-cols-3' : 'space-y-2'}>
         {list.map((e) => (

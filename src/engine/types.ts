@@ -9,7 +9,7 @@ export type Pattern =
   | 'squat' | 'hinge' | 'lunge' | 'push_h' | 'push_v' | 'pull_h' | 'pull_v'
   | 'elbow_flex' | 'elbow_ext' | 'shoulder_iso' | 'core' | 'conditioning' | 'mobility'
 
-export type Focus = 'full' | 'upper' | 'lower' | 'push' | 'pull' | 'legs' | 'cardio' | 'mobility'
+export type Focus = 'arms' | 'core' | 'full' | 'upper' | 'lower' | 'push' | 'pull' | 'legs' | 'cardio' | 'mobility'
 
 export interface PlannedExercise {
   exerciseId: string

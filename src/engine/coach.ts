@@ -1,5 +1,5 @@
 /** Offline, rule-based coach. Matches intents by keyword and answers from the user's own data. */
-import { exerciseById, EXERCISES } from '../data/exercises'
+import { exerciseById, TRAINING_LIBRARY } from '../data/exercises'
 import { addDays, dayLabel } from '../lib/date'
 import { nutritionReply, type NutritionState } from '../nutrition/coach'
 import type { DayMenu } from '../nutrition/types'
@@ -55,7 +55,7 @@ export function detectIntent(q: string): Intent {
 const namedExercise = (q: string, s: PlannedSession | null) => {
   const text = q.toLowerCase()
   return s?.exercises.find((p) => text.includes(exerciseById(p.exerciseId).name.toLowerCase()))?.exerciseId
-    ?? EXERCISES.find((e) => text.includes(e.name.toLowerCase()))?.id
+    ?? TRAINING_LIBRARY.find((e) => text.includes(e.name.toLowerCase()))?.id
 }
 
 const list = (s: PlannedSession) => s.exercises.map((p) => `• ${exerciseById(p.exerciseId).name}: ${p.sets} × ${p.reps}`).join('\n')
@@ -76,8 +76,8 @@ export function coachReply(question: string, state: CoachState): CoachReply {
   }
   const food = state.nutrition && nutritionReply(question, state.nutrition)
   if (food) return food
-  if (readiness?.care && readiness.suggestion === 'rest' &&['today', 'short', 'easier', 'replace'].includes(intent)) {
-    return reply(`Today I recommend rest. ${readiness.care}`)
+  if (readiness?.suggestion === 'rest' &&['today', 'short', 'easier', 'replace'].includes(intent)) {
+    return reply(`Today I recommend rest. ${readiness.care ?? readiness.reasons.join(' ')}`)
   }
   if (intent === 'progress') {
     if (!workouts.length) return reply('You haven’t logged a workout yet, so there’s no progress to show. Your first one starts the record.', [ask('What should I train today?')])

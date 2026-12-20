@@ -1,3 +1,4 @@
+import { readModes, type TrainingModes } from './modes'
 import type { LibraryExercise } from '../data/exercises'
 import { EQUIPMENT_OPTIONS } from '../data/profileDefaults'
 import type { Experience, Intensity, Profile, WorkoutLog } from '../types'
@@ -22,12 +23,14 @@ export function protectedAreas(profile: Partial<Profile>): Area[] {
 export function recentPainAreas(checkIns: CheckIn[], workouts: WorkoutLog[], today: string): Area[] {
   const fromCheckIns = checkIns.filter((c) => c.date >= addDays(today, -2) && c.date <= today).flatMap((c) => c.painAreas)
   const fromFeedback = workouts
-    .filter((w) => !w.demo && w.date >= addDays(today, -13) && w.feedback?.discomfort)
+    .filter((w) => !w.demo && w.date >= addDays(today, -13) && w.date <= today && w.feedback?.discomfort)
     .flatMap((w) => areasFromText(w.feedback!.discomfortNotes))
   return [...new Set([...fromCheckIns, ...fromFeedback])]
 }
 
 export interface Constraints {
+  training?: TrainingModes
+  venue?: Profile['location']
   equipment: Set<string>
   areas: Set<Area>
   level: Experience
@@ -52,7 +55,27 @@ export function buildConstraints(profile: Partial<Profile>, prefs: ExercisePrefs
   let maxDays = level === 'beginner' ? 4 : 6
 
   const equipment = new Set(Array.isArray(profile.availableEquipment) ? profile.availableEquipment : [])
+  const training = readModes(profile.training)
+  if (training) {
+    // Only the dedicated kit selector may grant tube capabilities.
+    for (const key of equipment) if (!EQUIPMENT_OPTIONS.some(([id]) => key === id)) equipment.delete(key)
+    if (training.modes.includes('tube') && training.selected) {
+      equipment.add('tube-' + training.selected)
+      for (const key of training.gear) equipment.add(key)
+      if (equipment.has('handles') || equipment.has('grips')) equipment.add('grip')
+      if (equipment.has('fixed') || equipment.has('door')) equipment.add('anchor')
+    }
+    if (!training.modes.some(x => x === 'home' || x === 'gym')) {
+      for (const key of ['machines','barbell','dumbbells','cables','cardio','bands']) equipment.delete(key)
+    }
+    if (training.modes.includes('tube') && profile.goal === 'bodyweight') notes.push('Your bodyweight-only goal excludes tubes. Change your goal to include resisted work.')
+    if (training.modes.includes('tube')) notes.push('Single tube only. Check fittings and rated stretch. Use built-in grips or compatible handles. Warm-up and cooldown are optional and unresisted.')
+  }
   if (profile.location === 'home') {
+    if (training) {
+      equipment.delete('cardio')
+      equipment.delete('barbell')
+    }
     equipment.delete('machines')
     equipment.delete('cables')
   }
@@ -96,7 +119,7 @@ export function buildConstraints(profile: Partial<Profile>, prefs: ExercisePrefs
   }
   if (areas.size) notes.push(`Avoiding exercises that load: ${[...areas].map((a) => a.replace('_', ' ')).join(', ')}.`)
 
-  return { equipment, areas, level, intensity, noImpact, maxDays, avoided: new Set(prefs.avoided), favorites: new Set(prefs.favorites), notes }
+  return { training, venue: profile.location, equipment, areas, level, intensity, noImpact, maxDays, avoided: new Set(prefs.avoided), favorites: new Set(prefs.favorites), notes }
 }
 
 const EQUIPMENT_LABELS = new Map<string, string>(EQUIPMENT_OPTIONS)
@@ -104,13 +127,19 @@ const EQUIPMENT_LABELS = new Map<string, string>(EQUIPMENT_OPTIONS)
 /** Every known reason this exercise conflicts with the current limits, in plain words. */
 export function restrictionReasons(e: LibraryExercise, c: Constraints): string[] {
   const out: string[] = []
+  const modes = c.training?.modes
+  if (e.equipment === 'resistance tube' && !modes?.includes('tube')) out.push('Select Resistance Tube and confirm your kit first.')
+  if (modes?.length === 1 && modes[0] === 'tube' && e.equipment !== 'resistance tube') out.push('Tube-only session.')
+  if (modes && !modes.some(x => x === 'home' || x === 'gym') && e.equipment !== 'resistance tube' && (e.equipment !== 'bodyweight' || e.pattern === 'conditioning')) out.push('Outside your selected disciplines.')
   const loaded = e.stresses.filter((a) => c.areas.has(a))
   if (loaded.length) out.push(`Loads your ${loaded.map((a) => AREA_LABELS[a].toLowerCase()).join(' and ')}, which you’re protecting.`)
   if (c.noImpact && e.impact) out.push('High impact, which is switched off for you.')
   const missing = e.needs.filter((n) => !c.equipment.has(n))
   if (missing.length) out.push(`Needs equipment that isn’t available to you: ${missing.map((n) => (EQUIPMENT_LABELS.get(n) ?? n).toLowerCase()).join(', ')}.`)
   if (LEVELS.indexOf(e.level) > LEVELS.indexOf(c.level)) out.push(`Marked ${e.level}, above your current ${c.level} setting.`)
-  if (c.avoided.has(e.id)) out.push('You asked not to have it suggested.')
+  const avoidedVariant = e.equipment === 'resistance tube' && [...c.avoided].some(id =>
+    id.replace(/-\d+$/, '') === e.id.replace(/-\d+$/, ''))
+  if (avoidedVariant || c.avoided.has(e.id)) out.push('You asked not to have it suggested.')
   return out
 }
 

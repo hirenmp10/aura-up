@@ -17,6 +17,7 @@ export function completedLog(session: Session, now: number, fallbackId: string):
   const interrupted = now - lastActive(session) > IDLE_MS
   const end = interrupted ? lastActive(session) : now
   return {
+    ...(session.exercises.some(e=>!e.sets.some(s=>s.done)) && { skippedIds:session.exercises.filter(e=>!e.sets.some(s=>s.done)).map(e=>e.exerciseId) }),
     // The session's own id, so finishing it twice can only ever produce one record.
     id: session.id ?? fallbackId,
     date: toKey(new Date(interrupted ? session.startedAt : now)),

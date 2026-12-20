@@ -45,7 +45,7 @@ export function consistency(workouts: WorkoutLog[], targetDays: number, today: s
   return Array.from({ length: weeks }, (_, i) => addDays(mondayOf(today), -7 * (weeks - 1 - i)))
     .filter((start) => start >= mondayOf(first))
     .map((weekStart) => {
-      const days = new Set(within(workouts, weekStart, addDays(weekStart, 6)).map((w) => w.date)).size
+      const days = new Set(within(workouts, weekStart, weekStart === mondayOf(today) ? today : addDays(weekStart, 6)).map((w) => w.date)).size
       return { weekStart, days, target, pct: Math.min(100, Math.round((days / target) * 100)) }
     })
 }
@@ -70,7 +70,7 @@ export function personalRecords(workouts: WorkoutLog[]): PersonalRecord[] {
   for (const w of [...workouts].filter((x) => !x.demo).sort((a, b) => a.date.localeCompare(b.date))) {
     for (const item of w.exercises) {
       const e = exerciseById(item.exerciseId)
-      if (!e) continue
+      if (!e || w.practice?.[item.exerciseId]?.assistance) continue
       const sets = item.sets.filter((s) => s.done)
       for (const s of sets) {
         if (e.measure === 'reps') {
@@ -89,7 +89,7 @@ export function exerciseTrends(workouts: WorkoutLog[]) {
   const ids = [...new Set(workouts.flatMap((w) => w.exercises.map((e) => e.exerciseId)))].filter(exerciseById)
   return ids
     .map((id) => {
-      const history = performances(workouts.map((w) => ({ ...w, demo: false })), id)
+      const history = performances(workouts.filter(w=>!w.practice?.[id]?.assistance).map((w) => ({ ...w, demo: false })), id)
       const first = history[0]?.score ?? 0
       const last = history.at(-1)?.score ?? 0
       return {
@@ -106,7 +106,7 @@ export function muscleFrequency(workouts: WorkoutLog[], today: string, days = 28
     const seen = new Set<string>()
     for (const item of w.exercises) {
       const muscle = exerciseById(item.exerciseId)?.muscle
-      if (!muscle) continue
+      if (!muscle || !item.sets.some(s => s.done)) continue
       const row = out.get(muscle) ?? { muscle, sets: 0, sessions: 0 }
       row.sets += item.sets.filter((s) => s.done).length
       if (!seen.has(muscle)) row.sessions++

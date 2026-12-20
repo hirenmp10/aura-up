@@ -45,7 +45,7 @@ export function weeklyReport(d: Data, today: string): WeeklyReport {
   for (const w of workouts) {
     for (const e of w.exercises) {
       const m = exerciseById(e.exerciseId)?.muscle
-      if (m) muscles.set(m, (muscles.get(m) ?? 0) + e.sets.filter((s) => s.done).length)
+      if (m && e.sets.some(s => s.done)) muscles.set(m, (muscles.get(m) ?? 0) + e.sets.filter((s) => s.done).length)
     }
   }
 

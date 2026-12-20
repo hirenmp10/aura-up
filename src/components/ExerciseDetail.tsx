@@ -22,6 +22,10 @@ export function ExerciseDetail({ exercise: e }: { exercise: Exercise }) {
   const option = beginnerAlternative(e.id)
   const easier = option && suggestable(option) ? option : undefined
   const extra: [string, string | undefined][] = [
+    ...(e.equipment === 'resistance tube' ? [
+      ['Setup', 'Nominal rating only. Use compatible grips and fittings. Check the required setup below before starting.'],
+      ['Progression', 'Reduce reps or use a lighter owned tube if control slips. Build smooth reps at the same setup before changing tension.'],
+    ] as [string,string][] : []),
     ['Easier option', easier && exerciseById(easier).name],
     ['Secondary muscles', e.secondaryMuscles?.join(', ')],
     ['Common mistakes', e.commonMistakes?.join(' · ')],

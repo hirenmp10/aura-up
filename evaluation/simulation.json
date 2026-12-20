@@ -1,0 +1,21 @@
+{
+  "seed": 427,
+  "users": 24,
+  "weeks": 10,
+  "generated": 720,
+  "completed": 448,
+  "partial": 115,
+  "missed": 157,
+  "rest": 960,
+  "edited": 24,
+  "deleted": 19,
+  "recommendations": 1023,
+  "byKind": {
+    "reschedule": 119,
+    "overload": 466,
+    "volume": 50,
+    "swap": 388
+  },
+  "invalid": 0,
+  "failures": []
+}

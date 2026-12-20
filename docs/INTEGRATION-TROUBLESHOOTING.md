@@ -1,0 +1,11 @@
+# Local integration status
+
+The regular preflight recognized Supabase CLI 3.6.0 after the version check was changed to read a standalone version line, ignoring update notices. Node 24.22.3 and Docker were present. Playwright 1.66.0 requires Chromium headless shell 160.0.8195.19, revision 1259. The official CDN returned HTTP 403 “Domain forbidden”. No substitute was installed as the pinned binary.
+
+A disposable diagnostic copy used the available system Chromium 156.0.8078.79. The CLI health gate on the local Auth container had a proxy-related error. This copy used the CLI ignore-health-check option followed by the suite's actual service checks. Authentication, consent, RLS and TLS checks stayed enabled. No such option was added to normal startup. Stages 1–5 in this diagnostic copy passed including the clean 13-migration check and app build. This was an intermediate build before the final UI and engine changes.
+
+Stage 6 returned Coach HTTP 503 for 180 seconds. The Edge worker failed during module graph construction loading npm:@anthropic-ai/sdk from registry.npmjs.org with “invalid peer certificate: UnknownIssuer”. A first attempt to load the existing OS trust bundle used the wrong container path. Inspecting the mounted functions path allowed a second attempt with the actual bundle path and Mozilla roots. The issuer error persisted. The local npm dependency tree does not include this SDK. The Edge import is unversioned and a frontend npm lockfile does not pin that runtime resolution. The stack was cleaned up. Stages 7–10 did not execute. No external AI request occurred.
+
+## Next diagnostic
+
+Use a machine with authorized access to the official Playwright CDN and npm registry. Restore locked frontend dependencies, install the matching Playwright browser, check the proxy chain with the network administrator and provision the approved CA through supported Edge runtime configuration. Verify the exact SDK release and its dependencies before pinning and caching them in a separate reviewed change. Run npm run integration:preflight and then npm run integration only with disposable local data and the existing stub. Keep certificate validation enabled. A passing stub suite still leaves hosted sign-in, consent records, model access, response quality and real cost unverified.

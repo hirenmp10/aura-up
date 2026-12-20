@@ -8,6 +8,7 @@ export type Muscle = 'Chest' | 'Back' | 'Legs' | 'Shoulders' | 'Arms' | 'Core' |
 export type Meal = 'Breakfast' | 'Lunch' | 'Snack' | 'Dinner'
 
 export interface Profile {
+  training?: import('./engine/modes').TrainingModes
   name: string
   age: number
   sex: Sex
@@ -90,7 +91,7 @@ export interface Exercise {
   id: string
   name: string
   muscle: Muscle
-  equipment: Equipment
+  equipment: Equipment | 'resistance tube'
   level: Experience
   /** unit of the "reps" field */
   measure: 'reps' | 'sec' | 'min'
@@ -130,7 +131,15 @@ export interface Session {
   startedAt: number
   exercises: SessionExercise[]
 }
+export const feelings = ['Too easy','Comfortable','Challenging','Too difficult','Could not finish'] as const
+export interface PracticeNote {
+  feeling?: typeof feelings[number]
+  control?: 'Controlled' | 'Unsteady'
+  assistance?: 'Band' | 'Machine' | 'Partner' | 'Other'
+}
 export interface WorkoutLog {
+  practice?: Record<string,PracticeNote>
+  skippedIds?: string[]
   id: string
   date: string
   name: string

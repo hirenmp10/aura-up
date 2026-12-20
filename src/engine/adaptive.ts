@@ -41,6 +41,10 @@ export function overloadFor(input: TrainingInput, exerciseId: string): Draft | n
   const c = constraintsFor(input)
   if (e.custom && !isAllowed(e, c)) return null
   if (c.areas.size && e.stresses.some((a) => c.areas.has(a))) return null
+  if ([prev,last].some(p => {
+    const note = p.workout.practice?.[exerciseId]
+    return note?.assistance || note?.control === 'Unsteady' || note?.feeling === 'Too difficult' || note?.feeling === 'Could not finish'
+  })) return null
   if (!easyAndPainFree(prev.workout) || !easyAndPainFree(last.workout)) return null
   if (prev.weight !== last.weight || e.measure === 'min') return null
   const target = e.measure === 'sec' ? 30 : scheme(input.profile.goal, c).reps
@@ -116,8 +120,8 @@ export function recommendations(input: TrainingInput, plan: WeekPlan | undefined
 
   const exerciseIds = [...new Set(workouts.slice(-6).flatMap((w) => w.exercises.map((e) => e.exerciseId)))].filter(exerciseById)
   for (const id of exerciseIds) {
-    // No load advice for your own exercise unless its details pass the limit checks.
-    if (isCustomId(id) && !isAllowed(exerciseById(id), c)) continue
+    // A previous kit or temporary session is not permission to suggest it again.
+    if ((c.training || id.startsWith('tube-') || isCustomId(id)) && !isAllowed(exerciseById(id), c)) continue
     const down = deloadFor(input, id)
     if (down) out.push(down)
     else if (!tired) {
@@ -157,7 +161,6 @@ export function applyAdjustment(plan: WeekPlan, a: Adjustment, input: TrainingIn
     if (!a.toDate) return updateDay(plan, a.fromDate, { skipped: true })
     return moveProblem(plan, a.fromDate, a.toDate, input.workouts, input.today) ? plan : moveSession(plan, a.fromDate, a.toDate)
   }
-  const c = constraintsFor(input)
   return {
     ...plan,
     days: plan.days.map((day) => {
@@ -168,7 +171,7 @@ export function applyAdjustment(plan: WeekPlan, a: Adjustment, input: TrainingIn
       } else if ((a.kind === 'overload' || a.kind === 'deload') && a.exerciseId) {
         s = { ...s, exercises: s.exercises.map((p) => (p.exerciseId === a.exerciseId ? { ...p, weightKg: a.weightKg ?? p.weightKg, reps: a.reps ?? p.reps } : p)) }
       } else if (a.kind === 'swap' && a.exerciseId && a.replacementId) {
-        s = swapExercise(s, a.exerciseId, a.replacementId, input, c)
+        s = swapExercise(s, a.exerciseId, a.replacementId, input, constraintsFor(input, day.date))
       }
       return { ...day, session: s }
     }),

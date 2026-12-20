@@ -44,6 +44,7 @@ export default function Home() {
         </Link>
       </header>
       <DemoBanner />
+      <Link to="/workouts" className="mb-4 inline-block text-sm font-bold text-lime">Change training mode for today →</Link>
 
       <div className="grid gap-4 lg:grid-cols-12">
         <Card className="lg:col-span-5">

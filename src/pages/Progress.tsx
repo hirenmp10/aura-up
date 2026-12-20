@@ -2,6 +2,7 @@ import { motion } from 'framer-motion'
 import { Award, ChevronDown, Lock, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Practice } from '../components/Practice'
 import { ProgressInsights } from '../components/training/ProgressInsights'
 import { WeeklyReportCard } from '../components/training/WeeklyReportCard'
 import { Button, Card, DemoBanner, DemoTag, Empty, NumberInput, PageHeader, ProgressBar, SectionTitle, Segmented, cx, inputClass } from '../components/ui'
@@ -33,7 +34,7 @@ export default function Progress() {
         ))}
       </div>
       <div className="mb-4 max-w-md"><Segmented id="ptab" options={TABS} value={tab} onChange={setTab} /></div>
-      {tab === 'insights' ? <div className="space-y-4"><WeeklyReportCard /><ProgressInsights /></div> : tab === 'weight' ? <Weight /> : tab === 'workouts' ? <History /> : <Awards />}
+      {tab === 'insights' ? <div className="space-y-4"><WeeklyReportCard /><Practice /><ProgressInsights /></div> : tab === 'weight' ? <Weight /> : tab === 'workouts' ? <History /> : <Awards />}
     </>
   )
 }
