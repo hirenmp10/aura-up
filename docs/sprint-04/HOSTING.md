@@ -6,7 +6,7 @@ Sources were read on 2026-12-20:
 - Supabase pricing, custom SMTP and Auth Hooks docs;
 - Cloudflare Pages limits, "Serving Pages" and Direct Upload docs.
 
-Email-provider free tiers come from third-party pricing summaries; check them on the provider's own site.
+Brevo's SMTP, sender and pricing pages (help.brevo.com, brevo.com/pricing) were read on 2026-12-20. Resend's limits come from third-party summaries; check them on resend.com before choosing it.
 
 ## Recommended setup: $0 a month
 
@@ -33,13 +33,42 @@ Rejected options:
 
 | Option | What you need | Cost | Note |
 | --- | --- | --- | --- |
-| A. **Brevo** SMTP, sender = an address you own | Brevo account; verify the sender address | Free (about 300 emails a day) | Easiest. Mail from a Gmail address sent through Brevo may land in spam; tell friends to check. |
+| A. **Brevo** SMTP (recommended to start) | Brevo account; verify one sender address with the 6-digit code Brevo emails to it | Free plan, no card needed (Brevo advertises 300 emails a day) | Easiest. A Gmail or other free-mail sender can't be domain-authenticated, so some mail may land in spam; tell friends to check. |
 | B. **Resend** SMTP with your own domain | A domain you own + DNS records | Free (about 100 a day); a domain costs about $10 a year | Best deliverability. Buying a domain is a spending decision. |
 | C. No SMTP; switch email confirmation off | Nothing | Free | Only allowlisted emails can sign up, but no one proves they own the address, and password-reset emails won't arrive. Supabase advises against this. Not done unless you ask. |
 
+#### Brevo details (option A)
+
+| Setting | Value | Where |
+| --- | --- | --- |
+| `SMTP_HOST` | `smtp-relay.brevo.com` | fixed |
+| `SMTP_PORT` | `587` (465 and 2525 also work) | fixed |
+| `SMTP_USER` | The login shown on Brevo's SMTP page (your account email or an `…@smtp-brevo.com` address) | Brevo → Settings → SMTP & API → SMTP |
+| `SMTP_PASS` | An **SMTP key**, not an API key | Brevo → Settings → SMTP & API → SMTP keys → Generate |
+| `SMTP_ADMIN_EMAIL` | The verified sender address | Brevo → Settings → Senders, Domains, IPs → Senders |
+
+The key goes straight into the GitHub `hosted` environment; it never passes through chat or the repository.
+
+## How the deploy workflow can run without touching `main`
+
+GitHub only offers the **Run workflow** button (`workflow_dispatch`) for workflows that are on the default branch, and `main` is not to be changed without your approval. So the workflow has a second trigger:
+
+| Trigger | What runs | Needs `main` changed? |
+| --- | --- | --- |
+| Push to the branch `deploy/hosted` | **Dry run**, always, unless the newest commit message contains `[deploy]`, `[deploy everything]`, `[deploy backend]` or `[deploy frontend]` | No |
+| Run workflow button | Dry run unless you untick it | Yes: the file must be on `main` first (later, with your approval) |
+
+No other branch, pull request or schedule starts it, so nothing deploys by accident. The `plan` job writes what it decided (target, dry run or real) to the run summary before anything else runs.
+
+Two GitHub settings, made once and only with your approval, make a real run impossible without you:
+1. **Settings → Environments → hosted → Required reviewers**: you. Every run (dry or real) pauses until you click Approve.
+2. **Deployment branches and tags**: only `deploy/hosted` (and later `main`). A workflow on any other branch can't read the secrets.
+
+Nothing reaches the `hosted` secrets until both exist and you have pasted the secrets.
+
 ## What the deploy workflow does
 
-The workflow is `.github/workflows/deploy-hosted.yml`: **manual only, dry run by default.**
+The workflow is `.github/workflows/deploy-hosted.yml`: **dry run by default.**
 
 | Job | Dry run (default) | Real run |
 | --- | --- | --- |
@@ -75,11 +104,11 @@ Variables are not secret and are visible in the repository settings. Secrets are
 | `CLOUDFLARE_ACCOUNT_ID` | secret | Cloudflare dashboard → Account ID | app |
 | `FRIEND_EMAILS` | secret | Friends' emails, separated by commas or new lines | allowlist |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL` | secrets | From Brevo or Resend | email |
-| `SMTP_SENDER_NAME`, `FRIENDS_ONLY` | variables (optional) | `Aura-Up`; `false` turns the allowlist hook off (not recommended) | |
+| `SMTP_SENDER_NAME`, `FRIENDS_ONLY` | variables (optional) | `Aura-Up`; `false` turns the allowlist hook off (not recommended). While it is on, the sign-up screen also says the app is invite-only. | |
 | `AI_ENABLED`, `AI_PROVIDER`, `AI_MODEL`, `AI_PER_DAY`, … | variables (optional) | See `AI-PROVIDERS.md`. Leave `AI_ENABLED` unset to keep the Coach offline. | AI |
 | `AI_API_KEY` | secret (optional) | Provider key | AI |
 
-Recommended protection: under **Settings → Environments → hosted**, add yourself as a required reviewer. Every run then waits for your click.
+Recommended protection: see "How the deploy workflow can run without touching `main`" above.
 
 ## Your steps (logins and credentials only)
 
@@ -87,8 +116,8 @@ Recommended protection: under **Settings → Environments → hosted**, add your
 2. **Cloudflare**: sign up (free) and create the Pages API token.
 3. **Email**: choose A, B or C above and create the account.
 4. **GitHub**: in the `hosted` environment, paste the secrets above. You paste them; they never go through this chat. I can create the environment and set the non-secret **variables** through the GitHub API once you approve that.
-5. Tell me to run the workflow as a **dry run**. I'll read the log and report.
-6. After you approve, run it for real. The app is then at `APP_URL`. Add friends to `FRIEND_EMAILS` and rerun with target `backend`.
+5. Approve me creating the `deploy/hosted` branch. Pushing it starts a **dry run**; you click Approve on the run, and I read the log and report.
+6. After you approve the real run, I push a commit marked `[deploy]` to `deploy/hosted`; you click Approve again. The app is then at `APP_URL`. To add friends, update `FRIEND_EMAILS` and approve a `[deploy backend]` run.
 
 ## Operating notes
 
@@ -96,8 +125,8 @@ Recommended protection: under **Settings → Environments → hosted**, add your
 - **Backups**: the Free plan has none. Each user can download their own data with the app’s “Export my data” button (photos are not included). Weekly `supabase db dump` backups to a private place are a possible next step; they would need your storage choice.
 - **Removing a friend**: Dashboard → Table Editor → `signup_allowlist` → delete the row. That stops new sign-ups. To remove their existing account, use Authentication → Users → delete; the app's `account` function also lets users delete their own account.
 - **Guests**: "Continue as guest" keeps data only on that phone and never reaches the server or the AI.
-- **Updating the app**: rerun the workflow with target `frontend` (or `everything`).
-- **Kill switch for AI**: set `AI_ENABLED` to `false` and rerun with target `backend`.
+- **Updating the app**: a `[deploy frontend]` (or `[deploy]`) commit on `deploy/hosted`, approved by you.
+- **Kill switch for AI**: set `AI_ENABLED` to `false` and approve a `[deploy backend]` run.
 
 ## Tested here (local stack, synthetic data)
 
@@ -109,6 +138,7 @@ Recommended protection: under **Settings → Environments → hosted**, add your
 | Hook off (local default): sign-up open as before | 200 |
 | Unit tests: hook, allowlist parser (no echo of bad entries), add-only SQL, Auth-settings plan (no secret in output, SMTP never replaced, confirmation untouched) | `tests/signup-allowlist.test.ts`, `tests/hosted-auth-config.test.ts` |
 | Workflow syntax | actionlint 1.7.7: no findings |
+| Push-trigger decision (`plan` job) with 8 sample commit messages: plain, `[deploy]`, `[deploy backend]`, `[deploy frontend]`, `[deploy everything]`, unknown marker, marker in body, empty | All matched the table above |
 | Preflight guard with synthetic values: publishable key ok; `sb_secret_` and service_role JWT refused; http `APP_URL` refused; missing Cloudflare secrets refused | Passed |
 | Function-secrets step: empty values skipped, names only in output, file mode 600 | Passed |
 | Real Supabase Management API, Cloudflare upload, real SMTP | **Not run**: needs your accounts and approval |

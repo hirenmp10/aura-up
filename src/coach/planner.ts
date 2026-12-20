@@ -31,6 +31,16 @@ const REVIEW = /review|difficult|too hard|couldn['’]?t finish|flagged|final tw
 const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`)
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
+/** Best completed set of one exercise in each workout that has one, oldest first: heaviest, then most reps. */
+function bestSets(id: string, logs: WorkoutLog[]) {
+  return logs.flatMap((w) => {
+    const sets = w.exercises.filter((e) => e.exerciseId === id).flatMap((e) => e.sets.filter((x) => x.done && x.reps > 0))
+    if (!sets.length) return []
+    const top = sets.reduce((a, b) => (b.weight > a.weight || (b.weight === a.weight && b.reps > a.reps) ? b : a))
+    return [top.weight > 0 ? `${+top.weight.toFixed(2)} kg × ${top.reps}` : `${top.reps} reps`]
+  })
+}
+
 function sessionSummary(w: WorkoutLog) {
   const volume = Math.round(workoutVolume(w))
   const names = [...new Set(w.exercises.filter((e) => e.sets.some((s) => s.done)).map((e) => exerciseById(e.exerciseId)?.name ?? 'Unknown'))]
@@ -69,7 +79,7 @@ function neglected(workouts: WorkoutLog[], today: string): { focus: Focus; evide
 const CARRY = ['minutes', 'venue', 'modes', 'pounds', 'easier', 'harder', 'tired', 'focus', 'beast', 'onlyKit', 'basedOnHistory'] as const
 const hasSlots = (u: Understanding) => CARRY.some((k) => u[k] !== undefined)
 /** Turns that ask about something else end a refinement chain. */
-const otherIntent = (u: Understanding) => !!(u.compareLast || u.improving || u.replaceLast || u.dislikes || u.days || u.quitGym || u.skill || u.tomorrow || u.explain)
+const otherIntent = (u: Understanding) => !!(u.compareLast || u.improving || u.replaceLast || u.dislikes || u.days || u.quitGym || u.skill || u.tomorrow || u.explain || u.setModes || u.progressOf)
 const REFINES = /^(?:ok(?:ay)?|and|but|actually|also|now|then|instead|make it|can you make it|maybe|what about|how about)\b|\b(?:though|instead|too)\W*$/
 const FRESH = /\b(?:give me|make me|build me|create|design|suggest|plan me|i want|i need|can i get)\b[^.]{0,30}\b(?:workout|session|routine)\b/
 
@@ -141,12 +151,25 @@ export function planReply(question: string, state: CoachState, history: ChatTurn
       fresh.slice(0, 3).map((exerciseId) => ({ type: 'avoid_exercise', exerciseId }) as AiAction))
   }
 
+  // A lasting change of disciplines ("calisthenics only from now on", "add tubes to my weekly plan").
+  if (u.setModes && u.modes?.length) {
+    const current: Mode[] = kit?.modes ?? (input.profile.location === 'gym' ? ['gym'] : input.profile.location === 'home' ? ['home'] : ['gym', 'home'])
+    const wanted = new Set<Mode>(u.setModes === 'only' ? u.modes : [...current, ...u.modes])
+    const modes = MODE_ORDER.filter((m) => wanted.has(m))
+    if (modes.length === current.length && modes.every((m) => current.includes(m))) return reply('set_modes', `Your weekly plan already uses ${list(modes.map((m) => labels[m]))}.`)
+    return reply('set_modes',
+      `That’s a lasting change, not just today. I can switch your weekly plan to ${list(modes.map((m) => labels[m]))}, so future sessions are built from ${modes.length > 1 ? 'those' : 'that'}. Your workout history stays as it is.`,
+      [{ type: 'set_modes', modes }])
+  }
+
   if (u.days && !u.minutes) {
     if (u.days === input.profile.trainingDays.length) return reply('days', `Your plan already has ${u.days} training days a week.`)
     return reply('days', `I can rebuild this week’s plan around ${u.days} training days. Edited or completed days stay as they are.`, [{ type: 'set_days', days: u.days }])
   }
 
-  if (u.replaceLast && !REVIEW.test(lastUser) && !REVIEW.test(question)) {
+  // "Sub out the final two moves" is about today; "the final two were too hard yesterday" is a review.
+  const aboutReview = REVIEW.test(question.replace(/\b(?:last|final) (?:one|two|three|\d)(?: exercises?| moves?)?\b/gi, ''))
+  if (u.replaceLast && !REVIEW.test(lastUser) && !aboutReview) {
     if (!session?.exercises.length) return reply('replace_last', 'There’s no workout planned for today. Which session should I change?')
     const n = Math.min(u.replaceLast, session.exercises.length)
     const names = session.exercises.slice(-n).map((p) => exerciseById(p.exerciseId).name)
@@ -158,18 +181,23 @@ export function planReply(question: string, state: CoachState, history: ChatTurn
     if (!recent.length) return reply('compare', 'There are no completed workouts recorded yet, so there’s nothing to compare.')
     const lines = recent.map(sessionSummary)
     const shared = [...new Set(recent.flatMap((w) => w.exercises.map((e) => e.exerciseId)))].filter((id) => recent.filter((w) => w.exercises.some((e) => e.exerciseId === id && e.sets.some((s) => s.done))).length >= 2)
-    const moves = shared.slice(0, 3).map((id) => {
-      // Best completed set per session: heaviest, then most reps.
-      const best = recent.flatMap((w) => {
-        const sets = w.exercises.filter((e) => e.exerciseId === id).flatMap((e) => e.sets.filter((x) => x.done && x.reps > 0))
-        if (!sets.length) return []
-        const top = sets.reduce((a, b) => (b.weight > a.weight || (b.weight === a.weight && b.reps > a.reps) ? b : a))
-        return [top.weight > 0 ? `${+top.weight.toFixed(2)} kg × ${top.reps}` : `${top.reps} reps`]
-      })
-      return `${exerciseById(id).name}: ${best.join(' → ')}`
-    })
+    const moves = shared.slice(0, 3).map((id) => `${exerciseById(id).name}: ${bestSets(id, recent).join(' → ')}`)
     const caveat = recent.length < u.compareLast ? `Only ${plural(recent.length, 'completed workout')} recorded. ` : ''
     return reply('compare', [`${caveat}Your last ${plural(recent.length, 'workout')}, oldest first:`, ...lines, ...(moves.length ? ['Same exercises, best set each time:', ...moves] : ['They share no exercise, so sets and volume aren’t directly comparable.'])].join('\n'))
+  }
+
+  // "Did my squat go up?": one exercise's logged sets, not a general verdict.
+  if (u.progressOf?.length) {
+    const lines = u.progressOf.slice(0, 2).map((id) => {
+      const name = exerciseById(id).name
+      const best = bestSets(id, logs)
+      if (!best.length) return `${name}: no completed sets logged yet, so there’s nothing to compare.`
+      const trend = exerciseTrends(logs).find((t) => t.exerciseId === id)
+      const change = trend?.changePct ?? null
+      const verdict = change === null ? `${plural(best.length, 'logged session')}; I need three to call a trend` : change > 0 ? `up ${change}%` : change < 0 ? `down ${-change}%` : 'no change'
+      return `${name}: ${verdict} (best set each session: ${best.slice(-5).join(' → ')}).`
+    })
+    return reply('progress', [...lines, 'This compares your best logged sets; it can’t judge technique or how a set felt.'].join('\n'))
   }
 
   if (u.improving) {
@@ -218,8 +246,11 @@ export function planReply(question: string, state: CoachState, history: ChatTurn
 
   // A one-off session shaped by today's constraints.
   const changesToday = u.venue || u.pounds || u.beast || u.modes?.length || u.basedOnHistory || (u.tired && u.wantsWorkout) || (u.focus && u.wantsWorkout && u.focus !== session?.focus)
-  if (u.tomorrow && (u.wantsWorkout || u.venue)) {
-    return reply('tomorrow', 'That’s about tomorrow, so I’ve left today’s plan alone. Ask me tomorrow and I’ll build the session around what you have then. To keep it in mind until then, say “Remember …”.')
+  // "This weekend" on a Saturday or Sunday means today.
+  const weekendNow = /^(this|on the|at the|over the) weekend$/.test(u.when ?? '') && [0, 6].includes(new Date(`${today}T12:00:00`).getDay())
+  if (u.tomorrow && !weekendNow && (u.wantsWorkout || u.venue)) {
+    const when = u.when ?? 'tomorrow'
+    return reply('tomorrow', `That’s about ${when}, so I’ve left today’s plan alone. Ask me ${when === 'tomorrow' ? 'tomorrow' : 'on the day'} and I’ll build the session around what you have then. To keep it in mind until then, say “Remember …”.`)
   }
   // Recovery requests keep their dedicated recovery session.
   if (u.wantsWorkout && changesToday && u.focus !== 'mobility') {

@@ -20,7 +20,8 @@ if (!process.env.SKIP_BUILD) {
   const b = spawnSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['vite', 'build', '--logLevel', 'error'], { stdio: 'inherit', env })
   if (b.status !== 0) process.exit(b.status ?? 1)
 }
-const server = spawn(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { env, stdio: 'ignore' })
+// Run Vite's own entry point with node, not through npx: killing npx would leave the preview server running.
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { env, stdio: 'ignore' })
 const stop = () => server.kill()
 process.on('exit', stop)
 
