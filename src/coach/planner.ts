@@ -164,6 +164,9 @@ export function planReply(question: string, state: CoachState, history: ChatTurn
 
   // A one-off session shaped by today's constraints.
   const changesToday = u.venue || u.pounds || u.beast || u.modes?.length || u.basedOnHistory || (u.tired && u.wantsWorkout) || (u.focus && u.wantsWorkout && u.focus !== session?.focus)
+  if (u.tomorrow && (u.wantsWorkout || u.venue)) {
+    return reply('tomorrow', 'That’s about tomorrow, so I’ve left today’s plan alone. Ask me tomorrow and I’ll build the session around what you have then. To keep it in mind until then, say “Remember …”.')
+  }
   // Recovery requests keep their dedicated recovery session.
   if (u.wantsWorkout && changesToday && u.focus !== 'mobility') {
     const modes = todaysModes(u, kit)

@@ -33,6 +33,8 @@ export interface Understanding {
   focus?: Focus
   /** replace the last N exercises of today's plan */
   replaceLast?: number
+  /** the request is about tomorrow, not today */
+  tomorrow?: boolean
   /** exercises the user said they dislike */
   dislikes?: string[]
   skill?: 'pullup' | 'pushup'
@@ -145,6 +147,8 @@ export function understand(question: string): Understanding {
   else if (permanent) u.scope = 'permanent'
   else if (has(/\bthis week\b/)) u.scope = 'week'
   else if (has(/\b(today|tonight|right now|this (morning|evening|afternoon)|tomorrow)\b/) || noGym) u.scope = 'today'
+  // A constraint about tomorrow must not rewrite today's session.
+  if (has(/\btomorrow\b/) && !has(/\b(today|tonight|right now)\b/)) u.tomorrow = true
 
   // Disciplines.
   const modes = new Set<Mode>()
@@ -159,11 +163,12 @@ export function understand(question: string): Understanding {
   if (has(/\b(tired|exhausted|knackered|wiped|low energy|slept badly|sore)\b/)) u.tired = true
   for (const [r, focus] of FOCUS_WORDS) if (r.test(text)) { u.focus = focus; break }
 
-  const last = text.match(/\breplace (?:the )?last (one|two|three|\d)(?: exercises?| moves?| ones?)?\b/) ?? text.match(/\bswap (?:out )?(?:the )?last (one|two|three|\d)\b/)
+  const verb = '(?:replace|swap(?: out)?|change|switch(?: out)?|substitute|sub out)'
+  const last = text.match(new RegExp(`\\b${verb} (?:the )?(?:last|final) (one|two|three|\\d)(?: exercises?| moves?| ones?)?\\b`))
   if (last) u.replaceLast = Math.min(3, num(last[1]))
-  else if (has(/\breplace (?:the )?last (exercise|one|move)\b/)) u.replaceLast = 1
+  else if (text.match(new RegExp(`\\b${verb} (?:out )?(?:the )?(?:last|final) (?:exercise|one|move)\\b`))) u.replaceLast = 1
 
-  const dislike = text.match(/\b(?:i )?(?:dislike|hate|can't stand|don't like|do not like|never want to do|no more)\s+([a-z -]{3,60})/)
+  const dislike = text.match(/\b(?:i )?(?:dislike|hate|can't stand|don't like|do not like|never want to do|no more|never give me|stop giving me)\s+([a-z -]{3,60})/)
   if (dislike) {
     const ids = mentionedExercises(dislike[1])
     if (ids.length) u.dislikes = ids
@@ -174,6 +179,7 @@ export function understand(question: string): Understanding {
   else if (has(/\b(first|a|one|full) (proper )?push-?ups?\b/) && has(/\b(achieve|get|do|want|goal|learn|able)\b/)) u.skill = 'pushup'
 
   const compare = text.match(/\bcompare (?:my )?(?:last|previous|recent) (two|three|four|five|\d)\b/)
+    ?? (has(/\bcompare\b/) ? text.match(/\b(?:last|previous|recent) (two|three|four|five|\d) (?:workouts?|sessions?)\b/) : null)
   if (compare) u.compareLast = Math.min(5, Math.max(2, num(compare[1])))
   if (has(/\b(am i|are we|have i been|is it|i'm not|am i even) (actually |really |even )?(improving|progressing|getting (stronger|better|fitter))\b/) || has(/\bany (progress|improvement)\b/)) u.improving = true
   if (has(/^(can you |could you )?(explain|tell me) why\b|^why\??$|\bexplain (why|that|this|the reasons?)\b|\bwhy (this|that|these)\b/)) u.explain = true

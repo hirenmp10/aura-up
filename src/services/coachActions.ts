@@ -139,8 +139,12 @@ export function propose(action: AiAction, d: Data, today: string): ProposalResul
       if (modes && action.venue) profile.location = action.venue === 'gym' ? 'gym' : 'home'
       const temp = { ...input, profile }
       const limits = constraintsFor(temp, today)
-      let session = generateSession(temp, { id: `${today}.coach`, focus: action.focus, minutes: action.minutes, constraints: limits })
-      if (action.easier) session = makeEasier(session)
+      // Easing removes sets, so an eased session starts a little longer and is trimmed back to the time asked for.
+      let session = generateSession(temp, { id: `${today}.coach`, focus: action.focus, minutes: action.easier ? Math.min(120, Math.round(action.minutes * 1.4)) : action.minutes, constraints: limits })
+      if (action.easier) {
+        session = makeEasier(session)
+        if (session.minutes > action.minutes) session = shorten(session, action.minutes)
+      }
       const kind = modes && modes.length > 1 && modes.some((m) => m !== 'gym' && m !== 'home') ? 'Beast Mode' : modes?.length ? modes.map((m) => labels[m]).join(' + ') : null
       const where = action.venue === 'home' ? 'Home' : action.venue === 'gym' ? 'Gym' : null
       const title = [where, kind && kind !== where ? kind : null, FOCUS_TITLES[action.focus], action.pounds ? `${action.pounds} lb tube` : null].filter(Boolean).join(' · ')
