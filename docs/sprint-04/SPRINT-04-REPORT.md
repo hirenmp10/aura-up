@@ -1,6 +1,6 @@
 # Sprint 04 report: Windows verification, setup hardening, AI adapter, hosting prep, app walkthrough
 
-Branch `claude/sprint-04-setup`, on top of `aa4dd3e`. These changes are committed locally but not pushed.
+Branch `claude/sprint-04-setup`, on top of `aa4dd3e`. Pushed with your approval; the branch is not merged.
 
 No deploys, no merges, no paid requests and no changes to hosted services. Only synthetic data was used.
 
@@ -8,7 +8,7 @@ No deploys, no merges, no paid requests and no changes to hosted services. Only 
 
 | Task | State | Evidence |
 | --- | --- | --- |
-| 1. Windows verification | **Workflow ready, not run** (needs a push and your go-ahead) | `.github/workflows/setup-verification.yml`; actionlint clean; every step replayed in this Linux container |
+| 1. Windows verification | **Passed on GitHub's Windows and Linux runners** | [Run 50655681641](https://github.com/hirenmp10/aura-up/actions/runs/50655681641): both jobs green |
 | 2. Setup hardening | **Done, verified on Linux with the real Docker stack** | Harness: 30/30 checks pass (PowerShell 7, path with spaces); real stack: 14/14 migrations, data kept across restarts |
 | 3. Hosting (free tier, friends only) | **Prepared, not deployed** | `HOSTING.md`, `deploy-hosted.yml` (manual, dry run by default), migration 14 tested against the real Supabase Auth locally |
 | 4. Real AI | **Adapter done; no live provider called** | `AI-PROVIDERS.md`; 7 unit tests; end to end through the real gateway to a labelled synthetic stub |
@@ -46,7 +46,27 @@ The harness, `scripts/windows/test-setup.ps1`, covers:
 - a repeat run, which must reuse the app and leave the settings unchanged;
 - a settings change, which must restart the stack and keep the user.
 
-**Not yet proven:** a real Windows run, Docker Desktop, and Windows PowerShell 5.1. These need the workflow run.
+**Results on Windows** ([run 50655681641](https://github.com/hirenmp10/aura-up/actions/runs/50655681641), windows-2025):
+- 484/484 tests pass;
+- the type check and the build pass;
+- the checkout path contains spaces, and files have Windows (CRLF) line endings;
+- `node_modules` links are junctions, so no symlink permission is needed;
+- the setup harness passes 31/31 under Windows PowerShell 5.1.26100 and 31/31 under PowerShell 7.6;
+- `npm.cmd run setup -- -CheckOnly` and `-NoStart` behave as expected;
+- `Setup Aura-Up.cmd` works.
+
+**Results on Linux**, with the real Docker stack:
+- all 14 migrations applied;
+- the backend was ready before the app started;
+- a repeat run reused the app and left the settings files unchanged;
+- changing the settings restarted the stack and kept the test user.
+
+The first three runs found three Windows-only bugs. All are fixed on this branch:
+1. **Windows PowerShell 5.1 stopped the setup script whenever `git` printed a warning.** Here the warning was a missing commit in a shallow clone, and the script ended before its summary. This affects users, not just CI. Commands such as `git`, `npm` and the Supabase CLI now run in a mode where warnings don't stop the script; their exit codes decide success.
+2. **On Windows, the test build kept the squat video it should remove.** GitHub's temp folder has a short 8.3 name, so two paths to the same file didn't match. Fixed by resolving both paths in full before comparing.
+3. **The workflow called `npm` instead of `npm.cmd`.** Inside PowerShell, plain `npm` drops the `--`, so the script never received `-CheckOnly`. The docs already used `npm.cmd`.
+
+**Still not covered:** Docker Desktop on a real PC. GitHub's Windows runners cannot run Linux containers, so the Windows job only checks that setup reports this clearly.
 
 ## 2. Setup script
 
@@ -113,7 +133,5 @@ The walkthrough ran against the local stack in a 390×844 phone viewport. All st
 
 | Needed | Why |
 | --- | --- |
-| Approval to **push** `claude/sprint-04-setup` | So the workflows exist on GitHub |
-| Approval to **run** "Setup verification (Windows + Linux)" | The only way to prove Windows without your PC (free: the repository is public) |
 | Supabase project + access token; Cloudflare account + Pages token; an email sender (Brevo, Resend or none: your choice) | Hosting; only you can log in and create credentials |
 | Your choice of AI provider, and its key (pasted by you into GitHub or Supabase secrets, never chat) | Live AI; Groq is free, Anthropic is paid |
