@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Practice } from '../components/Practice'
 import { TubeJourney } from '../components/TubeJourney'
+import { SkillJourney } from '../components/SkillJourney'
 import { ProgressInsights } from '../components/training/ProgressInsights'
 import { WeeklyReportCard } from '../components/training/WeeklyReportCard'
 import { Button, Card, DemoBanner, DemoTag, Empty, NumberInput, PageHeader, ProgressBar, SectionTitle, Segmented, cx, inputClass } from '../components/ui'
@@ -43,7 +44,7 @@ export default function Progress() {
         ))}
       </div>
       <div className="mb-4 max-w-md"><Segmented id="ptab" options={TABS} value={tab} onChange={setTab} /></div>
-      {tab === 'insights' ? <div className="space-y-4"><WeeklyReportCard /><Practice /><TubeJourney /><ProgressInsights /></div> : tab === 'weight' ? <Weight /> : tab === 'workouts' ? <History /> : <Awards />}
+      {tab === 'insights' ? <div className="space-y-4"><WeeklyReportCard /><SkillJourney /><Practice /><TubeJourney /><ProgressInsights /></div> : tab === 'weight' ? <Weight /> : tab === 'workouts' ? <History /> : <Awards />}
     </>
   )
 }
