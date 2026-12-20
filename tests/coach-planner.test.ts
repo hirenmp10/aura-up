@@ -217,6 +217,16 @@ describe('AI explains, the app decides', () => {
     expect(reply.proposals.every((p) => parseAction(p))).toBe(true)
   })
 
+  it('passes general questions to the model untouched (the integration Stop stage relies on this)', async () => {
+    const d = hybrid({ aiConsent: true, coach: { ...initial.coach, consentVersion: 1 } })
+    for (const q of ['tell me about foam rolling for beginners', 'tell me about stretching routines']) {
+      expect(planReply(q, state(d))).toBeNull()
+      const provider = { complete: async () => ({ version: 1, text: 'Synthetic stub answer.', actions: [] }) }
+      const reply = await askCoach(q, state(d), { consent: true, provider, context: ctx(d, q), history: [] })
+      expect([reply.source, reply.text, reply.proposals]).toEqual(['ai', 'Synthetic stub answer.', []])
+    }
+  })
+
   it('keeps the calculated comparison when the model only adds words', async () => {
     const d = hybrid({ workouts: [log('a', '2026-02-20', 8), log('b', '2026-02-24', 9)] })
     const provider = { complete: async () => ({ version: 1, text: 'Steady progress.', actions: [] }) }
