@@ -80,7 +80,7 @@ async function signUp(page, email) {
 async function onboard(page, name) {
   await page.getByRole('button', { name: 'Get started' }).click()
   await page.locator('input[type=text], input:not([type])').first().fill(name)
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await page.getByRole('button', { name: 'Start training' }).click()
   await page.getByText(GREETING).first().waitFor()
 }

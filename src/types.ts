@@ -15,6 +15,8 @@ export interface Profile {
   heightCm: number
   weightKg: number
   goal: Goal
+  /** what the user chose (see data/goals); `goal` is the engine's reading of the primary one */
+  goals?: { primary: import('./data/goals').GoalChoice; secondary: import('./data/goals').GoalChoice[] }
   experience: Experience
   diet: Diet
   equipment: Equipment

@@ -1,8 +1,9 @@
-import { Dumbbell, Flame, HeartPulse, PersonStanding, Scale, StretchHorizontal, Weight } from 'lucide-react'
+import { Dumbbell, Flame, HeartPulse, PersonStanding, Repeat, Scale, StretchHorizontal, Weight } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { choosePrimary, GOAL_CHOICES, GOAL_INFO, primaryGoal, secondaryGoals, toggleSecondary, type GoalChoice } from '../data/goals'
 import { EQUIPMENT_OPTIONS, equipmentLevel } from '../data/profileDefaults'
 import { fromUnit, toUnit } from '../lib/calc'
-import type { Diet, Experience, Goal, Location, Profile, Sex } from '../types'
+import type { Diet, Experience, Location, Profile, Sex } from '../types'
 import { ModePicker } from './ModePicker'
 import { LimitationFields } from './LimitationFields'
 import { Chip, cx, Field, inputClass, NumberInput, Segmented, Stepper } from './ui'
@@ -21,15 +22,9 @@ function ChipGroup({ label, children }: { label: string; children: ReactNode }) 
   )
 }
 
-const GOALS: { id: Goal; label: string; hint: string; icon: typeof Flame }[] = [
-  { id: 'lose', label: 'Lose fat', hint: 'Lean out while keeping strength', icon: Flame },
-  { id: 'build', label: 'Build muscle', hint: 'Add size and strength', icon: Dumbbell },
-  { id: 'maintain', label: 'Stay fit', hint: 'General fitness', icon: Scale },
-  { id: 'endurance', label: 'Endurance', hint: 'Improve stamina', icon: HeartPulse },
-  { id: 'strength', label: 'Strength', hint: 'Lift heavier over time', icon: Weight },
-  { id: 'mobility', label: 'Mobility', hint: 'Move more freely', icon: StretchHorizontal },
-  { id: 'bodyweight', label: 'Bodyweight', hint: 'Train with no kit', icon: PersonStanding },
-]
+const GOAL_ICONS: Record<GoalChoice, typeof Flame> = {
+  fat_loss: Flame, muscle: Dumbbell, recomp: Repeat, strength: Weight, endurance: HeartPulse, mobility: StretchHorizontal, general: Scale, skills: PersonStanding,
+}
 
 export function PersonalFields({ value: p, onChange }: Props) {
   return (
@@ -69,16 +64,30 @@ export function PersonalFields({ value: p, onChange }: Props) {
 }
 
 export function GoalFields({ value: p, onChange }: Props) {
+  const primary = primaryGoal(p)
+  const secondary = secondaryGoals(p)
   return (
-    <div className="grid grid-cols-2 gap-3">
-      {GOALS.map(({ id, label, hint, icon: Icon }) => (
-        <button key={id} type="button" aria-pressed={p.goal === id} onClick={() => onChange({ goal: id })}
-          className={cx('rounded-2xl border p-4 text-left transition active:scale-95', p.goal === id ? 'border-lime bg-lime text-ink' : 'border-line bg-panel hover:border-fog')}>
-          <Icon size={24} />
-          <span className="display mt-4 block text-2xl">{label}</span>
-          <span className={cx('mt-1 block text-xs', p.goal === id ? 'text-ink/70' : 'text-fog')}>{hint}</span>
-        </button>
-      ))}
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3" role="group" aria-label="Main goal">
+        {GOAL_CHOICES.map((id) => {
+          const Icon = GOAL_ICONS[id]
+          const on = primary === id
+          return (
+            <button key={id} type="button" aria-pressed={on} onClick={() => onChange(choosePrimary(p, id))}
+              className={cx('rounded-2xl border p-4 text-left transition active:scale-95', on ? 'border-lime bg-lime text-ink' : 'border-line bg-panel hover:border-fog')}>
+              <Icon size={24} />
+              <span className="display mt-4 block text-2xl">{GOAL_INFO[id].label}</span>
+              <span className={cx('mt-1 block text-xs', on ? 'text-ink/70' : 'text-fog')}>{GOAL_INFO[id].hint}</span>
+            </button>
+          )
+        })}
+      </div>
+      <ChipGroup label="Also working on (optional, up to 2)">
+        {GOAL_CHOICES.filter((id) => id !== primary).map((id) => (
+          <Chip key={id} active={secondary.includes(id)} onClick={() => onChange(toggleSecondary(p, id))}>{GOAL_INFO[id].label}</Chip>
+        ))}
+      </ChipGroup>
+      <p className="text-xs text-fog">Your weekly plan is built from the main goal. Secondary goals guide Coach suggestions. Where you train and with what is chosen separately, under Preferences.</p>
     </div>
   )
 }

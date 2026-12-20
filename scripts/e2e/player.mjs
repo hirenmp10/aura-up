@@ -32,7 +32,7 @@ try {
   await page.goto(ORIGIN)
   await page.getByRole('button', { name: 'Get started' }).click()
   await page.getByPlaceholder('e.g. Priya').fill('Sam')
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Continue' }).click()
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Start training' }).click()
   await page.locator('h1').first().waitFor()
 

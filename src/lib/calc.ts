@@ -6,7 +6,9 @@ export function estimateTargets(p: Profile): Targets {
   const sexTerm = p.sex === 'male' ? 5 : p.sex === 'female' ? -161 : -78
   const bmr = 10 * p.weightKg + 6.25 * p.heightCm - 5 * p.age + sexTerm
   const activity = 1.3 + p.daysPerWeek * 0.05
-  const wanted = { lose: -400, build: 250, maintain: 0, endurance: 150, strength: 150, mobility: 0, bodyweight: 0 }[p.goal]
+  // Recomposition trains like muscle gain but eats near maintenance.
+  const recomp = p.goals?.primary === 'recomp' && p.goal === 'build'
+  const wanted = recomp ? 0 : { lose: -400, build: 250, maintain: 0, endurance: 150, strength: 150, mobility: 0, bodyweight: 0 }[p.goal]
   // No calorie deficit for under-18s or anyone already at a low body mass index.
   const lowBmi = p.weightKg / (p.heightCm / 100) ** 2 < 18.5
   const adjust = wanted < 0 && (p.age < 18 || lowBmi) ? 0 : wanted

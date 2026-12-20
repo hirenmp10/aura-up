@@ -67,6 +67,8 @@ export function estimateNutrition(profile: Profile, prefs: NutritionPrefs): Esti
         adjust = -Math.min(400, maintenance * 0.15)
         assumptions.push('Gentle reduction of up to 15% (at most 400 kcal) for fat loss.')
       }
+    } else if (profile.goals?.primary === 'recomp' && profile.goal === 'build') {
+      assumptions.push('Recomposition: eating near maintenance, with enough protein to build muscle.')
     } else if (profile.goal === 'build' || profile.goal === 'strength') {
       adjust = 200
       assumptions.push('About 200 kcal extra to support muscle gain.')
