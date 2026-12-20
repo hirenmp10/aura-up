@@ -21,7 +21,7 @@ export function CheckInCard({ t }: { t: Training }) {
   const close = useCallback(() => setOpen(false), [])
   const r = t.readiness
   return (
-    <Card>
+    <Card id="check-in">
       <SectionTitle title="Readiness" action={r && <button type="button" onClick={() => setOpen(true)} className="text-sm font-bold text-lime">Update</button>} />
       {r ? (
         <>

@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import { Award, ChevronDown, Lock, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Practice } from '../components/Practice'
 import { ProgressInsights } from '../components/training/ProgressInsights'
@@ -9,7 +10,8 @@ import { Button, Card, DemoBanner, DemoTag, Empty, NumberInput, PageHeader, Prog
 import { achievements } from '../data/achievements'
 import { exerciseById } from '../data/exercises'
 import { groupLabels } from '../engine/workouts'
-import { doneSets, fromUnit, streaks, toUnit, workoutVolume } from '../lib/calc'
+import { doneSets, fromUnit, toUnit, workoutVolume } from '../lib/calc'
+import { bestWeekStreak, weekStreak } from '../engine/motivation'
 import { addDays, dayLabel, fmt, todayKey } from '../lib/date'
 import { useStore } from '../store/useStore'
 import { ToolLinks } from '../components/ToolLinks'
@@ -20,16 +22,22 @@ const axis = { stroke: '#9aa3a8', fontSize: 11, tickLine: false, axisLine: false
 const tooltip = { contentStyle: { background: '#222628', border: '1px solid #2c3134', borderRadius: 12 }, labelStyle: { color: '#9aa3a8' }, itemStyle: { color: '#f2f4ef' } }
 
 export default function Progress() {
-  const [tab, setTab] = useState<(typeof TABS)[number]>('insights')
+  const [params] = useSearchParams()
+  const asked = params.get('tab') as (typeof TABS)[number] | null
+  const [tab, setTab] = useState<(typeof TABS)[number]>(asked && TABS.includes(asked) ? asked : 'insights')
   const workouts = useStore((s) => s.workouts)
-  const { current, best } = streaks(workouts)
+  const days = useStore((s) => s.profile?.trainingDays.length ?? 3)
+  const real = workouts.filter((w) => !w.demo)
+  // Weekly streaks: weeks that met the user's own target. Rest days never break one.
+  const current = weekStreak(real, days, todayKey()).weeks
+  const best = Math.max(current, bestWeekStreak(real, days))
   return (
     <>
       <PageHeader eyebrow="Track" title="Progress" />
       <ToolLinks tools={['analytics', 'body', 'rewards']} />
       <DemoBanner />
       <div className="mb-4 grid grid-cols-3 gap-3">
-        {[[workouts.length, 'total workouts'], [current, 'day streak'], [best, 'best streak']].map(([v, l]) => (
+        {[[real.length, 'total workouts'], [current, 'week streak'], [best, 'best (weeks)']].map(([v, l]) => (
           <Card key={l} className="!p-4"><p className="display text-4xl text-lime">{v}</p><p className="text-xs font-bold text-fog">{l}</p></Card>
         ))}
       </div>
@@ -171,7 +179,11 @@ function History() {
 
 function Awards() {
   const state = useStore()
-  const list = achievements(state)
+  // Badges are earned from the user's own records only, never from sample data.
+  const list = achievements({
+    workouts: state.workouts.filter((w) => !w.demo), food: state.food.filter((f) => !f.demo), water: state.water.filter((w) => !w.demo),
+    weights: state.weights.filter((w) => !w.demo), targets: state.targets, targetDays: state.profile?.trainingDays.length,
+  })
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {list.map((a, i) => (

@@ -154,7 +154,7 @@ function addDerived(t: Tables, d: Data) {
   const food = real(d.food)
   const water = real(d.water)
   t.personal_records = personalRecords(workouts).map((r) => ({ exercise_key: r.exerciseId, record_type: r.type, value: r2(r.value), achieved_on: r.date }))
-  t.achievements = achievements({ workouts, food, water, weights: real(d.weights), targets: d.targets })
+  t.achievements = achievements({ workouts, food, water, weights: real(d.weights), targets: d.targets, targetDays: d.profile?.trainingDays.length })
     .filter((a) => a.unlocked)
     .map((a) => ({ achievement_key: a.id }))
   const dates = [...new Set([...workouts, ...food, ...water].map((x) => x.date))].sort()
