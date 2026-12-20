@@ -1,4 +1,4 @@
-# Windows setup — Sprint 03
+# Windows setup — after the Sprint 03 merge
 
 For `C:\Users\Hiren M P\Projects\FitnessApp` (paths with spaces are fine; keep the quotes). Every command was checked in this sprint, but on Linux: the npm and Node commands with Node 22, and `scripts/diagnose-coach.ps1` with PowerShell 7.7.1 on Linux. **Windows PowerShell 5.1 on a real Windows machine has not been run.** Report any line that fails, with the command and error category only.
 
@@ -13,31 +13,30 @@ For `C:\Users\Hiren M P\Projects\FitnessApp` (paths with spaces are fine; keep t
 
 The Supabase CLI and Playwright come from `npm ci`; you do not install them globally.
 
-## 2. Get Sprint 03
+## 2. Get the merged code
 
-Pick **one** of these.
+Sprint 03 was merged into `development/ai-coach-latest` as merge commit `220a71a` (PR #5). That branch now holds Sprints 01–03. `main` was not changed. You no longer need the patches or ZIPs.
 
-**A. From the branch.** This works once the branch is pushed; it is local-only until you authorise a push.
-
-```powershell
-Set-Location "$HOME\Projects\FitnessApp"
-git fetch origin claude/sprint-03
-git switch claude/sprint-03
-```
-
-**B. From the patch, in a separate worktree** so your normal checkout is untouched:
+**A. Your existing checkout.** Do this only if `git status` shows no uncommitted work:
 
 ```powershell
 Set-Location "$HOME\Projects\FitnessApp"
+git status
 git fetch origin development/ai-coach-latest
-git worktree add --detach ..\FitnessApp-Sprint03 f696f5e4105bce42bf88567cd5b74b1a0cd1cf9c
-Set-Location ..\FitnessApp-Sprint03
-git apply --check "$HOME\Downloads\Claude-Sprint-03.patch"
-if ($LASTEXITCODE) { throw 'Patch does not match f696f5e' }
-git apply "$HOME\Downloads\Claude-Sprint-03.patch"
+git switch development/ai-coach-latest
+git merge --ff-only origin/development/ai-coach-latest
+git log -1 --format=%h
 ```
 
-`Cumulative-AuraUp.patch` applies instead to the original base `06dcc54`. Never apply both to the same checkout.
+The last line should print `220a71a` or a later commit. If `--ff-only` refuses, you have local commits on that branch: stop and use B.
+
+**B. A separate, clean clone**, which leaves your normal folder untouched:
+
+```powershell
+Set-Location "$HOME\Projects"
+git clone --branch development/ai-coach-latest --single-branch https://github.com/hirenmp10/aura-up.git FitnessApp-dev
+Set-Location .\FitnessApp-dev
+```
 
 ## 3. Install and verify (no network services, no keys)
 
@@ -47,12 +46,13 @@ npm.cmd ci
 npm.cmd test
 npm.cmd run coach:eval
 npm.cmd run coach:heldout
+npm.cmd run coach:heldout -- evaluation/review-100.jsonl
 npm.cmd run coach:simulate
 npm.cmd run build
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\diagnose-coach.ps1 -Port 5173
 ```
 
-Expected: 434 tests passed, `528 executed 0 failed`, held-out `40/40` for both scores, the simulation line ending `"invalid":0,"failures":[]`, and a build with no errors. The diagnostic only reads files; it never prints values from `.env` files. `-ExecutionPolicy Bypass` applies to that single process. If your policy forbids it, read the script and skip it.
+Expected: 462 tests passed (29 files), `528 executed 0 failed`, held-out `40/40` for both scores, the review set `95/117` deterministic and `116/117` simulated (that command exits with code 1 because the 22 known phrasing gaps are counted as failures; this is expected), the simulation line ending `"invalid":0,"failures":[]`, and a build with no errors. The diagnostic only reads files; it never prints values from `.env` files. `-ExecutionPolicy Bypass` applies to that single process. If your policy forbids it, read the script and skip it.
 
 ## 4. Run the app
 
@@ -87,12 +87,15 @@ npm.cmd run integration
 
 This needs Docker Desktop running and about 3 GB of images. It uses a local stand-in for the AI provider and never calls Anthropic.
 
-## 7. Connecting a real AI provider (when you decide to)
+## 7. Connecting a real AI provider (Sprint 04 — only when you decide to)
 
-1. `Copy-Item supabase\functions\.env.example supabase\functions\.env`
-2. Open `supabase\functions\.env` in an editor and fill in `AI_ENABLED=true`, `AI_MODEL` and `AI_API_KEY`. The key goes **only** in this file (local) or `supabase secrets set` (hosted). It never goes in `.env.local`, a `VITE_` variable, a chat or a commit. Git ignores the file. The diagnostic fails if it is ever tracked.
-3. `npx.cmd supabase functions serve --env-file supabase\functions\.env`
-4. Follow the authorised live check in `AI-INTEGRATION-REPORT.md` §6 before relying on it.
+Follow `docs/sprint-04/LIVE-AI-ACTIVATION.md`. In short:
+
+1. Create the accounts and limits in its §2 yourself: a Supabase **test** project, an Anthropic Console account, credits, a spend limit and an API key.
+2. `Copy-Item supabase\functions\.env.example supabase\functions\.env`. Open it in VS Code and fill it in. The API key goes **only** in this file, which git ignores. It never goes in `.env.local`, a `VITE_` variable, a chat, a terminal command or a commit.
+3. Hosted: `npx.cmd supabase secrets set --env-file supabase\functions\.env`. Local: `npx.cmd supabase functions serve --env-file supabase\functions\.env`.
+4. `git status` must not list `supabase\functions\.env`.
+5. Send **one** test message only after you have decided to spend credits. Follow its §5.
 
 ### Corporate or school network: `UnknownIssuer`
 
@@ -100,4 +103,6 @@ If the function log says `invalid peer certificate: UnknownIssuer`, your network
 
 ## 8. Rollback
 
-Option A: `git switch development/ai-coach-latest`. Option B: close the dev server and `git worktree remove ..\FitnessApp-Sprint03` once you have kept anything you need. Your main checkout and browser data were not touched.
+* Code: `git switch` back to whatever branch you were on, or delete the `FitnessApp-dev` folder from option B.
+* Live AI: set `AI_ENABLED=false` (`npx.cmd supabase secrets set AI_ENABLED=false`), or revoke the key in the Anthropic Console. The Coach falls back to local answers immediately.
+* Your browser data and `main` are not touched by any of these steps.
