@@ -26,7 +26,8 @@ function mediaSandbox() {
   for (const path of ['scripts', 'src', 'supabase/functions/_shared', 'package.json', 'vite.config.ts', 'index.html']) {
     cpSync(path, join(cwd, path), { recursive: true })
   }
-  symlinkSync(resolve('node_modules'), join(cwd, 'node_modules'), 'dir')
+  // A junction needs no Developer Mode or admin rights on Windows; elsewhere it is an ordinary directory link.
+  symlinkSync(resolve('node_modules'), join(cwd, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
   const run = (...args: string[]) => execFileSync(process.execPath, ['scripts/media.mjs', ...args], { cwd, stdio: 'pipe' })
   const index = (): ExerciseMedia => JSON.parse(readFileSync(join(cwd, 'src/data/mediaIndex.json'), 'utf8'))[id]
   const approve = (view: string, hash: string, exercise = id) => run('approve', exercise, view, '--sha256', hash)

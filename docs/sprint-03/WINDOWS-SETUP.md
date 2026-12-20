@@ -38,6 +38,10 @@ git clone --branch development/ai-coach-latest --single-branch https://github.co
 Set-Location .\FitnessApp-dev
 ```
 
+## 2a. One command (Sprint 04)
+
+`npm.cmd run setup` does steps 3–7 below, and also starts a local Supabase stack in Docker, so sign-in, sync and Coach consent work locally. See `docs/sprint-04/LOCAL-SETUP.md`. The manual steps below still work.
+
 ## 3. Install and verify (no network services, no keys)
 
 ```powershell
@@ -52,7 +56,7 @@ npm.cmd run build
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\diagnose-coach.ps1 -Port 5173
 ```
 
-Expected: 462 tests passed (29 files), `528 executed 0 failed`, held-out `40/40` for both scores, the review set `95/117` deterministic and `116/117` simulated (that command exits with code 1 because the 22 known phrasing gaps are counted as failures; this is expected), the simulation line ending `"invalid":0,"failures":[]`, and a build with no errors. The diagnostic only reads files; it never prints values from `.env` files. `-ExecutionPolicy Bypass` applies to that single process. If your policy forbids it, read the script and skip it.
+Expected: 462 tests passed (29 files; the Sprint 04 branch fixes the 5 Windows-only failures), `528 executed 0 failed`, held-out `40/40` for both scores, the review set `95/117` deterministic and `116/117` simulated (that command exits with code 1 because the 22 known phrasing gaps are counted as failures; this is expected), the simulation line ending `"invalid":0,"failures":[]`, and a build with no errors. The diagnostic only reads files; it never prints values from `.env` files. `-ExecutionPolicy Bypass` applies to that single process. If your policy forbids it, read the script and skip it.
 
 ## 4. Run the app
 

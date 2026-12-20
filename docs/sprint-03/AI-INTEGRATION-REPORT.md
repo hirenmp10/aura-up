@@ -87,15 +87,23 @@ Only needed on networks that intercept TLS. A hosted Supabase project, and a nor
 
 **Proven path:** run `npm run integration` where TLS is not inspected, such as GitHub Actions (run #20 passed all 10 stages on this branch, commit `c5f0405`) or a home network.
 
-**Unproven path, inside an inspecting network.** Codex already tried mounting the container's OS bundle with Mozilla roots, and the error persisted (`docs/INTEGRATION-TROUBLESHOOTING.md`). That bundle did not contain the proxy's CA, and it is unknown whether the Supabase Edge Runtime honours `DENO_CERT`. Treat these steps as a diagnostic to try, not a fix:
+**Verified path inside an inspecting network (Sprint 04, 2026-12-20).** This was tested in a sandbox whose proxy re-signs `registry.npmjs.org`, using Supabase CLI 3.6.0 and edge-runtime v1.81.0. The function failed to boot with `UnknownIssuer` until **both** variables below were set. Each test started with an empty Deno cache:
 
-1. Get the proxy's CA bundle from whoever runs the network. Never use a certificate from an untrusted source.
-2. Save it inside the functions folder so the container can read it, e.g. `supabase/functions/.certs/proxy-ca.pem` (ignored by Git via `.gitignore`).
-3. Start the stack, then find where the CLI mounts `supabase/functions` in the edge-runtime container: `docker inspect <edge runtime container> --format '{{json .Mounts}}'`.
-4. Add `DENO_CERT=<mount path>/.certs/proxy-ca.pem` to `supabase/functions/.env` and restart `supabase functions serve --env-file supabase/functions/.env`.
-5. Check: the function's first request should load without `UnknownIssuer`.
+| Settings in `supabase/functions/.env` | Result |
+| --- | --- |
+| `DENO_CERT=<bundle>` | still `UnknownIssuer` |
+| `SSL_CERT_FILE=<bundle>` | still `UnknownIssuer` |
+| `DENO_TLS_CA_STORE=mozilla,system` | still `UnknownIssuer` |
+| `DENO_CERT=<bundle>` + `DENO_TLS_CA_STORE=mozilla,system` | still `UnknownIssuer` |
+| **`SSL_CERT_FILE=<bundle>` + `DENO_TLS_CA_STORE=system`** | **boots; `GET /functions/v1/coach` → `401 {"error":"unauthorised"}`** |
 
-Steps 3–5 are **not verified**: this sandbox cannot pull the Supabase container images (the image CDNs are blocked by the network policy, HTTP 403), so stages 2–10 of `npm run integration` cannot start here. (They pass in GitHub Actions, where TLS is not inspected, so the certificate steps were never needed there.)
+Steps:
+1. Get the network's CA bundle from whoever runs the network. It should include the public roots too. Never use a certificate from an untrusted source.
+2. Save it as `supabase/functions/.certs/proxy-ca.pem` (git-ignored).
+3. Start `supabase functions serve` once. Then run `docker inspect supabase_edge_runtime_fitnessapp-integration --format "{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}"`, and use the **Destination** of the `supabase/functions` mount. On Linux it equals the host path. On Windows, read it from that output.
+4. Add `SSL_CERT_FILE=<destination>/.certs/proxy-ca.pem` and `DENO_TLS_CA_STORE=system` to `supabase/functions/.env`, then restart `functions serve`.
+
+A normal home network, GitHub Actions and a hosted Supabase project need none of this.
 
 ## 5. Readiness for a genuine LLM
 

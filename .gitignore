@@ -20,3 +20,4 @@ integration-logs
 supabase/functions/.certs/
 # Sprint review packages
 /deliverables/
+supabase/.branches

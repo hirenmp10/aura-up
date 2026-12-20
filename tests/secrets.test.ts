@@ -14,7 +14,7 @@ it('browser code never references provider keys or the provider SDK', () => {
 })
 
 it('the functions settings example holds no key', () => {
-  const example = readFileSync('supabase/functions/.env.example', 'utf8')
+  const example = readFileSync('supabase/functions/.env.example', 'utf8').replace(/\r\n/g, '\n')
   expect(example).toMatch(/^AI_API_KEY=$/m)
   expect(example).not.toMatch(/sk-ant|sb_secret_/)
 })

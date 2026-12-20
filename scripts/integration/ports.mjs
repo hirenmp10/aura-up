@@ -13,13 +13,20 @@ export const APP_PORT = 4173
 export const STUB_PORT = 54430
 
 // Docker and the provider stub publish on all IPv4 interfaces. Only Vite is loopback-only.
-export function checkHostPort(service, port) {
-  const host = port === APP_PORT ? '127.0.0.1' : '0.0.0.0'
-  return new Promise((resolve) => {
-    const probe = net.createServer()
-    probe.once('error', (error) => resolve(`${service} cannot bind host port ${port}/tcp on ${host} (${error.code}).`))
-    probe.listen(port, host, () => probe.close(() => resolve(null)))
-  })
+// Windows lets a wildcard bind succeed while another socket holds 127.0.0.1 on the same port,
+// so stack ports are probed on both addresses.
+const probe = (port, host) => new Promise((resolve) => {
+  const server = net.createServer()
+  server.once('error', (error) => resolve(error.code ?? 'error'))
+  server.listen(port, host, () => server.close(() => resolve(null)))
+})
+
+export async function checkHostPort(service, port) {
+  for (const host of port === APP_PORT ? ['127.0.0.1'] : ['0.0.0.0', '127.0.0.1']) {
+    const code = await probe(port, host)
+    if (code) return `${service} cannot bind host port ${port}/tcp on ${host} (${code}).`
+  }
+  return null
 }
 
 // A port can be taken after the probes close. Inspect the full CLI output, but
