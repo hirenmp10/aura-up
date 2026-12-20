@@ -94,9 +94,10 @@ function offlineProposal(question: string): { text: string; proposals: AiAction[
   if (isFoodLog(q)) {
     const log = parseFoodLog(q)
     const missed = log.unknown.length ? ` I didn’t recognise: ${log.unknown.join(', ')}.` : ''
+    const notes = log.notes.length ? ` ${log.notes.join(' ')}` : ''
     return log.items.length
-      ? { text: `Here’s what I read. Check it before adding.${missed}`, proposals: [{ type: 'log_food', meal: log.meal, items: log.items }] }
-      : { text: `I couldn’t match any foods.${missed} Search for them on the Nutrition screen.`, proposals: [] }
+      ? { text: `Here’s what I read. Check it before adding.${missed}${notes} Values are estimates.`, proposals: [{ type: 'log_food', meal: log.meal, items: log.items }] }
+      : { text: `I couldn’t match any foods.${missed}${notes} Search for them on the Nutrition screen, or add your own food there.`, proposals: [] }
   }
   if (/weekly report|report (for|of) (this|the|my) week/i.test(q)) return { text: 'Here’s your week, calculated from what you recorded.', proposals: [{ type: 'weekly_report' }] }
   if (/recovery (session|workout|day)|active recovery/i.test(q)) return { text: 'Here’s a gentle recovery option.', proposals: [{ type: 'recovery_session', minutes: 20 }] }
