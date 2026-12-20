@@ -11,6 +11,8 @@ import { doneSets } from '../lib/calc'
 import { muscleFrequency } from '../engine/analytics'
 import { nutritionIntent } from '../nutrition/coach'
 import { planReply, type PlannedReply } from '../coach/planner'
+import { styleReply } from '../coach/tone'
+import type { CoachTone } from '../store/coach'
 import { understand } from '../coach/understand'
 import { readModes } from '../engine/modes'
 import { isFoodLog, parseFoodLog } from '../nutrition/parseLog'
@@ -45,6 +47,8 @@ export interface AskOptions {
   getContext?: () => Record<string, unknown>
   context?: Record<string, unknown>
   history?: ChatTurn[]
+  /** coaching style for the app's own replies (the AI gets it in context.profile.tone) */
+  tone?: CoachTone
   signal?: AbortSignal
 }
 
@@ -144,7 +148,7 @@ export async function askCoach(question: string, state: CoachState, options: Ask
     planned.proposals = [...memory, ...planned.proposals].slice(0, MAX_ACTIONS)
   }
   const offline = () => {
-    if (planned) return answer({ text: planned.text, proposals: planned.proposals, planned: planned.kind })
+    if (planned) return answer({ text: styleReply(planned.text, options.tone, planned), proposals: planned.proposals, planned: planned.kind })
     if (facts) return answer(facts)
     if (route === 'local') {
       const proposal = offlineProposal(effective)

@@ -1,0 +1,191 @@
+{
+ "note": "Offline. The provider is scripted; this measures the app, not a model.",
+ "summary": {
+  "cases": 30,
+  "deterministicPassed": 30,
+  "simulatedPassed": 30,
+  "providerRunsPerCase": 5
+ },
+ "results": [
+  {
+   "id": "s01",
+   "message": "bro i am tired today",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s02",
+   "message": "im so tired, go easy on me today",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s03",
+   "message": "just give me something for 15 mins",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s04",
+   "message": "same as last time but easier",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s05",
+   "message": "same as yesterday but easier",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s06",
+   "message": "i dont wanna do legs today",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s07",
+   "message": "not feeling upper body today",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s08",
+   "message": "replace that one",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s09",
+   "message": "only resistance tubes today",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s10",
+   "message": "gym is closed",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s11",
+   "message": "make it beast mode",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s12",
+   "message": "what have i improved in?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s13",
+   "message": "why am i not progressing?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s14",
+   "message": "what did we do last week?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s15",
+   "message": "remember i dont like burpees",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s16",
+   "message": "give me a home version",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s17",
+   "message": "actually make it 30 minutes",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s18",
+   "message": "make it beast mode",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s19",
+   "message": "and easier",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s20",
+   "message": "upper body instead",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s21",
+   "message": "skip legs today, 25 minutes",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s22",
+   "message": "what did i do this week",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s23",
+   "message": "I've plateaued on bench",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s24",
+   "message": "how come I'm not getting stronger",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s25",
+   "message": "tubes only today, 20 min",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s26",
+   "message": "stuck at the airport, 20 minutes",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s27",
+   "message": "i hate lunges",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s28",
+   "message": "what did we do last week",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s29",
+   "message": "no cardio today, 30 min",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "s30",
+   "message": "why am i not progressing",
+   "deterministic": [],
+   "simulated": []
+  }
+ ]
+}

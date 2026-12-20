@@ -39,7 +39,7 @@ export function buildContext(d: Data, today: string, question = ''): Record<stri
   const base = {
     personalised: d.coach.personalise,
     today,
-    profile: { ageBand: !(age >= 18) ? 'under18' : age >= 65 ? '65plus' : 'adult', experience: c.level },
+    profile: { ageBand: !(age >= 18) ? 'under18' : age >= 65 ? '65plus' : 'adult', experience: c.level, tone: d.coach.tone ?? 'friendly' },
     limits: {
       avoidAreas: [...new Set([...c.areas, ...recentPainAreas(d.checkIns, input.workouts, today)])],
       noImpact: c.noImpact,

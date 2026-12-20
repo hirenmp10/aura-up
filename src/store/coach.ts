@@ -51,6 +51,10 @@ export function conflicts(items:MemoryItem[],text:string) {
 }
 export interface ProposalRecord { id: string; date: string; type: AiAction['type']; title: string; decision: 'accepted' | 'rejected' }
 
+export const COACH_TONES = ['friendly', 'motivational', 'professional', 'short', 'detailed'] as const
+export type CoachTone = (typeof COACH_TONES)[number]
+export const TONE_LABELS: Record<CoachTone, string> = { friendly: 'Friendly', motivational: 'Motivational', professional: 'Professional', short: 'Short and direct', detailed: 'Detailed explanations' }
+
 export interface CoachData {
   conversations: Conversation[]
   memory: MemoryItem[]
@@ -60,6 +64,8 @@ export interface CoachData {
   consentVersion: number
   history: ProposalRecord[]
   reports: WeeklyReport[]
+  /** how replies are worded; kept on this device (not synced yet) */
+  tone?: CoachTone
 }
 
 export const DEFAULT_COACH: CoachData = { conversations: [], memory: [], personalise: true, consentVersion: 0, history: [], reports: [] }
@@ -113,6 +119,7 @@ export function addMemory(d: Data, text: string, id: string, today = todayKey())
 export const deleteMemory = (d: Data, id: string): Patch => patch(d, { memory: d.coach.memory.filter((m) => m.id !== id) })
 export const clearMemory = (d: Data): Patch => patch(d, { memory: [] })
 export const setPersonalise = (d: Data, personalise: boolean): Patch => patch(d, { personalise })
+export const setTone = (d: Data, tone: CoachTone): Patch => patch(d, { tone })
 
 export const saveReport = (d: Data, report: WeeklyReport): Patch =>
   patch(d, { reports: [...d.coach.reports.filter((r) => r.weekStart !== report.weekStart), report].sort((a, b) => a.weekStart.localeCompare(b.weekStart)).slice(-KEEP.reports) })

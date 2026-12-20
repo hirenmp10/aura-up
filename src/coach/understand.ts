@@ -41,6 +41,14 @@ export interface Understanding {
   setModes?: 'only' | 'add'
   /** exercises whose own progress the user asks about ("did my squat go up?") */
   progressOf?: string[]
+  /** "i don't wanna do legs today": the area to leave out */
+  skipFocus?: Focus
+  /** "why am I not progressing?" */
+  stalled?: boolean
+  /** "what did we do last week?" */
+  weekSummary?: 'last' | 'this'
+  /** "same as yesterday", "same as last time" */
+  repeat?: 'yesterday' | 'last'
   /** exercises the user said they dislike */
   dislikes?: string[]
   skill?: 'pullup' | 'pushup'
@@ -63,7 +71,7 @@ const VOCAB = [
   'yesterday', 'today', 'tomorrow', 'difficult', 'explain', 'because', 'permanently', 'stopped', 'access', 'previous', 'performance',
   'suggest', 'something', 'instead', 'pull-up', 'pullup', 'push-up', 'pushup', 'burpees', 'burpee', 'dislike', 'equipment', 'upper',
   'lower', 'legs', 'cardio', 'mobility', 'stretch', 'stretching', 'core', 'arms', 'chest', 'back', 'shoulders', 'days', 'plan',
-  'without', 'only', 'progress', 'actually', 'should', 'membership', 'cancelled', 'canceled',
+  'without', 'only', 'progress', 'actually', 'should', 'membership', 'cancelled', 'canceled', 'come', 'cool',
 ]
 
 /** One edit apart (Damerau-Levenshtein), with the same first letter: typos rarely change it, and "give" must not become "five". */
@@ -153,7 +161,7 @@ export function understand(question: string): Understanding {
   if (noGym && permanent) u.quitGym = true
   if (has(/\b(stopped going to|quit|cancel+ed)\b[^.]{0,20}\bgym\b/)) u.quitGym = true
   // Away from home counts as home: no gym, the user's own kit at most.
-  const away = has(/\b(hotel|airbnb|friend's (house|place|flat)|(my )?parents'? (house|place)|in-laws)\b/)
+  const away = has(/\b(hotel|airbnb|airport|friend's (house|place|flat)|(my )?parents'? (house|place)|in-laws|on (a|my) (trip|business trip|holiday|vacation))\b/)
   if (noGym || away || has(/\b(at home|from home|home workout|home session|in my room|travel+ing)\b/) || has(/\bhome\b/)) u.venue = 'home'
   // Only where the user is, not "design a gym workout", which is a request to plan.
   else if (has(/\b(at the gym|in the gym|(going|get|getting|go|head|heading|make it|back) to the gym|hit(ting)? the gym|gym after all|gym is (open|back open))\b/)) u.venue = 'gym'
@@ -172,7 +180,7 @@ export function understand(question: string): Understanding {
   if (has(/\b(resistance )?tubes?\b/) || u.pounds) modes.add('tube')
   if (modes.size) u.modes = [...modes]
   if (has(/\b(only|just) (have|got)\b[^.]{0,30}\b(tubes?|dumbbells?|bands?|kettlebells?|equipment|kit|mat|bar)\b/)) u.onlyKit = true
-  if (u.modes && has(/\b(only|just) (calisthenics|bodyweight|body weight|tubes?|tube training)\b|\b(calisthenics|bodyweight|tubes?) only\b|\bno weights\b/)) u.onlyKit = true
+  if (u.modes && has(/\b(only|just) (calisthenics|bodyweight|body weight|(resistance )?tubes?|tube training)\b|\b(calisthenics|bodyweight|tubes?) only\b|\bno weights\b/)) u.onlyKit = true
   // "switch to calisthenics only from now on", "add tube training to my weekly plan": a lasting change of disciplines.
   if (u.modes && !u.quitGym && (permanent || has(/\b(weekly plan|every week|each week|my plan going forward)\b/)) && has(/\b(switch|add|change|move|include|start|use|make|want|go)\b/)) {
     u.setModes = has(/\b(only|just|instead)\b|\bswitch to\b/) ? 'only' : 'add'
@@ -184,6 +192,13 @@ export function understand(question: string): Understanding {
   if (has(/\b(harder|more intense|too easy|challenge me|push me)\b/)) u.harder = true
   if (has(/\b(tired|exhausted|knackered|wiped|low energy|slept badly|sore)\b/)) u.tired = true
   for (const [r, focus] of FOCUS_WORDS) if (r.test(text)) { u.focus = focus; break }
+  // "i don't wanna do legs today", "skip upper body": train the other half instead.
+  const skip = text.match(/\b(?:don't|do not|not|no|skip|skipping|without|not feeling)\b(?: want to| feel like)?(?: do(?:ing)?| train(?:ing)?)?(?: any)? (legs?|leg day|lower body|lower|upper body|upper|arms|chest|back|shoulders|core|abs|cardio)\b/)
+  if (skip && !has(/\b(hurts?|pain|injur\w*)\b/)) {
+    const area = skip[1]
+    u.skipFocus = /leg|lower/.test(area) ? 'legs' : /core|abs/.test(area) ? 'core' : area === 'cardio' ? 'cardio' : 'upper'
+    u.focus = u.skipFocus === 'legs' ? 'upper' : u.skipFocus === 'upper' ? 'legs' : 'full'
+  }
 
   const verb = '(?:replace|swap(?: out)?|change|switch(?: out)?|substitute|sub out)'
   const last = text.match(new RegExp(`\\b${verb} (?:the )?(?:last|final) (one|two|three|\\d)(?: exercises?| moves?| ones?)?\\b`))
@@ -212,6 +227,12 @@ export function understand(question: string): Understanding {
     ?? (has(/\bcompare\b/) ? text.match(/\b(?:last|previous|recent) (two|three|four|five|\d) (?:workouts?|sessions?)\b/) : null)
   if (compare) u.compareLast = Math.min(5, Math.max(2, num(compare[1])))
   if (has(/\b(am i|are we|have i been|is it|i'm not|am i even) (actually |really |even )?(improving|progressing|getting (stronger|better|fitter))\b/) || has(/\bany (progress|improvement)\b/)) u.improving = true
+  if (has(/\bwhat (have|did|has) (i|we) improved?\b|\bwhere (am|have) i (been )?improv|\bwhat('s| has| is) improv|\bwhat (am i|have i been) getting better at\b/)) u.improving = true
+  if (has(/\b(why|how come)\b[^.]{0,25}\b(not|n't|no longer|stopped) (progress\w*|improv\w*|getting (stronger|better))|\b(plateau\w*|stalled)\b|\bstuck (on|at) (the same|\d)/)) { u.improving = true; u.stalled = true }
+  const week = text.match(/\bwhat (?:did|have) (?:we|i) (?:do|done|train(?:ed)?)\b[^.]{0,15}\b(last|this) week\b|\b(last|this) week'?s (?:workouts|training|sessions)\b|\bsummar(?:y|ise|ize) (?:of )?(?:my )?(last|this) week\b/)
+  if (week) u.weekSummary = (week[1] ?? week[2] ?? week[3]) as 'last' | 'this'
+  const again = text.match(/\bsame (?:workout |session |thing )?as (yesterday|last time|last session|my last workout)\b|\brepeat (yesterday|my last workout|last session)\b/)
+  if (again) u.repeat = /yesterday/.test(again[1] ?? again[2]) ? 'yesterday' : 'last'
   if (has(/^(can you |could you )?(explain|tell me) why\b|^(?:but |and |ok |okay |so )?why(?: though| is that| that| so)?\??$|\bexplain (why|that|this|the reasons?)\b|\bwhy (this|that|these)\b/)) u.explain = true
 
   const days = text.match(/\b(two|three|four|five|six|[2-6])[ -]?days?(?: a week| per week)?\b/)
@@ -228,7 +249,7 @@ export function understand(question: string): Understanding {
   if (has(/\b(based on|from|using) my (previous|past|recent|last) (performance|workouts?|sessions?|results|training)\b/)) u.basedOnHistory = true
   u.wantsWorkout =
     !!u.minutes || !!u.venue || !!u.beast || !!u.pounds || !!u.basedOnHistory || has(/\b(give me|make me|build me|create|design|suggest|plan me|i want|i need|can i get)\b[^.]{0,30}\b(workout|session|routine|something)\b/) || has(/\bwhat should i (do|train)\b/) ||
-    (has(gentle) && !!(u.tired || u.easier)) ||
+    (has(/\bsomething (light|gentle|easy)\b|\b(light|gentle|easy) (session|workout)\b/) && !!(u.tired || u.easier)) || !!u.skipFocus || !!u.repeat ||
     // "door anchor workout with my tube", "only calisthenics today": a discipline plus a session, not a question about it.
     (!!u.modes && !u.setModes && has(/\b(workout|session|routine|today)\b/) && !has(/^(what|how|why|is|are|does|do|should)\b/))
   return u
