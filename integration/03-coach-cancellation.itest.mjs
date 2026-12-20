@@ -157,7 +157,7 @@ describe('stopping a Coach answer through the real function', () => {
     expect(messages.filter((m) => m.role === 'user').map((m) => m.text)).toEqual([QUESTION_1])
     expect(messages.filter((m) => m.role === 'coach')).toEqual([])
     expect(await page.getByText(STUB_ANSWER).count()).toBe(0)
-    expect(await page.getByText('AI answer', { exact: true }).count()).toBe(0)
+    expect(await page.getByText(/^AI answer/).count()).toBe(0)
   })
 
   it('lets the user send another message, which gets a normal answer', async () => {
@@ -168,7 +168,7 @@ describe('stopping a Coach answer through the real function', () => {
     })
     await stub.wait('answered', 1, 30_000)
     await step(page, 'answer shown', () => page.getByText(STUB_ANSWER).waitFor({ timeout: 15_000 }))
-    expect(await page.getByText('AI answer', { exact: true }).count()).toBe(1)
+    expect(await page.getByText('AI answer · synthetic-model', { exact: true }).count()).toBe(1)
     expect(await page.getByText('Thinking…').count()).toBe(0)
 
     const messages = await coachMessages()

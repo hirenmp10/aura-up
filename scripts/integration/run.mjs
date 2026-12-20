@@ -129,11 +129,18 @@ function preflight() {
   const docker = exec('docker', ['info', '--format', '{{.ServerVersion}}'], { timeout: 30_000 })
   if (!docker.ok) problems.push('No working container runtime: "docker info" failed. Start Docker (Windows and macOS: install and open Docker Desktop; Linux: install Docker Engine and make sure your user can run docker).')
   let chromium = false
-  try {
-    const { chromium: c } = createRequire(join(root, 'package.json'))('playwright')
-    chromium = existsSync(c.executablePath())
-  } catch { /* handled below */ }
-  if (!chromium) problems.push('Playwright\'s Chromium is not installed. Fix: npx playwright install chromium (on Linux add --with-deps)')
+  // IT_CHROMIUM_PATH: an already-installed Chromium/Chrome, for machines where the pinned browser download is blocked.
+  const override = process.env.IT_CHROMIUM_PATH
+  if (override) {
+    chromium = existsSync(override)
+    if (!chromium) problems.push(`IT_CHROMIUM_PATH points to a missing file: ${override}`)
+  } else {
+    try {
+      const { chromium: c } = createRequire(join(root, 'package.json'))('playwright')
+      chromium = existsSync(c.executablePath())
+    } catch { /* handled below */ }
+    if (!chromium) problems.push('Playwright\'s Chromium is not installed. Fix: npx playwright install chromium (on Linux add --with-deps), or set IT_CHROMIUM_PATH to an installed Chromium or Chrome')
+  }
   return problems
 }
 

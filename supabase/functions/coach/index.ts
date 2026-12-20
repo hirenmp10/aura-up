@@ -3,8 +3,9 @@
  * Secrets are set with `supabase secrets set` and never reach the browser.
  */
 // deno-lint-ignore-file
-import Anthropic from 'npm:@anthropic-ai/sdk'
-import { createClient } from 'npm:@supabase/supabase-js@2'
+// Exact versions: a moved "latest" can't change what is deployed. Update deliberately, then rerun the integration suite.
+import Anthropic from 'npm:@anthropic-ai/sdk@1.23.0'
+import { createClient } from 'npm:@supabase/supabase-js@2.120.0'
 import { anthropicProvider } from '../_shared/anthropic.ts'
 import { handle, readConfig, type Deps, type Provider, type Reservation } from '../_shared/gateway.ts'
 

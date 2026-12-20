@@ -10,6 +10,8 @@
     "coach:cases": "node scripts/coach-cases.mjs",
     "coach:eval": "node scripts/coach-lab.mjs eval",
     "coach:simulate": "node scripts/coach-lab.mjs simulate",
+    "coach:heldout": "node scripts/coach-heldout.mjs",
+    "coach:brief": "node scripts/coach-brief.mjs",
     "coach:report": "node scripts/coach-lab.mjs report",
     "coach:cost": "node scripts/coach-cost.mjs",
     "test": "vitest run",

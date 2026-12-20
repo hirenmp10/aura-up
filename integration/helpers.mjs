@@ -102,7 +102,7 @@ export async function rowsOwnedBy(userId) {
 
 let browser
 export async function openBrowser() {
-  browser ??= await chromium.launch({ headless: process.env.IT_HEADED !== '1' })
+  browser ??= await chromium.launch({ headless: process.env.IT_HEADED !== '1', ...(process.env.IT_CHROMIUM_PATH && { executablePath: process.env.IT_CHROMIUM_PATH }) })
   return browser
 }
 // The home greeting only. A bare /Good morning/ also matches the exercise "Bodyweight Good Morning" in today's workout.

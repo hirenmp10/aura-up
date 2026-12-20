@@ -1,0 +1,18 @@
+$ (bundled roots only)
+Deno 2.9.9 · DENO_CERT not set · DENO_TLS_CA_STORE default · proxy set
+OK    npm registry (SDK download at function start): TLS verified, HTTP 200
+FAIL  Anthropic API host (no key sent): Error: error sending request for url (https://api.anthropic.com/): client error (Connect): invalid peer certificate: UnknownIssuer
+
+UnknownIssuer means a certificate was signed by an authority Deno does not trust, which is typical
+of a TLS-inspecting proxy. It is an environment issue, not an app defect. Do not disable verification.
+Fix: obtain the proxy's CA bundle from whoever runs the network, then
+  - Deno CLI: set DENO_CERT=<bundle path> (or DENO_TLS_CA_STORE=system after installing it in the OS store)
+  - Supabase local Edge Runtime: see docs/sprint-03/AI-INTEGRATION-REPORT.md, "Certificate trust".
+A hosted Supabase project on the public internet does not need this.
+exit=2
+
+$ DENO_CERT=<approved bundle>
+Deno 2.9.9 · DENO_CERT set · DENO_TLS_CA_STORE default · proxy set
+OK    npm registry (SDK download at function start): TLS verified, HTTP 200
+OK    Anthropic API host (no key sent): TLS verified, HTTP 404
+exit=0

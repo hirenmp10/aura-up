@@ -16,7 +16,7 @@ describe('consent enforcement in the real Coach function', () => {
   })
 
   it('reports a configured provider', async () => {
-    expect((await callFunction('coach', { token: a.token, method: 'GET' })).body).toEqual({ configured: true })
+    expect((await callFunction('coach', { token: a.token, method: 'GET' })).body).toEqual({ configured: true, provider: 'anthropic', model: 'synthetic-model' })
   })
 
   it('refuses a request without consent, before any provider call', async () => {

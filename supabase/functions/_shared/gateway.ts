@@ -111,7 +111,8 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
     if (!userId) return fail(401, 'unauthorised')
 
     const { config, provider } = deps
-    if (request.method === 'GET') return send(200, { configured: !!(config && provider) })
+    // Provider and model names are not secret; they let the app say which model answered.
+    if (request.method === 'GET') return send(200, { configured: !!(config && provider), ...(config && provider && { provider: config.provider, model: config.model }) })
     if (!config || !provider) return fail(503, 'not_configured')
 
     const raw = await readCapped(request, MAX_BODY_BYTES)
@@ -160,6 +161,7 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
       return fail(499, 'cancelled')
     }
     const watch = requestId && deps.isCancelled ? { check: () => deps.isCancelled!(userId, requestId), everyMs: config.limits.cancelPollMs } : undefined
+    const started = Date.now()
     const result = await callProvider(provider, input, config.limits, request.signal, deps.sleep, watch)
     if (typeof result === 'string') {
       // A failed call is assumed free; a timed-out or cancelled one may have been billed.
@@ -175,7 +177,7 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
     if (!answer) return fail(502, 'invalid_response')
     const said = [answer.text, ...answer.followUps, ...answer.actions.map((a) => (a.type === 'remember' ? a.text : ''))]
     if (said.some(isUnsafeAnswer)) return fail(502, 'unsafe_response')
-    return send(200, answer)
+    return send(200, { ...answer, meta: { provider: config.provider, model: config.model, ms: Date.now() - started } })
   } catch {
     return fail(500, 'server_error')
   }

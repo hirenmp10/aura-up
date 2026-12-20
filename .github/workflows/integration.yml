@@ -33,6 +33,15 @@ jobs:
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
 
+      # The stack's host ports (54420-54430, scripts/integration/ports.mjs) lie inside Linux's ephemeral range
+      # (32768-60999), so outbound connections such as image pulls can take one between the preflight probe and
+      # container start (runs #12 and #16: "address already in use"). Reserving them keeps the kernel from
+      # handing them out as source ports; services can still listen on them.
+      - name: Reserve the stack's host ports
+        run: |
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54420-54430
+          sysctl net.ipv4.ip_local_reserved_ports
+
       # Fails here, naming the missing piece, if Docker, the CLI or the browser is unavailable.
       - name: Check prerequisites
         run: npm run integration:preflight

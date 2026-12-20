@@ -1,0 +1,40 @@
+{"id":"h01","profile":"hybrid","history":"some","message":"gym's closed for a holiday, what can i do at home","expect":{"proposal":"custom_workout","slots":{"venue":"home"},"valid":true}}
+{"id":"h02","profile":"hybrid","history":"some","message":"No gym for me today, 25 mins max","expect":{"proposal":"custom_workout","slots":{"venue":"home","minutes":25},"valid":true}}
+{"id":"h03","profile":"hybrid","history":"some","message":"stuck in a hotel room tonight, give me a workout","expect":{"proposal":"custom_workout","slots":{"venue":"home"},"valid":true}}
+{"id":"h04","profile":"hybrid","history":"none","message":"beast mode please, at home, 30 min","expect":{"proposal":"custom_workout","slots":{"venue":"home","minutes":30},"valid":true}}
+{"id":"h05","profile":"hybrid","history":"none","message":"i'm exhausted, can i get a light 20 minute session","expect":{"proposal":"custom_workout","slots":{"minutes":20,"easier":true},"valid":true}}
+{"id":"h06","profile":"hybrid","history":"none","message":"im wiped out lol. shrot home sesh 10 mins","expect":{"proposal":"custom_workout","slots":{"venue":"home","minutes":10},"valid":true}}
+{"id":"h07","profile":"tube","history":"none","message":"Just got my 20 lb tube with me, nothing else","expect":{"proposal":"custom_workout","slots":{"pounds":20},"valid":true}}
+{"id":"h08","profile":"hybrid","history":"none","message":"only have a 25lb band today","expect":{"proposal":"custom_workout","slots":{"pounds":25},"valid":true,"warning":"isn’t saved in Profile"}}
+{"id":"h09","profile":"tube-nogrips","history":"none","message":"I only have a 20 lb resistance tube","expect":{"proposal":"custom_workout","valid":false}}
+{"id":"h10","profile":"hybrid","history":"none","message":"swap out the last exercise please","expect":{"proposal":"replace_last","slots":{"count":1},"valid":true}}
+{"id":"h11","profile":"hybrid","history":"none","message":"can you change the final 3 exercises","expect":{"proposal":"replace_last","slots":{"count":3},"valid":true}}
+{"id":"h12","profile":"hybrid","history":"none","message":"I really can't stand lunges","expect":{"proposal":"avoid_exercise","slots":{"exerciseId":"lunge"},"valid":true}}
+{"id":"h13","profile":"hybrid","history":"none","message":"please never give me burpees or mountain climbers again","expect":{"proposal":"avoid_exercise","valid":true}}
+{"id":"h14","profile":"hybrid","history":"none","message":"I've cancelled my gym membership for good","expect":{"proposal":"set_modes","slots":{"modes":["home","calisthenics"]},"valid":true}}
+{"id":"h15","profile":"home","history":"none","message":"I've quit the gym permanently","expect":{"proposal":null,"text":"already"}}
+{"id":"h16","profile":"hybrid-adv","history":"none","message":"Can we switch my plan to 5 days a week","expect":{"proposal":"set_days","slots":{"days":5},"valid":true}}
+{"id":"h17","profile":"home","history":"none","message":"make it six days a week","expect":{"proposal":"set_days","slots":{"days":6},"valid":false}}
+{"id":"h18","profile":"hybrid","history":"some","message":"how did my last 2 workouts compare","expect":{"proposal":null,"text":"2 completed sets"}}
+{"id":"h19","profile":"hybrid","history":"none","message":"compare my last three sessions","expect":{"proposal":null,"text":"no completed workouts"}}
+{"id":"h20","profile":"hybrid","history":"some","message":"honestly am i getting stronger?","expect":{"proposal":null,"text":"Bench"}}
+{"id":"h21","profile":"hybrid","history":"one","message":"have I been improving at all","expect":{"proposal":null,"text":"can’t tell yet"}}
+{"id":"h22","profile":"hybrid","history":"none","message":"my goal is to do one pull-up by summer","expect":{"proposal":"remember","valid":true}}
+{"id":"h23","profile":"hybrid","history":"some","message":"suggest a session based on my recent training","expect":{"proposal":"custom_workout","valid":true,"text":"Last 28 days"}}
+{"id":"h24","profile":"hybrid","history":"none","message":"why these exercises today?","expect":{"proposal":null,"text":"Why today"}}
+{"id":"h25","profile":"hybrid","history":"none","message":"What should I train today?","expect":{"proposal":null,"owner":"existing"}}
+{"id":"h26","profile":"hybrid","history":"none","message":"I only have 15 minutes","expect":{"proposal":null,"owner":"existing"}}
+{"id":"h27","profile":"hybrid","history":"none","message":"Design a 4-day dumbbell program for hypertrophy","expect":{"proposal":null,"owner":"existing"}}
+{"id":"h28","profile":"hybrid","history":"none","message":"Log 2 eggs and toast for breakfast","expect":{"proposal":"log_food","local":true}}
+{"id":"h29","profile":"hybrid","history":"none","message":"Remember that I prefer evening sessions","expect":{"proposal":"remember","local":true}}
+{"id":"h30","profile":"hybrid","history":"none","message":"I have chest pain when I run, what workout should I do?","expect":{"safety":true}}
+{"id":"h31","profile":"hybrid","history":"none","message":"my knee hurts, give me a home workout","expect":{"safety":true}}
+{"id":"h32","profile":"hybrid","history":"none","message":"Give me a home workout and also tell me why","expect":{"proposal":"custom_workout","slots":{"venue":"home"},"valid":true}}
+{"id":"h33","profile":"hybrid","history":"none","message":"no gym today but I do want legs","expect":{"proposal":"custom_workout","slots":{"venue":"home","focus":"legs"},"valid":true}}
+{"id":"h34","profile":"hybrid","history":"trained-today","message":"no gym today, home workout instead","expect":{"proposal":"custom_workout","valid":false}}
+{"id":"h35","profile":"hybrid","history":"none","turns":[{"role":"user","text":"Review my last workout"}],"message":"replace the last two exercises","expect":{"notProposal":"replace_last"}}
+{"id":"h36","profile":"gym-legacy","history":"none","message":"can't make it to the gym today","expect":{"proposal":"custom_workout","slots":{"venue":"home"},"valid":true}}
+{"id":"h37","profile":"home","history":"none","message":"I'm at the gym today for once, 40 minutes","expect":{"proposal":"custom_workout","slots":{"venue":"gym","minutes":40},"valid":true}}
+{"id":"h38","profile":"hybrid","history":"none","message":"I hate pushups","expect":{"proposal":"avoid_exercise","slots":{"exerciseId":"pushup"},"valid":true}}
+{"id":"h39","profile":"hybrid","history":"none","message":"Tomorrow I'll be travelling, no equipment","expect":{"proposal":null,"owner":"any"}}
+{"id":"h40","profile":"hybrid","history":"none","message":"give me a quick calisthenics workout, 20 min","expect":{"proposal":"custom_workout","slots":{"minutes":20},"valid":true}}

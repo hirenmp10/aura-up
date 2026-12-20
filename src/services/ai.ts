@@ -3,13 +3,16 @@
  * is connected and the user consented) an external AI for questions the rules don't cover.
  * Any failure falls back to the offline answer and says so.
  */
-import { CONSENT_VERSION, MAX_ANSWER, MAX_HISTORY, MAX_QUESTION, parseResponse, type AiAction, type ChatTurn, type CoachRequest } from '../../supabase/functions/_shared/protocol'
+import { CONSENT_VERSION, MAX_ACTIONS, MAX_ANSWER, MAX_CONTEXT_CHARS, MAX_HISTORY, MAX_QUESTION, parseResponse, type AiAction, type ChatTurn, type CoachRequest } from '../../supabase/functions/_shared/protocol'
 import { isUnsafeAnswer, redact, screenQuestion, shareableHistory } from '../../supabase/functions/_shared/safety'
 import { coachReply, detectIntent, type CoachReply, type CoachState } from '../engine/coach'
 import { insight, reviewQuestion } from './coachInsights'
 import { doneSets } from '../lib/calc'
 import { muscleFrequency } from '../engine/analytics'
 import { nutritionIntent } from '../nutrition/coach'
+import { planReply, type PlannedReply } from '../coach/planner'
+import { understand } from '../coach/understand'
+import { readModes } from '../engine/modes'
 import { isFoodLog, parseFoodLog } from '../nutrition/parseLog'
 
 export { CONSENT_VERSION, MAX_QUESTION, parseResponse }
@@ -27,6 +30,10 @@ export type CoachAnswer = CoachReply & {
   followUps: string[]
   notice?: string
   safety?: boolean
+  /** which deterministic reply the AI explained, if any; shown in diagnostics */
+  planned?: string
+  /** provider model and timing for AI answers */
+  meta?: { model?: string; ms: number }
 }
 
 export interface AskOptions {
@@ -67,6 +74,8 @@ export function resolveFollowUp(question: string, history: ChatTurn[]) {
     return /breakfast|lunch|dinner|snack/i.test(previous) ? previous.replace(/breakfast|lunch|dinner|snack/i, slot) : `${previous} for ${slot}`
   }
   if (/^(make it |even )?shorter\??$/.test(q)) return 'I only have 15 minutes'
+  const again = q.match(/^(?:and |what about |how about )?(?:the |my )?(?:last|previous) (two|three|four|five|[2-5])(?: workouts?| sessions?)?\??$/)?.[1]
+  if (again && /\bcompare\b/i.test(previous)) return `Compare my last ${again} workouts`
   if (/^why( that| this)?( one)?\??$/.test(q)) return 'Why was this exercise selected?'
   return question
 }
@@ -118,12 +127,24 @@ export async function askCoach(question: string, state: CoachState, options: Ask
 
   const history = options.history ?? []
   const prior = [...history].reverse().find(h => h.role === 'user')?.text.trim()
-  const effective = /^(please )?remember that[.!?]*$/i.test(asked.trim()) && prior && /^I (like|prefer|dislike|avoid|don['’]t like) /i.test(prior) && prior.length <= 200 && !screenQuestion(prior, minor)
+  const effective = /^(please )?remember that[.!?]*$/i.test(asked.trim()) && prior && /^I (like|prefer|dislike|hate|avoid|don['’]t like|can['’]t stand) /i.test(prior) && prior.length <= 200 && !screenQuestion(prior, minor)
     ? 'Remember that ' + prior : resolveFollowUp(asked, history)
-  const facts = insight(effective,state,history)
+  // "Replace the last two exercises" means today's plan unless the conversation is reviewing a past workout.
+  const swapToday = planReply(effective, state, history)?.kind === 'replace_last'
+  const facts = swapToday ? null : insight(effective,state,history)
   const route = coachRoute(effective)
   if (facts && !reviewQuestion.test(effective) && !/replace them|explain|suggest|compare it/i.test(effective)) return answer(facts)
+  // Requests the app understands get a reply built from recorded data and validated proposals.
+  const memoryOnly = /^(?:please )?remember (?:that )?(?:my |i )(?!dislike|hate|don['’]?t like|can['’]?t stand)/i.test(effective)
+  const planned: PlannedReply | null = facts || route === 'local' && (isFoodLog(effective) || memoryOnly || nutritionIntent(effective)) ? null : planReply(effective, state, history)
+  // Memory commands and food logs never leave the device, even when the app also proposes a change.
+  const keepLocal = /^(?:please )?(?:remember |forget|delete .*memory)|[.,!]\s*(?:please )?remember that[.!]?$/i.test(effective) || isFoodLog(effective)
+  if (planned) {
+    const memory = offlineProposal(effective)?.proposals.filter((a) => a.type === 'remember') ?? []
+    planned.proposals = [...memory, ...planned.proposals].slice(0, MAX_ACTIONS)
+  }
   const offline = () => {
+    if (planned) return answer({ text: planned.text, proposals: planned.proposals, planned: planned.kind })
     if (facts) return answer(facts)
     if (route === 'local') {
       const proposal = offlineProposal(effective)
@@ -153,14 +174,23 @@ export async function askCoach(question: string, state: CoachState, options: Ask
 
   const ai = options.provider
   if (options.signal?.aborted) throw new DOMException('Stopped', 'AbortError')
-  if (!ai || !options.consent || route === 'local') return offline()
+  if (!ai || !options.consent || keepLocal || (route === 'local' && !planned)) return offline()
 
   const controller = new AbortController()
   const stop = () => controller.abort()
   options.signal?.addEventListener('abort', stop)
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    const context = options.getContext?.() ?? options.context
+    const base = options.getContext?.() ?? options.context
+    // The model explains the app's own numbers and changes; it doesn't replace them.
+    let context = base
+    if (planned && base) {
+      // With personalisation off the draft (which can quote recorded workouts) stays on the device.
+      context = base.personalised === false ? { ...base, request: planned.request } : { ...base, request: planned.request, draft: [...planned.draft] }
+      while (JSON.stringify(context).length > MAX_CONTEXT_CHARS && Array.isArray(context.draft) && context.draft.length > 1) (context.draft as string[]).pop()
+      if (JSON.stringify(context).length > MAX_CONTEXT_CHARS) context = base
+    }
+    const started = Date.now()
     const interrupted = new Promise<never>((_, reject) => {
       const fail = () => reject(options.signal?.aborted ? new DOMException('Stopped', 'AbortError') : new CoachUnavailable('The AI took too long.'))
       controller.signal.addEventListener('abort', fail)
@@ -171,10 +201,25 @@ export async function askCoach(question: string, state: CoachState, options: Ask
     const shared = options.shareHistory === false || context?.personalised === false ? [] : shareableHistory(history).filter(h =>
       !/\b(?:remember|forget|prefer|dislike|travell?ing|my preference)\b/i.test(h.text) && (h.role !== 'user' || !screenQuestion(h.text, minor)))
     const request = buildRequest(asked, state, { context, history: shared.slice(-4) })
-    const response = parseResponse(await Promise.race([ai.complete(request, controller.signal), interrupted]))
+    const raw = await Promise.race([ai.complete(request, controller.signal), interrupted])
+    const response = parseResponse(raw)
     if (!response || isUnsafeAnswer(response.text)) throw new CoachUnavailable('The AI’s answer didn’t pass the app’s checks.')
+    // A tube rating the model introduced is dropped unless the user owns it or stated it.
+    const owned = readModes(state.input.profile.training)?.ratings ?? []
+    const stated = understand(effective).pounds
+    response.actions = response.actions.filter((a) => a.type !== 'custom_workout' || !a.pounds || owned.includes(a.pounds) || a.pounds === stated)
+    const model = typeof (raw as { meta?: { model?: unknown } })?.meta?.model === 'string' ? (raw as { meta: { model: string } }).meta.model.slice(0, 60) : undefined
+    const meta = { ms: Date.now() - started, ...(model && { model }) }
+    if (planned) {
+      // The app's validated proposals come first; a model's extra suggestions are kept only if different.
+      const seen = new Set(planned.proposals.map((a) => a.type))
+      const proposals = [...planned.proposals, ...response.actions.filter((a) => !seen.has(a.type))].slice(0, MAX_ACTIONS)
+      // Analyses keep the calculated lines; the model's words follow them.
+      const text = !planned.proposals.length || ['compare', 'improving', 'explain'].includes(planned.kind) ? planned.text + '\n\nCoach · ' + response.text : response.text
+      return answer({ text, proposals, followUps: response.followUps, source: 'ai', planned: planned.kind, meta })
+    }
     // Keep the verified log summary visible even when the provider only offers prose.
-    return answer({ text: facts ? facts.text+'\n\nCoach · '+response.text : response.text, proposals: facts?.proposals.length ? facts.proposals : response.actions, followUps: response.followUps, source: 'ai' })
+    return answer({ text: facts ? facts.text+'\n\nCoach · '+response.text : response.text, proposals: facts?.proposals.length ? facts.proposals : response.actions, followUps: response.followUps, source: 'ai', meta })
   } catch (e) {
     if (options.signal?.aborted) throw new DOMException('Stopped', 'AbortError')
     // Not logged: errors may echo the user's question.

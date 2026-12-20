@@ -6,7 +6,7 @@
 import { coachWeek } from './coachWeek'
 import { easePreview } from '../engine/review'
 import { parseAction, type AiAction } from '../../supabase/functions/_shared/protocol'
-import { exerciseById } from '../data/exercises'
+import { exerciseById, TRAINING_LIBRARY } from '../data/exercises'
 import { isAllowed } from '../engine/constraints'
 import { recoveryTrends } from '../engine/analytics'
 import { constraintsFor, generateSession, FOCUS_TITLES } from '../engine/generator'
@@ -22,7 +22,11 @@ import { generateDay, generateWeekMenus, replaceMeal, shoppingList } from '../nu
 import { mealOfSlot } from '../nutrition/summary'
 import { expiry, conflicts, addMemory, KEEP, saveReport, scrub } from '../store/coach'
 import { planContext, putMenus } from '../store/nutrition'
-import { currentPlan, reschedule, setDaySession, trainingInput } from '../store/training'
+import { currentPlan, ensurePlan, regenerate, reschedule, setDaySession, trainingInput } from '../store/training'
+import { DAY_SPREAD } from '../data/profileDefaults'
+import { labels, readModes, type Mode, type TrainingModes } from '../engine/modes'
+import type { Constraints } from '../engine/constraints'
+import type { Profile } from '../types'
 import type { Data } from '../store/useStore'
 
 export interface Proposal {
@@ -50,20 +54,47 @@ export function propose(action: AiAction, d: Data, today: string): ProposalResul
   const checkIn = d.checkIns.find((x) => x.date === today)
   const ready = checkIn ? readiness(checkIn) : null
 
-  const workout = (session: PlannedSession, title: string): ProposalResult => {
+  const workout = (session: PlannedSession, title: string, limits: Constraints = c, note?: string): ProposalResult => {
     if (ready?.suggestion === 'rest') return no(`Today’s check-in says rest. ${ready.care ?? ''}`.trim())
     if (!plan) return no('There’s no weekly plan yet. Open Home to create one.')
     if (input.workouts.some((w) => w.date === today)) return no('You’ve already trained today. Rest and recover.')
     // The check-in limits apply to anything proposed.
-    const safe = ready ? applyReadiness(session, ready, input, c) : session
-    if (!safe?.exercises.length || safe.exercises.some(p => !isAllowed(exerciseById(p.exerciseId), c))) return no('No safe exercises fit that with your limits and equipment.')
+    const safe = ready ? applyReadiness(session, ready, input, limits) : session
+    if (!safe?.exercises.length || safe.exercises.some(p => !isAllowed(exerciseById(p.exerciseId), limits))) return no('No safe exercises fit that with your limits and equipment.')
     return {
       title,
       lines: [`About ${safe.minutes} minutes, replacing today’s plan:`, ...sessionLines(safe)],
-      warnings: safe.notes,
+      warnings: [...(note ? [note] : []), ...safe.notes],
       confirmLabel: 'Use this workout',
       apply: (now) => setDaySession(now, today, safe),
     }
+  }
+
+
+  /** A lasting settings change: previews the regenerated week. Completed and edited days are kept. */
+  const rebuild = (change: (now: Data) => Partial<Data>, title: string, summary: string[], warnings: string[]): ProposalResult => {
+    const patch = change(d)
+    const draft = regenerate({ ...d, ...patch }, today)
+    const upcoming = draft?.days.filter((x) => x.date >= today && x.type === 'training' && !x.movedTo) ?? []
+    const after = trainingInput({ ...d, ...patch }, today)!
+    for (const day of upcoming) {
+      const limits = constraintsFor(after, day.date)
+      if (!day.session?.exercises.length || day.session.exercises.some((p) => !isAllowed(exerciseById(p.exerciseId), limits))) return no('That change leaves a day with no safe workout. Review it in Profile.')
+    }
+    return {
+      title,
+      lines: [...summary, ...upcoming.map((x) => `${dayLabel(x.date)} · ${x.session!.title} · ${x.session!.minutes} min${x.edited ? ' (your edit kept)' : ''}`)],
+      warnings: [...warnings, 'Past workouts and days you edited stay as they are.'],
+      confirmLabel: 'Save this change',
+      apply: (now) => { const p = change(now); return { ...p, ...ensurePlan({ ...now, ...p }, today) } },
+    }
+  }
+  const kit = readModes(input.profile.training)
+  const withModes = (p: Profile, modes: Mode[]): Profile => {
+    const training: TrainingModes = { ...(kit ?? { ratings: [], gear: [], gymDays: [] }), modes, ...(!modes.includes('gym') && { gymDays: [] }) }
+    delete training.weekendSplit
+    const location = modes.includes('gym') ? (modes.includes('home') || modes.some((m) => m !== 'gym') ? 'both' : 'gym') : 'home'
+    return { ...p, training, location }
   }
 
   switch (action.type) {
@@ -85,6 +116,78 @@ export function propose(action: AiAction, d: Data, today: string): ProposalResul
     }
     case 'generate_workout':
       return workout(generateSession(input, { id: `${today}.coach`, focus: action.focus, minutes: action.minutes, constraints: c }), `${FOCUS_TITLES[action.focus]} workout`)
+    case 'custom_workout': {
+      // One day only: a temporary copy of the profile shapes the session; nothing in Profile changes.
+      let profile: Profile = { ...input.profile }
+      let modes: Mode[] | undefined = action.modes ?? kit?.modes
+      if (action.venue === 'home') {
+        modes = (modes ?? ['home']).filter((m) => m !== 'gym')
+        if (!modes.length) modes = ['home']
+      }
+      if (action.venue === 'gym' && modes && !modes.includes('gym')) modes = [...modes.filter((m) => m !== 'home'), 'gym']
+      let note: string | undefined
+      if (action.pounds) {
+        modes = [...new Set([...(modes ?? []), 'tube' as Mode])]
+        if (!kit?.gear.some((g) => g === 'grips' || g === 'handles')) return no('Do you have compatible handles or factory grips for that tube? Confirm them in Profile first, then ask again.')
+        if (profile.goal === 'bodyweight') return no('Your bodyweight-only goal excludes tubes. Change your goal to include resisted work first.')
+        if (!kit.ratings.includes(action.pounds)) note = `Uses the ${action.pounds} lb tube you mentioned. It isn’t saved in Profile.`
+      }
+      if (modes) {
+        profile = withModes(profile, modes)
+        if (action.pounds) profile.training = { ...profile.training!, ratings: [action.pounds], selected: action.pounds }
+      } else if (action.venue) profile.location = action.venue
+      if (modes && action.venue) profile.location = action.venue === 'gym' ? 'gym' : 'home'
+      const temp = { ...input, profile }
+      const limits = constraintsFor(temp, today)
+      // Easing removes sets, so an eased session starts a little longer and is trimmed back to the time asked for.
+      let session = generateSession(temp, { id: `${today}.coach`, focus: action.focus, minutes: action.easier ? Math.min(120, Math.round(action.minutes * 1.4)) : action.minutes, constraints: limits })
+      if (action.easier) {
+        session = makeEasier(session)
+        if (session.minutes > action.minutes) session = shorten(session, action.minutes)
+      }
+      const kind = modes && modes.length > 1 && modes.some((m) => m !== 'gym' && m !== 'home') ? 'Beast Mode' : modes?.length ? modes.map((m) => labels[m]).join(' + ') : null
+      const where = action.venue === 'home' ? 'Home' : action.venue === 'gym' ? 'Gym' : null
+      const title = [where, kind && kind !== where ? kind : null, FOCUS_TITLES[action.focus], action.pounds ? `${action.pounds} lb tube` : null].filter(Boolean).join(' · ')
+      const result = workout({ ...session, title }, `${title} · today`, limits, note)
+      return 'rejected' in result ? result : { ...result, warnings: ['For today only. Your weekly plan and Profile are unchanged.', ...result.warnings] }
+    }
+    case 'replace_last': {
+      if (!planned?.exercises.length) return no('There’s no workout planned today.')
+      if (input.workouts.some((w) => w.date === today)) return no('You’ve already trained today.')
+      let next = planned
+      const swaps: string[] = []
+      for (const p of planned.exercises.slice(-action.count)) {
+        const pick = substitutes(p.exerciseId, c, next.exercises.map((x) => x.exerciseId))[0]
+        if (!pick) continue
+        next = swapExercise(next, p.exerciseId, pick.id, input, c)
+        swaps.push(`${exerciseById(p.exerciseId).name} → ${pick.name}`)
+      }
+      if (!swaps.length) return no('There are no safe alternatives for those exercises with your equipment and limits.')
+      const result = workout(next, swaps.length === 1 ? `Swap ${swaps[0]}` : `Swap the last ${swaps.length} exercises`)
+      return 'rejected' in result ? result : { ...result, lines: [...swaps, ...result.lines] }
+    }
+    case 'avoid_exercise': {
+      if (!TRAINING_LIBRARY.some((e) => e.id === action.exerciseId)) return no('I don’t recognise that exercise.')
+      const ex = exerciseById(action.exerciseId)
+      if (input.prefs.avoided.includes(action.exerciseId)) return no(`${ex.name} is already excluded.`)
+      return rebuild(
+        (now) => ({ exercisePrefs: { ...now.exercisePrefs, favorites: now.exercisePrefs.favorites.filter((x) => x !== action.exerciseId), avoided: [...now.exercisePrefs.avoided.filter((x) => x !== action.exerciseId), action.exerciseId] } }),
+        `Stop suggesting ${ex.name}`, [`${ex.name} won’t appear in generated plans or swaps. Undo it from the exercise page.`], [])
+    }
+    case 'set_modes': {
+      const same = kit && kit.modes.length === action.modes.length && action.modes.every((m) => kit.modes.includes(m))
+      if (same) return no('Those are already your training modes.')
+      if (action.modes.includes('tube') && !kit?.selected) return no('Add your tube rating and grips in Profile before adding tube training.')
+      return rebuild((now) => ({ profile: withModes(now.profile!, action.modes) }), `Train with ${action.modes.map((m) => labels[m]).join(' + ')}`,
+        [`From now on, your weekly plan uses ${action.modes.map((m) => labels[m]).join(', ')}.`], ['This changes your saved training modes. You can change them back in Profile.'])
+    }
+    case 'set_days': {
+      if (action.days === input.profile.trainingDays.length) return no(`You already train ${action.days} days a week.`)
+      if (action.days > c.maxDays) return no(`${action.days} days would exceed your current limit of ${c.maxDays} a week for your level and recovery.`)
+      const days = DAY_SPREAD[action.days]
+      return rebuild((now) => ({ profile: { ...now.profile!, trainingDays: days, daysPerWeek: action.days } }), `${action.days} training days a week`,
+        [`Training days: ${days.map((x) => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][x]).join(', ')}.`], ['This changes your saved training days. You can change them in Profile.'])
+    }
     case 'recovery_session':
       return workout(generateSession(input, { id: `${today}.recovery`, focus: 'mobility', minutes: action.minutes, constraints: c }), 'Recovery session')
     case 'modify_today':

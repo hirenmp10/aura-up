@@ -1,0 +1,44 @@
+[PASS] Found project root
+[PASS] git found
+[PASS] node found
+[PASS] npm found
+[PASS] docker found
+[WARNING] Install locked dependencies with npm ci before checking the pinned browser.
+[PASS] evaluation/scenarios.jsonl
+[PASS] scripts/coach-lab.mjs
+[PASS] src/engine/review.ts
+[PASS] src/services/ai.ts
+[PASS] src/services/aiGateway.ts
+[PASS] src/services/coachContext.ts
+[PASS] src/pages/Coach.tsx
+[PASS] supabase/functions/coach/index.ts
+[PASS] supabase/functions/_shared/anthropic.ts
+[PASS] src/coach/understand.ts
+[PASS] src/coach/planner.ts
+[PASS] evaluation/heldout.jsonl
+[PASS] supabase/functions/.env.example
+[PASS] npm script dev exists
+[PASS] npm script test exists
+[PASS] npm script build exists
+[PASS] npm script integration:preflight exists
+[PASS] npm script coach:eval exists
+[PASS] npm script coach:simulate exists
+[PASS] npm script coach:heldout exists
+[PASS] npm script coach:report exists
+[PASS] npm script coach:cost exists
+[PASS] Direct dependency folders found. Versions not checked.
+[UNKNOWN] Git unavailable on PATH.
+[FAIL] node.exe missing from PATH. Local development requires Node and npm.
+[FAIL] npm.cmd missing from PATH. Local development requires Node and npm.
+[WARNING] No Supabase CLI found. Local stack diagnostics may be unavailable.
+[UNKNOWN] .env absent (optional)
+[UNKNOWN] .env.local absent (optional)
+[UNKNOWN] .env.development absent (optional)
+[UNKNOWN] .env.development.local absent (optional)
+[WARNING] VITE_SUPABASE_URL missing. Guest rules remain available.
+[WARNING] VITE_SUPABASE_ANON_KEY missing. Guest rules remain available.
+[UNKNOWN] supabase/functions/.env absent. Copy supabase/functions/.env.example for local AI testing.
+[UNKNOWN] Deno not installed (optional). It runs scripts/diagnostics/tls-check.ts and sdk-smoke.ts.
+[WARNING] A proxy is configured. If Edge Functions fail with UnknownIssuer, see docs/sprint-03/AI-INTEGRATION-REPORT.md (certificate trust). Never disable verification.
+[WARNING] No successful local HEAD response on 5199. Check the Vite port and server.
+[UNKNOWN] Hosted deployment, sign-in, consent, quotas, provider credentials and live replies require separate checks.

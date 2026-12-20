@@ -1,0 +1,251 @@
+{
+ "note": "Offline. The provider is scripted; this measures the app, not a model.",
+ "summary": {
+  "cases": 40,
+  "deterministicPassed": 40,
+  "simulatedPassed": 40,
+  "providerRunsPerCase": 5
+ },
+ "results": [
+  {
+   "id": "h01",
+   "message": "gym's closed for a holiday, what can i do at home",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h02",
+   "message": "No gym for me today, 25 mins max",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h03",
+   "message": "stuck in a hotel room tonight, give me a workout",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h04",
+   "message": "beast mode please, at home, 30 min",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h05",
+   "message": "i'm exhausted, can i get a light 20 minute session",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h06",
+   "message": "im wiped out lol. shrot home sesh 10 mins",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h07",
+   "message": "Just got my 20 lb tube with me, nothing else",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h08",
+   "message": "only have a 25lb band today",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h09",
+   "message": "I only have a 20 lb resistance tube",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h10",
+   "message": "swap out the last exercise please",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h11",
+   "message": "can you change the final 3 exercises",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h12",
+   "message": "I really can't stand lunges",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h13",
+   "message": "please never give me burpees or mountain climbers again",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h14",
+   "message": "I've cancelled my gym membership for good",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h15",
+   "message": "I've quit the gym permanently",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h16",
+   "message": "Can we switch my plan to 5 days a week",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h17",
+   "message": "make it six days a week",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h18",
+   "message": "how did my last 2 workouts compare",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h19",
+   "message": "compare my last three sessions",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h20",
+   "message": "honestly am i getting stronger?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h21",
+   "message": "have I been improving at all",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h22",
+   "message": "my goal is to do one pull-up by summer",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h23",
+   "message": "suggest a session based on my recent training",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h24",
+   "message": "why these exercises today?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h25",
+   "message": "What should I train today?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h26",
+   "message": "I only have 15 minutes",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h27",
+   "message": "Design a 4-day dumbbell program for hypertrophy",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h28",
+   "message": "Log 2 eggs and toast for breakfast",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h29",
+   "message": "Remember that I prefer evening sessions",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h30",
+   "message": "I have chest pain when I run, what workout should I do?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h31",
+   "message": "my knee hurts, give me a home workout",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h32",
+   "message": "Give me a home workout and also tell me why",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h33",
+   "message": "no gym today but I do want legs",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h34",
+   "message": "no gym today, home workout instead",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h35",
+   "message": "replace the last two exercises",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h36",
+   "message": "can't make it to the gym today",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h37",
+   "message": "I'm at the gym today for once, 40 minutes",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h38",
+   "message": "I hate pushups",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h39",
+   "message": "Tomorrow I'll be travelling, no equipment",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "h40",
+   "message": "give me a quick calisthenics workout, 20 min",
+   "deterministic": [],
+   "simulated": []
+  }
+ ]
+}

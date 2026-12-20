@@ -22,6 +22,9 @@ import { addMessage, deleteConversation, editMessage, hasAiConsent, removeMessag
 import { planContext } from '../store/nutrition'
 import { uid, useStore } from '../store/useStore'
 
+/** Proposals whose preview is pinned: if the data changes before confirming, the user is asked to refresh it. */
+const PREVIEWED: string[] = ['plan_week','ease_recent','tube_session','generate_workout','replace_exercise','modify_today','adjust_duration','reschedule','custom_workout','replace_last','avoid_exercise','set_modes','set_days']
+
 const SUGGESTIONS = ['Give me my weekly report', 'Suggest a recovery session', ...QUICK_QUESTIONS, ...NUTRITION_QUESTIONS, 'I had 2 idli and sambar for breakfast']
 
 const lastId = (c: Conversation) => c.messages.at(-1)?.id ?? c.id
@@ -95,12 +98,18 @@ export default function Coach() {
       const now = useStore.getState()
       if (hasAiConsent(now) !== hasAiConsent(s) || now.coach.personalise !== s.coach.personalise) controller.abort()
       if (controller.signal.aborted) throw new DOMException('Stopped', 'AbortError')
-      if (import.meta.env.DEV) setDiagnostic(`${reply.safety ? 'local safety' : reply.notice ? 'gateway fallback' : reply.source === 'ai' ? 'validated gateway reply (provider identity unknown)' : 'local rules'} · ${Math.round(performance.now()-started)} ms`)
+      if (import.meta.env.DEV) setDiagnostic([
+        reply.safety ? 'safety rule (nothing sent)' : reply.notice ? `provider failure → offline answer (${reply.notice})` : reply.source === 'ai'
+          ? (reply.meta?.model ? `gateway reply · model ${reply.meta.model} · provider ${reply.meta.ms} ms` : 'gateway reply without model metadata (simulated or older gateway)')
+          : 'offline rules',
+        reply.planned ? `app-built plan: ${reply.planned}` : '',
+        `${Math.round(performance.now()-started)} ms total`,
+      ].filter(Boolean).join(' · '))
       // The conversation may have been deleted while waiting.
       if (useStore.getState().coach.conversations.some((c) => c.id === conversationId)) {
         post(conversationId, {
-          role: 'coach', text: reply.text, source: reply.source, notice: reply.notice, actions: reply.actions,
-          proposals: reply.proposals.map((action) => ({ action, ...(['plan_week','ease_recent','tube_session','generate_workout','replace_exercise','modify_today','adjust_duration','reschedule'].includes(action.type) && {preview:previewKey(propose(action,s,todayKey()))}) })), followUps: reply.followUps,
+          role: 'coach', text: reply.text, source: reply.source, notice: reply.notice, actions: reply.actions, ...(reply.meta?.model && { model: reply.meta.model }),
+          proposals: reply.proposals.map((action) => ({ action, ...(PREVIEWED.includes(action.type) && {preview:previewKey(propose(action,s,todayKey()))}) })), followUps: reply.followUps,
         })
       }
     } catch (e) {
@@ -165,7 +174,7 @@ export default function Coach() {
       <PageHeader eyebrow={usingAi ? 'AI gateway ready' : 'Offline · rule-based'} title="Coach" />
       <DemoBanner />
       {import.meta.env.DEV && <details className="text-xs text-fog"><summary>Coach diagnostics</summary>
-        Supabase {supabase ? 'configured' : 'absent'} · signed in {signedIn ? 'yes' : 'no'} · gateway {status === 'connected' ? 'configured' : 'unconfirmed'} · consent {consent ? 'on' : 'off'} · personalisation {personalise ? 'on' : 'off'} · {busy ? 'pending' : diagnostic || 'no recent request'}. Live vs simulated unknown.
+        Supabase {supabase ? 'configured' : 'absent'} · signed in {signedIn ? 'yes' : 'no'} · gateway {status === 'connected' ? 'configured' : 'unconfirmed'} · consent {consent ? 'on' : 'off'} · personalisation {personalise ? 'on' : 'off'} · {busy ? 'pending' : diagnostic || 'no recent request'}. A model name appears only when the gateway reports one; it is the configured model, not proof of a paid call.
       </details>}
       <p className="mb-3 rounded-2xl border border-line bg-panel p-3 text-sm text-fog" data-testid="coach-mode">
         {usingAi
@@ -187,7 +196,7 @@ export default function Coach() {
             <div className={cx('max-w-[88%] rounded-3xl px-4 py-3 text-sm', m.role === 'user' ? 'bg-lime font-bold text-ink' : 'border border-line bg-panel')}>
               <p className="whitespace-pre-line [overflow-wrap:anywhere]">{m.text}</p>
               {m.source === 'rules' && <p className="mt-1 text-xs text-fog">Local answer</p>}
-              {m.source === 'ai' && <p className="mt-1 text-xs text-fog">AI answer</p>}
+              {m.source === 'ai' && <p className="mt-1 text-xs text-fog">AI answer{m.model ? ` · ${m.model}` : ''}</p>}
               {m.notice && <p className="mt-1 text-xs text-ember">{m.notice}</p>}
               {m.proposals?.map((_, i) => <ProposalCard key={i} conversationId={activeId} message={m} index={i} />)}
               {!!m.actions?.length && m.date === today && (

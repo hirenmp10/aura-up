@@ -117,6 +117,15 @@ describe('upgrading an existing database and syncing through SQL', () => {
     await expect(db.query(`insert into public.user_records (user_id, client_id, kind, content) values ('${ALICE}', 'x', 'template', '{}')`)).rejects.toThrow(/row-level security/)
   })
 
+  it('stores resistance-tube and calisthenics sets with their own exercise keys', async () => {
+    await as(ALICE)
+    const sets = ['tube-curl-15', 'tube-squat-30', 'bw-squat'].map((exercise_key, i) => ({ client_id: `tube:0:${i}`, session_client_id: 'old-w1', exercise_key, exercise_order: 10 + i, set_number: 0, weight_kg: 0, reps: 12 }))
+    await apply(sets.map((row) => ({ op: 'upsert' as const, table: 'exercise_sets', row })), await cursor())
+    const keys = (await db.query<{ exercise_key: string }>(`select exercise_key from public.exercise_sets where client_id like 'tube:%' order by exercise_order`)).rows
+    expect(keys.map((r) => r.exercise_key)).toEqual(['tube-curl-15', 'tube-squat-30', 'bw-squat'])
+    await expect(apply([{ op: 'upsert', table: 'exercise_sets', row: { ...sets[0], client_id: 'tube:bad', exercise_key: 'tube curl; drop' } }], await cursor())).rejects.toThrow()
+  })
+
   it('applies a batch completely or not at all', async () => {
     await as(ALICE)
     const before = await amounts()
