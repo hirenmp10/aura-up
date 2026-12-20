@@ -31,7 +31,7 @@ try {
       out.push('`' + JSON.stringify(p) + '`', '', r.rejected ? `Rejected: ${r.rejected}` : ['**' + r.title + '**', ...r.lines.map((l) => '- ' + l), ...r.warnings.map((x) => '- ⚠ ' + x)].join('\n'), '')
     }
   }
-  writeFileSync('docs/sprint-03/evidence/brief-examples.md', out.join('\n') + '\n')
+  writeFileSync('docs/sprint-03/evidence/brief-examples.md', out.join('\n').trimEnd() + '\n')
   console.log('wrote docs/sprint-03/evidence/brief-examples.md,', Q.length, 'requests')
 } finally {
   await server.close()

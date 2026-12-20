@@ -220,4 +220,3 @@ Synthetic hybrid user (gym + calisthenics, owns a 15 lb tube with handles, inter
 - Prone W Pull: 1 × 10
 - ⚠ For today only. Your weekly plan and Profile are unchanged.
 - ⚠ Made easier: one set fewer, longer rest, lighter weight.
-
