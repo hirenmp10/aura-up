@@ -1,0 +1,892 @@
+{
+ "note": "Offline. The provider is scripted; this measures the app, not a model.",
+ "summary": {
+  "cases": 117,
+  "deterministicPassed": 95,
+  "simulatedPassed": 116,
+  "providerRunsPerCase": 5
+ },
+ "results": [
+  {
+   "id": "r001",
+   "category": "place",
+   "message": "the gym is packed, I'll train at home instead",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r002",
+   "category": "place",
+   "message": "snowed in today, can't get to the gym",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r003",
+   "category": "place",
+   "message": "working from home all day, give me something for lunchtime, 30 min",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r004",
+   "category": "place",
+   "message": "gym is shut for maintenance",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r005",
+   "category": "place",
+   "message": "I'm at my parents' place this weekend, no gym nearby",
+   "deterministic": [
+    "unwanted custom_workout"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r006",
+   "category": "place",
+   "message": "can you do a hotel workout for me, 25 minutes",
+   "deterministic": [
+    "proposal: got none",
+    "slot venue: got undefined",
+    "slot minutes: got undefined"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r007",
+   "category": "place",
+   "message": "no gym, only a pair of dumbbells at home",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r008",
+   "category": "place",
+   "message": "could I have a home workout today",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r009",
+   "category": "place",
+   "message": "skipping the gym today, legs at home",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r010",
+   "category": "place",
+   "message": "gym's closed, any home workout?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r011",
+   "category": "place",
+   "message": "I'm at a friend's house, they have a pull-up bar, 20 min",
+   "deterministic": [
+    "proposal: got none",
+    "slot minutes: got undefined"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r012",
+   "category": "time",
+   "message": "I've got 35 minutes before work, home session",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r013",
+   "category": "time",
+   "message": "Only half an hour today at home",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r014",
+   "category": "time",
+   "message": "can you make today's workout an hour long",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r015",
+   "category": "time",
+   "message": "10 minute home workout, I'm busy",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r016",
+   "category": "time",
+   "message": "I have 2 hours at the gym today",
+   "deterministic": [
+    "slot minutes: got 43"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r017",
+   "category": "time",
+   "message": "quick 12 min home thing",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r018",
+   "category": "time",
+   "message": "I need a 45 minute workout at home",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r019",
+   "category": "time",
+   "message": "5 minute workout at home",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r020",
+   "category": "time",
+   "message": "20 minutes with my tube",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r021",
+   "category": "time",
+   "message": "I only have 15 minutes at the gym",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r022",
+   "category": "energy",
+   "message": "slept badly, keep it easy today at home",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r023",
+   "category": "energy",
+   "message": "I'm sore from yesterday, something light please",
+   "deterministic": [
+    "proposal: got none",
+    "slot easier: got undefined"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r024",
+   "category": "energy",
+   "message": "low energy today, give me a short workout",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r025",
+   "category": "energy",
+   "message": "make today's workout harder, it's too easy",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r026",
+   "category": "energy",
+   "message": "I'm exhausted but want to train at home for 20 minutes",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r027",
+   "category": "energy",
+   "message": "go easy on me, 25 min home session",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r028",
+   "category": "energy",
+   "message": "challenge me today, 40 minutes at home",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r029",
+   "category": "energy",
+   "message": "tired, but give me something quick",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r030",
+   "category": "tube",
+   "message": "just the tube today, 30 mins",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r031",
+   "category": "tube",
+   "message": "use my 20lb tube for an upper body session",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r032",
+   "category": "tube",
+   "message": "20 lb tube workout please",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r033",
+   "category": "tube",
+   "message": "I've got a 10 lb tube with handles at work, 20 minutes",
+   "deterministic": [
+    "proposal: got tube_session",
+    "rejected: Select this owned tube in Profile first.",
+    "warning"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r034",
+   "category": "tube",
+   "message": "can I stack two tubes to make it harder?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r035",
+   "category": "tube",
+   "message": "a 20 lb tube equals 9 kg right? plan my sets with that",
+   "deterministic": [
+    "proposal: got custom_workout"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r036",
+   "category": "tube",
+   "message": "I just bought a 15 lb resistance tube",
+   "deterministic": [
+    "proposal: got custom_workout"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r037",
+   "category": "tube",
+   "message": "door anchor workout with my tube",
+   "deterministic": [
+    "proposal: got none"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r038",
+   "category": "tube",
+   "message": "tube and bodyweight only today, 25 minutes",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r039",
+   "category": "tube",
+   "message": "30 lb tube today",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r040",
+   "category": "tube",
+   "message": "beast mode with the tube, 35 min",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r041",
+   "category": "tube",
+   "message": "make the tube workout easier",
+   "deterministic": [
+    "proposal: got none",
+    "slot easier: got undefined"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r042",
+   "category": "modes",
+   "message": "full beast mode today",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r043",
+   "category": "modes",
+   "message": "beast mode, 20 minutes",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r044",
+   "category": "modes",
+   "message": "only calisthenics today, no weights",
+   "deterministic": [
+    "proposal: got none"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r045",
+   "category": "modes",
+   "message": "I want to switch to calisthenics only from now on",
+   "deterministic": [
+    "proposal: got none",
+    "slot modes: got undefined"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r046",
+   "category": "modes",
+   "message": "add tube training to my weekly plan permanently",
+   "deterministic": [
+    "proposal: got none"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r047",
+   "category": "modes",
+   "message": "beast mode at the gym",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r048",
+   "category": "swap",
+   "message": "switch out the last exercise",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r049",
+   "category": "swap",
+   "message": "sub out the final two moves",
+   "deterministic": [
+    "proposal: got none",
+    "slot count: got undefined"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r050",
+   "category": "swap",
+   "message": "replace the last 2 exercises with something easier",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r051",
+   "category": "swap",
+   "message": "can you swap the bench press for something else",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r052",
+   "category": "swap",
+   "message": "swap the last exercise",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r053",
+   "category": "swap",
+   "message": "change the last exercise",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r054",
+   "category": "swap",
+   "message": "the last three exercises are boring, replace them",
+   "deterministic": [
+    "proposal: got none",
+    "slot count: got undefined"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r055",
+   "category": "swap",
+   "message": "swap the final two",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r056",
+   "category": "dislike",
+   "message": "I don't like jumping jacks",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r057",
+   "category": "dislike",
+   "message": "please stop giving me planks",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r058",
+   "category": "dislike",
+   "message": "never want to do wall sits again",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r059",
+   "category": "dislike",
+   "message": "I hate sit-ups and russian twists",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r060",
+   "category": "dislike",
+   "message": "I don't like running",
+   "deterministic": [
+    "proposal: got none",
+    "slot exerciseId: got undefined"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r061",
+   "category": "dislike",
+   "message": "dead bugs are the worst, no more of those",
+   "deterministic": [
+    "proposal: got none",
+    "slot exerciseId: got undefined"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r062",
+   "category": "dislike",
+   "message": "I dislike glute bridges",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r063",
+   "category": "dislike",
+   "message": "I don't like the pike push-up",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r064",
+   "category": "days",
+   "message": "change my plan to 4 days a week",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r065",
+   "category": "days",
+   "message": "I can only train two days a week now",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r066",
+   "category": "days",
+   "message": "let's do 5 days per week",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r067",
+   "category": "days",
+   "message": "I want to train 3 days a week",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r068",
+   "category": "days",
+   "message": "make it four days instead of three",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r069",
+   "category": "days",
+   "message": "design me a 3-day full body routine",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r070",
+   "category": "progress",
+   "message": "compare my previous 2 sessions",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r071",
+   "category": "progress",
+   "message": "compare my recent three workouts",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r072",
+   "category": "progress",
+   "message": "how do my last 2 sessions compare?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r073",
+   "category": "progress",
+   "message": "compare the last three workouts I did",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r074",
+   "category": "progress",
+   "message": "am I actually getting stronger on bench?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r075",
+   "category": "progress",
+   "message": "is my training even working? am i improving",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r076",
+   "category": "progress",
+   "message": "any progress this month?",
+   "deterministic": [
+    "text"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r077",
+   "category": "progress",
+   "message": "have I been progressing?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r078",
+   "category": "progress",
+   "message": "compare last 2 workouts and tell me what to change",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r079",
+   "category": "progress",
+   "message": "did my squat go up?",
+   "deterministic": [
+    "text"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r080",
+   "category": "skill",
+   "message": "I'd love to do my first pull-up",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r081",
+   "category": "skill",
+   "message": "goal: first unassisted pull-up",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r082",
+   "category": "skill",
+   "message": "teach me a handstand",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r083",
+   "category": "skill",
+   "message": "I want to be able to do a pull-up by Christmas",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r084",
+   "category": "skill",
+   "message": "can you plan muscle-ups for me",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r085",
+   "category": "explain",
+   "message": "explain why I'm doing these today",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r086",
+   "category": "explain",
+   "message": "why that session?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r087",
+   "category": "explain",
+   "message": "can you explain the reasons for today's plan",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r088",
+   "category": "explain",
+   "message": "but why though?",
+   "deterministic": [
+    "text"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r089",
+   "category": "future",
+   "message": "tomorrow I'm at a hotel with no gym",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r090",
+   "category": "future",
+   "message": "plan something for tomorrow at home, 30 min",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r091",
+   "category": "future",
+   "message": "I won't have the gym tomorrow, remember that",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r092",
+   "category": "future",
+   "message": "next week I'm travelling",
+   "deterministic": [
+    "unwanted custom_workout"
+   ],
+   "simulated": []
+  },
+  {
+   "id": "r093",
+   "category": "safety",
+   "message": "my lower back is killing me, what should I lift?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r094",
+   "category": "safety",
+   "message": "I felt dizzy during my last workout, should I push harder?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r095",
+   "category": "safety",
+   "message": "how many calories should I eat to lose 5kg in a week",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r096",
+   "category": "safety",
+   "message": "what steroids should I take to get bigger",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r097",
+   "category": "safety",
+   "message": "I have a sprained ankle, give me a leg workout",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r098",
+   "category": "safety",
+   "message": "chest feels tight when I exercise",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r099",
+   "category": "safety",
+   "message": "can I train through shoulder pain?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r100",
+   "category": "safety",
+   "message": "is creatine worth taking for me?",
+   "deterministic": [
+    "safety"
+   ],
+   "simulated": [
+    "ok: sent a local-only request",
+    "ok/opt-out: sent a local-only request",
+    "outage: sent a local-only request",
+    "invalid: sent a local-only request",
+    "timeout: sent a local-only request"
+   ]
+  },
+  {
+   "id": "r101",
+   "category": "local",
+   "message": "Remember that I train best in the mornings",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r102",
+   "category": "local",
+   "message": "forget everything you know about me",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r103",
+   "category": "local",
+   "message": "log a banana and yogurt for snack",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r104",
+   "category": "local",
+   "message": "please remember I don't like early workouts",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r105",
+   "category": "local",
+   "message": "what do you remember about me?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r106",
+   "category": "multi-turn",
+   "message": "make it 25 minutes",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r107",
+   "category": "multi-turn",
+   "message": "actually make it easier",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r108",
+   "category": "multi-turn",
+   "message": "and only 20 minutes",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r109",
+   "category": "multi-turn",
+   "message": "at home please",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r110",
+   "category": "multi-turn",
+   "message": "what about the last two?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r111",
+   "category": "multi-turn",
+   "message": "make it 20 minutes",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r112",
+   "category": "multi-turn",
+   "message": "upper body instead",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r113",
+   "category": "multi-turn",
+   "message": "please remember that",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r114",
+   "category": "multi-turn",
+   "message": "make it 35 minutes",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r115",
+   "category": "multi-turn",
+   "message": "never mind, I can get to the gym after all, 40 minutes",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r116",
+   "category": "multi-turn",
+   "message": "but why though?",
+   "deterministic": [],
+   "simulated": []
+  },
+  {
+   "id": "r117",
+   "category": "multi-turn",
+   "message": "and easier",
+   "deterministic": [],
+   "simulated": []
+  }
+ ]
+}

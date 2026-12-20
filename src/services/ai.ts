@@ -11,6 +11,8 @@ import { doneSets } from '../lib/calc'
 import { muscleFrequency } from '../engine/analytics'
 import { nutritionIntent } from '../nutrition/coach'
 import { planReply, type PlannedReply } from '../coach/planner'
+import { understand } from '../coach/understand'
+import { readModes } from '../engine/modes'
 import { isFoodLog, parseFoodLog } from '../nutrition/parseLog'
 
 export { CONSENT_VERSION, MAX_QUESTION, parseResponse }
@@ -72,6 +74,8 @@ export function resolveFollowUp(question: string, history: ChatTurn[]) {
     return /breakfast|lunch|dinner|snack/i.test(previous) ? previous.replace(/breakfast|lunch|dinner|snack/i, slot) : `${previous} for ${slot}`
   }
   if (/^(make it |even )?shorter\??$/.test(q)) return 'I only have 15 minutes'
+  const again = q.match(/^(?:and |what about |how about )?(?:the |my )?(?:last|previous) (two|three|four|five|[2-5])(?: workouts?| sessions?)?\??$/)?.[1]
+  if (again && /\bcompare\b/i.test(previous)) return `Compare my last ${again} workouts`
   if (/^why( that| this)?( one)?\??$/.test(q)) return 'Why was this exercise selected?'
   return question
 }
@@ -123,7 +127,7 @@ export async function askCoach(question: string, state: CoachState, options: Ask
 
   const history = options.history ?? []
   const prior = [...history].reverse().find(h => h.role === 'user')?.text.trim()
-  const effective = /^(please )?remember that[.!?]*$/i.test(asked.trim()) && prior && /^I (like|prefer|dislike|avoid|don['’]t like) /i.test(prior) && prior.length <= 200 && !screenQuestion(prior, minor)
+  const effective = /^(please )?remember that[.!?]*$/i.test(asked.trim()) && prior && /^I (like|prefer|dislike|hate|avoid|don['’]t like|can['’]t stand) /i.test(prior) && prior.length <= 200 && !screenQuestion(prior, minor)
     ? 'Remember that ' + prior : resolveFollowUp(asked, history)
   // "Replace the last two exercises" means today's plan unless the conversation is reviewing a past workout.
   const swapToday = planReply(effective, state, history)?.kind === 'replace_last'
@@ -200,6 +204,10 @@ export async function askCoach(question: string, state: CoachState, options: Ask
     const raw = await Promise.race([ai.complete(request, controller.signal), interrupted])
     const response = parseResponse(raw)
     if (!response || isUnsafeAnswer(response.text)) throw new CoachUnavailable('The AI’s answer didn’t pass the app’s checks.')
+    // A tube rating the model introduced is dropped unless the user owns it or stated it.
+    const owned = readModes(state.input.profile.training)?.ratings ?? []
+    const stated = understand(effective).pounds
+    response.actions = response.actions.filter((a) => a.type !== 'custom_workout' || !a.pounds || owned.includes(a.pounds) || a.pounds === stated)
     const model = typeof (raw as { meta?: { model?: unknown } })?.meta?.model === 'string' ? (raw as { meta: { model: string } }).meta.model.slice(0, 60) : undefined
     const meta = { ms: Date.now() - started, ...(model && { model }) }
     if (planned) {

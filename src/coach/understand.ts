@@ -142,7 +142,7 @@ export function understand(question: string): Understanding {
   if (has(/\b(stopped going to|quit|cancel+ed)\b[^.]{0,20}\bgym\b/)) u.quitGym = true
   if (noGym || has(/\b(at home|from home|home workout|home session|in my room|hotel room|travel+ing)\b/) || has(/\bhome\b/)) u.venue = 'home'
   // Only where the user is, not "design a gym workout", which is a request to plan.
-  else if (has(/\b(at the gym|in the gym|going to the gym)\b/)) u.venue = 'gym'
+  else if (has(/\b(at the gym|in the gym|(going|get|getting|go|head|heading|make it|back) to the gym|hit(ting)? the gym|gym after all|gym is (open|back open))\b/)) u.venue = 'gym'
   if (u.quitGym) { u.scope = 'permanent'; u.venue = 'home' }
   else if (permanent) u.scope = 'permanent'
   else if (has(/\bthis week\b/)) u.scope = 'week'

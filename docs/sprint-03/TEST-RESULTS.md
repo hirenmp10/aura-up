@@ -39,7 +39,7 @@ Run on 2026-12-20 in a Linux cloud sandbox (Node 22, Chromium 158 from the sandb
 
 * `ai-gateway.test.ts`: a successful answer now also carries `meta {provider, model, ms}` (non-secret) so the app can show which model answered.
 * `coach.test.ts`, "offers a specific preference…": `I dislike burpees. Remember that.` now yields `remember` **and** `avoid_exercise`, so the dislike actually reaches the generator. Both still need confirmation and nothing is saved without it.
-* `coach.test.ts`, "compares recorded sessions offline…": the comparison line format is now `date · N completed sets · min · name · volume`. The assertion on dates, order and excluded demo/planned work is kept.
+* ~~`coach.test.ts`, "compares recorded sessions offline…"~~ — *correction (pre-merge review):* this test was **not** changed; `git diff f696f5e -- tests/coach.test.ts` shows only the burpees assertion above. The earlier bullet was wrong.
 * `integration/02-functions-and-deletion.itest.mjs` and `integration/03-coach-cancellation.itest.mjs`: the Coach GET now includes `provider`/`model`, and the AI footer names the model (see "CI runs on this branch").
 * `check-sprint.mjs`: "Compare my last three sessions" with no history used to expect the generic "Offline, I can show…" and now expects "no completed workouts recorded yet".
 

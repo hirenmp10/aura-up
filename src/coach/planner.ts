@@ -63,8 +63,40 @@ function neglected(workouts: WorkoutLog[], today: string): { focus: Focus; evide
   return { focus: 'full', evidence }
 }
 
+/** Slots a follow-up can refine. */
+const CARRY = ['minutes', 'venue', 'modes', 'pounds', 'easier', 'harder', 'tired', 'focus', 'beast', 'onlyKit', 'basedOnHistory'] as const
+const hasSlots = (u: Understanding) => CARRY.some((k) => u[k] !== undefined)
+/** Turns that ask about something else end a refinement chain. */
+const otherIntent = (u: Understanding) => !!(u.compareLast || u.improving || u.replaceLast || u.dislikes || u.days || u.quitGym || u.skill || u.tomorrow || u.explain)
+const REFINES = /^(?:ok(?:ay)?|and|but|actually|also|now|then|instead|make it|can you make it|maybe|what about|how about)\b|\b(?:though|instead|too)\W*$/
+const FRESH = /\b(?:give me|make me|build me|create|design|suggest|plan me|i want|i need|can i get)\b[^.]{0,30}\b(?:workout|session|routine)\b/
+
+/**
+ * "Make it 30 minutes", "and easier", "at home though": a short follow-up refines the workout the
+ * user was just discussing, so earlier constraints (place, kit, time) carry over until a new request.
+ */
+export function continued(u: Understanding, history: ChatTurn[]): Understanding {
+  if (!hasSlots(u) || otherIntent(u) || (FRESH.test(u.text) && !REFINES.test(u.text))) return u
+  const earlier: Understanding[] = []
+  for (const turn of [...history].reverse().filter((h) => h.role === 'user').slice(0, 3)) {
+    const p = understand(turn.text)
+    if (!hasSlots(p) || otherIntent(p)) break
+    earlier.unshift(p)
+    if (!REFINES.test(p.text)) break // the request the chain started from
+  }
+  if (!earlier.length) return u
+  const merged: Understanding = { text: u.text }
+  for (const p of [...earlier, u]) {
+    for (const k of CARRY) if (p[k] !== undefined) (merged as unknown as Record<string, unknown>)[k] = p[k]
+    if (p.easier) delete merged.harder
+    if (p.harder) { delete merged.easier; delete merged.tired }
+  }
+  return { ...u, ...merged, wantsWorkout: true }
+}
+
 export function planReply(question: string, state: CoachState, history: ChatTurn[] = []): PlannedReply | null {
-  const u = understand(question)
+  const asked = understand(question)
+  const u = continued(asked, history)
   const { input, session } = state
   const today = input.today
   const kit = readModes(input.profile.training)
@@ -186,7 +218,7 @@ export function planReply(question: string, state: CoachState, history: ChatTurn
     const where = u.venue === 'home' ? 'at home' : u.venue === 'gym' ? 'at the gym' : ''
     const shown = (modes ?? []).filter((m) => m !== 'home' && m !== 'gym')
     const kitText = u.pounds ? ` with your ${u.pounds} lb tube` : shown.length ? ` with ${list(shown.map((m) => labels[m]))}` : ''
-    const opener = u.venue === 'home' && /gym/.test(u.text) ? 'No gym today — no problem. ' : u.tired ? 'Thanks for telling me you’re tired; I’ll keep it lighter. ' : u.beast ? 'Beast Mode it is. ' : ''
+    const opener = u !== asked ? 'Updated. ' : u.venue === 'home' && /gym/.test(u.text) ? 'No gym today — no problem. ' : u.tired ? 'Thanks for telling me you’re tired; I’ll keep it lighter. ' : u.beast ? 'Beast Mode it is. ' : ''
     const basis = pick ? `${pick.evidence} ${focus === 'full' && !u.focus ? 'That’s fairly balanced, so it’s full-body.' : 'I picked the area you’ve trained least.'} ` : ''
     const owned = u.pounds && kit?.ratings.length && !kit.ratings.includes(u.pounds) ? ` Your profile lists ${list(kit.ratings.map((r) => `${r} lb`))}; this one-off uses the ${u.pounds} lb you mentioned.` : ''
     return reply('custom_workout',

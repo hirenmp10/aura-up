@@ -52,7 +52,9 @@ try {
     timeout: () => new Promise(() => {}),
   }
 
-  const cases = readFileSync('evaluation/heldout.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  // Default: the Sprint 03 held-out set. Another set: npm run coach:heldout -- evaluation/review-100.jsonl
+  const file = process.argv[2] ?? 'evaluation/heldout.jsonl'
+  const cases = readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
   const results = []
   for (const row of cases) {
     const e = row.expect, turns = row.turns ?? []
@@ -97,11 +99,11 @@ try {
         if (a.proposals.some((p) => p.type === 'set_days' && p.days === 9)) sim.push(tag + ': invalid action kept')
       }
     }
-    results.push({ id: row.id, message: row.message, deterministic: det, simulated: sim })
+    results.push({ id: row.id, ...(row.category && { category: row.category }), message: row.message, deterministic: det, simulated: sim })
   }
   const failedDet = results.filter((r) => r.deterministic.length), failedSim = results.filter((r) => r.simulated.length)
   const summary = { cases: results.length, deterministicPassed: results.length - failedDet.length, simulatedPassed: results.length - failedSim.length, providerRunsPerCase: 5 }
-  writeFileSync('evaluation/heldout-results.json', JSON.stringify({ note: 'Offline. The provider is scripted; this measures the app, not a model.', summary, results }, null, 1) + '\n')
+  writeFileSync(file.replace(/\.jsonl$/, '-results.json'), JSON.stringify({ note: 'Offline. The provider is scripted; this measures the app, not a model.', summary, results }, null, 1) + '\n')
   console.log(summary)
   for (const r of [...failedDet, ...failedSim]) console.log(r.id, r.message, r.deterministic, r.simulated)
   if (failedDet.length || failedSim.length) process.exitCode = 1
