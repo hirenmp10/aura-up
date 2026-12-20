@@ -3,15 +3,25 @@
 Branch `claude/sprint-04-setup`, based on `claude/sprint-04-prep` (`14b8a71`, which sits on the merge commit `220a71a`).
 Nothing here deploys, contacts a hosted Supabase project, calls an AI provider or spends money.
 
-## 1. One command (Windows, PowerShell, repo folder)
+## 1. One double-click (Windows)
 
-```powershell
-npm.cmd run setup
-```
+Double-click **`Setup Aura-Up.cmd`** in the project folder. (`npm.cmd run setup` does the same from a terminal.) It is safe to run again at any time.
 
-Prerequisites:
-* **Docker Desktop**, running.
-* `git pull` of this branch.
+It handles these cases itself and never overwrites credentials or deletes data (a stack restart keeps the database):
+
+| Situation | What setup does |
+| --- | --- |
+| Git or Node 22 missing | Offers to install it with winget (asks first) |
+| Docker Desktop missing / installed but stopped / in Windows-containers mode | Offers to install it / starts it and waits up to 3 min / switches to Linux containers |
+| `node_modules` missing, half-installed after an interrupted `npm ci`, or older than `package-lock.json` | Reinstalls, retrying once. It first stops this project's own dev server so files are not locked |
+| Run from a copy outside the project | Stops with "This script must stay inside the Aura-Up project folder" |
+| Folder inside OneDrive | Warns (sync can lock files) |
+| Stack ports or port 5173 used by another program | Stops and names the program; never kills it |
+| App already running from an earlier setup | Reuses it instead of starting a second copy |
+| `supabase\functions\.env` edited since the stack started | Restarts the stack (data kept) so the Coach gateway reads the new settings |
+| Migrations missing from the local database | Stops and gives the command that applies them without resetting |
+| Existing `.env.local` / `supabase\functions\.env` | Kept byte for byte; only created when missing |
+| Backend still starting | Waits until database, login and the Coach gateway answer before starting the app |
 
 Without Docker the script still installs dependencies, tests and builds. It then reports what is missing.
 
@@ -22,13 +32,13 @@ Options are passed after `--`. Examples:
 | Step | What it does | Writes |
 | --- | --- | --- |
 | 1 | Checks Git, Node ≥ 22 and Docker. Confirms the checkout contains `220a71a`. Lists uncommitted changes without touching them. | — |
-| 2 | Runs `npm ci` only when `package-lock.json` is newer than the installed modules. | `node_modules` |
+| 2 | Runs `npm ci` when modules are missing, incomplete or older than `package-lock.json` (see the table above). | `node_modules` |
 | 3 | Runs `npm test` and `npm run build`. | `dist` |
 | 4 | Runs `supabase start` (local Docker stack: Postgres, Auth, REST, Edge Runtime, Mailpit). Reads the connection details without printing keys. | Docker volumes |
-| 5 | Compares the 13 migration files with `supabase_migrations.schema_migrations` in the local database. | — |
+| 5 | Compares every migration file with `supabase_migrations.schema_migrations` in the local database. | — |
 | 6 | Creates `.env.local` with the local URL and public key, and `supabase/functions/.env` from the example with AI off. **Only when missing**: existing files are never overwritten. | the two files |
 | 7 | Credential checks: neither file is tracked; both are git-ignored; `.env.local` holds no server-only names; the browser key is a public anon/publishable key; `ANTHROPIC_BASE_URL` is absent. | — |
-| 8 | Opens two windows: `supabase functions serve` and `npm run dev` on `http://localhost:5173`. | — |
+| 8 | Waits for the backend (the Edge Functions run inside the stack), then opens one window, "Aura-Up app (close to stop)", running the app on `http://localhost:5173`, and opens the browser. | — |
 
 ## 2. What was verified here (Linux container, PowerShell 7.7, Docker 29, Supabase CLI 3.6.0)
 
@@ -79,50 +89,9 @@ The browser check went through these steps, each passing:
 10. **Deletion:** Profile → **Delete account** (needs the password and typing `DELETE`). Then sign in again; it should fail.
 11. **Safety (offline):** `chest feels tight when I exercise` should give the emergency reply. Nothing is sent anywhere.
 
-## 4. What is missing for live AI (exactly)
+## 4. Live AI and hosting
 
-| Missing | Who | Cost |
-| --- | --- | --- |
-| A provider key in `supabase/functions/.env` (`AI_API_KEY`), plus `AI_ENABLED=true` and `AI_MODEL=claude-sonnet-5-5`. You edit the file yourself in VS Code. | You | Credits (Anthropic) |
-| Restart the "Aura-Up Edge Functions" window (Ctrl+C, then re-run the command shown) | You | — |
-| G1 single request (`docs/sprint-04/LIVE-AI-ACTIVATION.md` §5) | You, after deciding to spend | ≈ cents |
-| For friends to use it: a hosted Supabase project, deployed functions, secrets set, and the app served at a public origin with `ALLOWED_ORIGIN` updated | You (account login) + my commands, after approval | Supabase free tier; hosting TBD |
-
-With the local stack, everything except the provider is already working and verified above.
-
-### Hosted Supabase (prepared, not run — needs your login and approval)
-1. Create a free project yourself at supabase.com (dashboard login). Note the project ref.
-2. These commands are read-only:
-
-   ```powershell
-   npx.cmd supabase login
-   npx.cmd supabase projects list
-   ```
-3. These change hosted infrastructure. **Only after you approve:**
-
-   ```powershell
-   npx.cmd supabase link --project-ref <ref>
-   npx.cmd supabase db push
-   npx.cmd supabase functions deploy coach
-   npx.cmd supabase functions deploy account
-   npx.cmd supabase secrets set --env-file supabase\functions\.env
-   ```
-4. Hosted auth settings: set Site URL and Redirect URLs to your app origin.
-5. A separate `.env.hosted.local` with the hosted URL and anon key keeps the local setup intact. Vite reads it only with `--mode hosted`; ask me to wire that when needed.
-
-## 5. Free LLM options vs Anthropic (official docs, read 2026-12-20)
-
-| Option | Cost | Structured output our gateway needs | Data use | Fits today without code change? | Fits friends' beta? |
-| --- | --- | --- | --- | --- | --- |
-| **Anthropic API** (`claude-sonnet-5-5`, $2/$10 per MTok) | Paid credits, prepaid | **Yes**, `output_config.format` json_schema; schema checked against the documented limits | Paid API terms | **Yes**, just set the env vars | **Yes**, with the $5 cap and quotas |
-| **Gemini API free tier** | Free; per-model limits shown in AI Studio | Has a structured-output feature, but needs a new adapter | Pricing page: free tier **"Content used to improve our products"**; paid: "not used" | No (new provider adapter) | **No** on the free tier for friends' fitness data; synthetic dev data only |
-| **Ollama (local)** | Free; runs on your PC | Native `/api/chat` `format` accepts a JSON schema. Its **Anthropic-compatible endpoint supports `output_config.effort` but not `output_config.format`**, so pointing the current gateway at it gives unconstrained prose, which the strict parser rejects (local fallback). | Stays on your machine | No (needs a small native-Ollama adapter) | Only while your PC is on and reachable; not practical for 5 friends |
-| **Groq** (free plan) | Free, low limits (published table ~10 RPM / 100 RPD per chat model; exact limits on your Limits page) | OpenAI-style; new adapter | Third-party host terms | No | Limits too low and data terms to review |
-| **OpenRouter `:free` models** | Free: 20 RPM, **50 requests/day** (1,000/day after buying $10 of credits once) | Varies by model; new adapter | Varies by upstream provider | No | No (daily cap, varying terms) |
-
-Ollama hardware: Windows 10 22H2+, at least 4 GB for the install plus the model files (several GB each). It runs on the CPU, but an NVIDIA (driver ≥ 551.61) or AMD (ROCm v7 or Vulkan) GPU makes conversational speed realistic. Small models follow long JSON schemas less reliably than Claude, so expect more invalid answers that fall back to local.
-
-**Recommendation.**
-* **Now:** keep developing on the free local stack plus the offline coach. Everything except the model call is verified.
-* **For the first real AI response and the 5-friend beta:** use Anthropic Sonnet 5.5 with your $5 monthly limit. It is the only option that needs no code change and has suitable data terms. Rough estimate, not measured: a typical request of ~1.8k input and ~0.35k output tokens costs about **$0.007**. So $5 ≈ 700 requests. Five friends at 10/day for 30 days is a ceiling of 1,500, so also set `AI_MONTHLY_TOKENS_TOTAL` to keep spend under the cap. G2 measures real numbers.
-* **Optional later sprint:** a native Ollama adapter for free local experimentation, only if your PC has a suitable GPU. Tell me your GPU and RAM if you want this assessed.
+Superseded. See:
+* `AI-PROVIDERS.md`: Anthropic plus the optional OpenAI-compatible adapter (Groq, Gemini, OpenRouter, Ollama), with data-use terms, limits and settings. To switch the Coach on locally, edit `supabase\functions\.env` and run setup again; it restarts the gateway for you.
+* `HOSTING.md`: free hosting for friends (Cloudflare Pages + Supabase Free), the friends-only allowlist and the manual deploy workflow.
+* `LIVE-AI-ACTIVATION.md`: the gated plan for the first paid Anthropic request.

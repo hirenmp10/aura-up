@@ -62,6 +62,7 @@ describe('auth forms and media', () => {
   it('gives friendly errors', () => {
     expect(friendlyError({ message: 'Invalid login credentials' })).toMatch(/incorrect/)
     expect(friendlyError(new TypeError('Failed to fetch'))).toMatch(/connection/)
+    expect(friendlyError({ status: 403, code: 'unknown', message: 'Aura-Up is invite-only. Ask the person who shared it with you to add your email.' })).toMatch(/invite-only/)
   })
   it('never offers a player without a real, non-rejected URL', () => {
     expect(videoViews(undefined)).toEqual([])
