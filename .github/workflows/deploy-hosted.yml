@@ -131,11 +131,8 @@ jobs:
         run: npm run build
       - name: Check the build holds no secrets
         if: needs.plan.outputs.target != 'backend'
-        run: |
-          if grep -rElq 'sb_secret_|service_role|AI_API_KEY|sk-ant-|gsk_|AIza' dist; then
-            echo "::error::The build contains something that looks like a secret:"; grep -rEl 'sb_secret_|service_role|AI_API_KEY|sk-ant-|gsk_|AIza' dist; exit 1
-          fi
-          echo "ok  no secret-looking strings in dist/"
+        # Matches secret-shaped values, not bare prefixes: supabase-js itself contains the text "sb_secret_".
+        run: node scripts/hosted/scan-bundle.mjs dist
       - uses: actions/upload-artifact@v4
         if: needs.plan.outputs.target != 'backend'
         with:
