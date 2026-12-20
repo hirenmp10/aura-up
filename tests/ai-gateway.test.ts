@@ -57,7 +57,8 @@ describe('gateway', () => {
 
   it('answers with a validated response and counts tokens', async () => {
     const { send, calls } = setup()
-    expect(await send()).toEqual({ status: 200, body: { version: 1, ...GOOD } })
+    // meta names the configured provider and model (not secret) so the app can show which model answered.
+    expect(await send()).toEqual({ status: 200, body: { version: 1, ...GOOD, meta: { provider: 'mock', model: 'mock-model', ms: expect.any(Number) } } })
     expect(calls).toEqual({ provider: 1, reserve: 1, tokens: 100 })
   })
 

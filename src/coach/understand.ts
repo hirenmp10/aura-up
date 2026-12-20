@@ -1,0 +1,190 @@
+/**
+ * Reads a coaching request into structured slots: time, place, equipment, disciplines, difficulty,
+ * scope (today vs permanent) and what the user wants done. Deterministic and offline. It never decides
+ * what is safe: proposals built from these slots still pass the training engine's checks.
+ *
+ * Informal spelling is tolerated: words are matched against a small vocabulary allowing one edit
+ * (including a swapped pair of letters), so "shrt 15 min hoem wrkout" reads as "short 15 min home workout".
+ */
+import { TRAINING_LIBRARY } from '../data/exercises'
+import type { Mode } from '../engine/modes'
+import type { Focus } from '../engine/types'
+
+export type Scope = 'today' | 'week' | 'permanent'
+
+export interface Understanding {
+  /** the normalised text the slots were read from */
+  text: string
+  minutes?: number
+  /** where the user can train for this request */
+  venue?: 'home' | 'gym'
+  /** whether the stated change is for now or for good */
+  scope?: Scope
+  /** disciplines explicitly asked for */
+  modes?: Mode[]
+  beast?: boolean
+  /** nominal tube rating in pounds; never converted to kg */
+  pounds?: number
+  /** "I only have …": no other equipment today */
+  onlyKit?: boolean
+  easier?: boolean
+  harder?: boolean
+  tired?: boolean
+  focus?: Focus
+  /** replace the last N exercises of today's plan */
+  replaceLast?: number
+  /** exercises the user said they dislike */
+  dislikes?: string[]
+  skill?: 'pullup' | 'pushup'
+  compareLast?: number
+  improving?: boolean
+  explain?: boolean
+  /** asks for a session to do */
+  wantsWorkout?: boolean
+  basedOnHistory?: boolean
+  /** "make it three days" */
+  days?: number
+  /** stopped going to the gym for good */
+  quitGym?: boolean
+  remember?: boolean
+}
+
+const VOCAB = [
+  'workout', 'workouts', 'exercise', 'exercises', 'session', 'minutes', 'minute', 'short', 'quick', 'home', 'gym', 'easier', 'harder',
+  'lighter', 'tired', 'exhausted', 'replace', 'remember', 'tube', 'tubes', 'resistance', 'beast', 'calisthenics', 'improving', 'compare',
+  'yesterday', 'today', 'tomorrow', 'difficult', 'explain', 'because', 'permanently', 'stopped', 'access', 'previous', 'performance',
+  'suggest', 'something', 'instead', 'pull-up', 'pullup', 'push-up', 'pushup', 'burpees', 'burpee', 'dislike', 'equipment', 'upper',
+  'lower', 'legs', 'cardio', 'mobility', 'stretch', 'stretching', 'core', 'arms', 'chest', 'back', 'shoulders', 'days', 'plan',
+  'without', 'only', 'progress', 'actually', 'should', 'membership', 'cancelled', 'canceled',
+]
+
+/** One edit apart (Damerau-Levenshtein), with the same first letter: typos rarely change it, and "give" must not become "five". */
+function close(a: string, b: string) {
+  if (Math.abs(a.length - b.length) > 1 || a[0] !== b[0]) return false
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
+  for (let j = 1; j <= b.length; j++) d[0][j] = j
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1)
+    }
+  }
+  return d[a.length][b.length] <= 1
+}
+
+const SLANG: Record<string, string> = {
+  gimme: 'give me', wanna: 'want to', gonna: 'going to', im: "i'm", dont: "don't", cant: "can't", ive: "i've", u: 'you', pls: 'please',
+  plz: 'please', mins: 'minutes', min: 'minutes', hr: 'hour', hrs: 'hours', tmrw: 'tomorrow', tmr: 'tomorrow', rn: 'right now',
+  w: 'with', wo: 'without', thx: 'thanks', lbs: 'lb', pounds: 'lb', pound: 'lb', '2day': 'today', '2moro': 'tomorrow', abt: 'about',
+}
+
+/** Lower case, expand slang and fix one-letter typos in known words. */
+export function normalise(input: string) {
+  return input
+    .toLowerCase()
+    .replace(/[’`]/g, "'")
+    .replace(/(\d)\s*(mins?|minutes?|m)\b/g, '$1 minutes')
+    .replace(/(\d)\s*(lbs?|pounds?)\b/g, '$1 lb')
+    .replace(/\b(push|pull|sit|chin)[ -]?(ups?)\b/g, '$1-$2')
+    .split(/(\s+|[.,!?;:()])/)
+    .map((token) => {
+      if (SLANG[token]) return SLANG[token]
+      if (!/^[a-z'-]+$/.test(token)) return token
+      if (token.length < 4 || VOCAB.includes(token)) return token
+      return VOCAB.find((v) => close(token, v)) ?? token
+    })
+    .join('')
+}
+
+const NUMBERS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, a: 1, an: 1 }
+const num = (s: string) => Number(s) || NUMBERS[s] || 0
+
+const FOCUS_WORDS: [RegExp, Focus][] = [
+  [/\b(upper body|upper)\b/, 'upper'], [/\b(lower body|lower)\b/, 'lower'], [/\b(legs?|leg day)\b/, 'legs'],
+  [/\bpush\b(?!-ups?\b)/, 'push'], [/\bpull\b(?!-ups?\b)/, 'pull'], [/\b(cardio|conditioning|hiit)\b/, 'cardio'],
+  [/\b(mobility|stretch(ing)?|recovery)\b/, 'mobility'], [/\b(core|abs)\b/, 'core'], [/\b(arms?|biceps|triceps)\b/, 'arms'],
+  [/\b(full body|full-body|whole body)\b/, 'full'],
+]
+
+/** Exercise ids whose name or id the text mentions, e.g. "burpees" → burpee. */
+export function mentionedExercises(text: string) {
+  const t = ` ${text.replace(/[^a-z0-9 -]/g, ' ')} `
+  const singular = (w: string) => w.replace(/(es|s)$/, '')
+  const found: { id: string; name: string }[] = []
+  for (const e of TRAINING_LIBRARY) {
+    if (e.equipment === 'resistance tube') continue
+    const names = [e.name.toLowerCase(), e.id.replaceAll('-', ' '), e.id]
+    const hit = names.find((n) => t.includes(` ${n} `) || t.includes(` ${n}s `) || t.includes(` ${n}es `) || (n.length > 4 && t.includes(` ${singular(n)} `)))
+    if (hit) found.push({ id: e.id, name: hit })
+  }
+  // Prefer the most specific match: "push-up" is part of "incline push-up".
+  return found.filter((a) => !found.some((b) => b !== a && b.name.length > a.name.length && b.name.includes(a.name))).map((x) => x.id)
+}
+
+export function understand(question: string): Understanding {
+  const text = normalise(question)
+  const u: Understanding = { text }
+  const has = (r: RegExp) => r.test(text)
+
+  const minutes = text.match(/\b(\d{1,3})\s*minutes\b/) ?? text.match(/\b(half an hour)\b/) ?? text.match(/\b(an? hour)\b/)
+  if (minutes) u.minutes = minutes[1] === 'half an hour' ? 30 : /hour/.test(minutes[1]) ? 60 : Number(minutes[1])
+
+  const pounds = text.match(/\b(10|15|20|25|30)\s*lb\b/)
+  if (pounds) u.pounds = Number(pounds[1])
+
+  // Place and permanence. "No gym today" is temporary; "stopped going to the gym" is not.
+  const noGym = has(/\b(no|without|can't|cannot|can not|don't have|do not have|not|lost|no longer have)\b[^.]{0,25}\bgym\b/) || has(/\bgym\b[^.]{0,20}\b(closed|shut)\b/) || has(/\b(skip|skipping) the gym\b/)
+  const permanent = has(/\b(permanently|for good|no longer|not anymore|any ?more|stopped going|quit|cancel+ed my (gym )?membership|from now on|never going back)\b/)
+  if (noGym && permanent) u.quitGym = true
+  if (has(/\b(stopped going to|quit|cancel+ed)\b[^.]{0,20}\bgym\b/)) u.quitGym = true
+  if (noGym || has(/\b(at home|from home|home workout|home session|in my room|hotel room|travel+ing)\b/) || has(/\bhome\b/)) u.venue = 'home'
+  // Only where the user is, not "design a gym workout", which is a request to plan.
+  else if (has(/\b(at the gym|in the gym|going to the gym)\b/)) u.venue = 'gym'
+  if (u.quitGym) { u.scope = 'permanent'; u.venue = 'home' }
+  else if (permanent) u.scope = 'permanent'
+  else if (has(/\bthis week\b/)) u.scope = 'week'
+  else if (has(/\b(today|tonight|right now|this (morning|evening|afternoon)|tomorrow)\b/) || noGym) u.scope = 'today'
+
+  // Disciplines.
+  const modes = new Set<Mode>()
+  if (has(/\bbeast\b/)) u.beast = true
+  if (has(/\b(calisthenics|bodyweight|body weight)\b/)) modes.add('calisthenics')
+  if (has(/\b(resistance )?tubes?\b/) || u.pounds) modes.add('tube')
+  if (modes.size) u.modes = [...modes]
+  if (has(/\b(only|just) (have|got)\b[^.]{0,30}\b(tubes?|dumbbells?|bands?|kettlebells?|equipment|kit|mat|bar)\b/)) u.onlyKit = true
+
+  if (has(/\b(easier|lighter|less intense|too (hard|difficult|much)|tone it down|go easy)\b/)) u.easier = true
+  if (has(/\b(harder|more intense|too easy|challenge me|push me)\b/)) u.harder = true
+  if (has(/\b(tired|exhausted|knackered|wiped|low energy|slept badly|sore)\b/)) u.tired = true
+  for (const [r, focus] of FOCUS_WORDS) if (r.test(text)) { u.focus = focus; break }
+
+  const last = text.match(/\breplace (?:the )?last (one|two|three|\d)(?: exercises?| moves?| ones?)?\b/) ?? text.match(/\bswap (?:out )?(?:the )?last (one|two|three|\d)\b/)
+  if (last) u.replaceLast = Math.min(3, num(last[1]))
+  else if (has(/\breplace (?:the )?last (exercise|one|move)\b/)) u.replaceLast = 1
+
+  const dislike = text.match(/\b(?:i )?(?:dislike|hate|can't stand|don't like|do not like|never want to do|no more)\s+([a-z -]{3,60})/)
+  if (dislike) {
+    const ids = mentionedExercises(dislike[1])
+    if (ids.length) u.dislikes = ids
+  }
+  if (has(/\bremember\b/)) u.remember = true
+
+  if (has(/\b(first|my first|a|an|one|single) (unassisted )?pull-?ups?\b/) && has(/\b(achieve|get|do|want|goal|work towards?|learn|able)\b/)) u.skill = 'pullup'
+  else if (has(/\b(first|a|one|full) (proper )?push-?ups?\b/) && has(/\b(achieve|get|do|want|goal|learn|able)\b/)) u.skill = 'pushup'
+
+  const compare = text.match(/\bcompare (?:my )?(?:last|previous|recent) (two|three|four|five|\d)\b/)
+  if (compare) u.compareLast = Math.min(5, Math.max(2, num(compare[1])))
+  if (has(/\b(am i|are we|have i been|is it|i'm not|am i even) (actually |really |even )?(improving|progressing|getting (stronger|better|fitter))\b/) || has(/\bany (progress|improvement)\b/)) u.improving = true
+  if (has(/^(can you |could you )?(explain|tell me) why\b|^why\??$|\bexplain (why|that|this|the reasons?)\b|\bwhy (this|that|these)\b/)) u.explain = true
+
+  const days = text.match(/\b(two|three|four|five|six|[2-6])[ -]?days?(?: a week| per week)?\b/)
+  // "a four-day dumbbell programme" describes something to design; "make it three days instead" changes the schedule.
+  const describes = has(/\b(two|three|four|five|six|[2-6])[ -]days? (workout|program(me)?|routine|split)\b/) && !has(/\binstead\b/)
+  if (days && !describes && has(/\b(instead|make|change|switch|only|plan|per week|a week)\b/)) u.days = num(days[1])
+
+  if (has(/\b(based on|from|using) my (previous|past|recent|last) (performance|workouts?|sessions?|results|training)\b/)) u.basedOnHistory = true
+  u.wantsWorkout =
+    !!u.minutes || !!u.venue || !!u.beast || !!u.pounds || !!u.basedOnHistory || has(/\b(give me|make me|build me|create|design|suggest|plan me|i want|i need|can i get)\b[^.]{0,30}\b(workout|session|routine|something)\b/) || has(/\bwhat should i (do|train)\b/)
+  return u
+}

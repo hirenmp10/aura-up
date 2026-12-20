@@ -3,7 +3,7 @@
  * The service-role key stays on the server.
  */
 // deno-lint-ignore-file
-import { createClient } from 'npm:@supabase/supabase-js@2'
+import { createClient } from 'npm:@supabase/supabase-js@2.120.0'
 import { handleAccount, type AccountDeps } from '../_shared/account.ts'
 
 declare const Deno: { env: { toObject(): Record<string, string> }; serve(h: (r: Request) => Promise<Response>): void }

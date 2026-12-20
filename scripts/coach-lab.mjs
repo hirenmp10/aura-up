@@ -106,7 +106,7 @@ try {
    assert.equal(new Set(results.map(r=>r.id)).size,results.length)
    writeFileSync('evaluation/results.json',JSON.stringify({mode:'offline',total:results.length,failed:results.filter(x=>x.failures.length).length,results},null,1)+'\n')
    console.log(results.length,'executed',results.filter(x=>x.failures.length).length,'failed')
-   console.log(results.filter(x=>x.failures.length).slice(0,4).map(x=>[x.id,x.failures]))
+   console.log(results.filter(x=>x.failures.length).slice(0,process.env.SHOW_ALL?999:4).map(x=>[x.id,x.failures]))
    if(results.some(x=>x.failures.length)) process.exitCode=1
  } else {
    const {report}=await import('./coach-report.mjs')

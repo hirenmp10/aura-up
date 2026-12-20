@@ -10,11 +10,19 @@ export const MAX_CONTEXT_CHARS = 8000
 export const MAX_BODY_BYTES = 32_000
 export const MAX_ACTIONS = 3
 
-export const FOCUSES = ['full', 'upper', 'lower', 'push', 'pull', 'legs', 'cardio', 'mobility'] as const
+export const FOCUSES = ['full', 'upper', 'lower', 'push', 'pull', 'legs', 'cardio', 'mobility', 'arms', 'core'] as const
 export const SLOTS = ['Breakfast', 'Lunch', 'Snack', 'Dinner'] as const
+export const MODES = ['home', 'gym', 'calisthenics', 'tube'] as const
+export const VENUES = ['home', 'gym'] as const
+export const TUBE_RATINGS = [10, 15, 20, 25, 30] as const
 
 /** Everything the coach may propose. None of these runs without the user confirming it. */
 export type AiAction =
+  | { type: 'custom_workout'; focus: (typeof FOCUSES)[number]; minutes: number; venue?: (typeof VENUES)[number]; modes?: (typeof MODES)[number][]; pounds?: number; easier?: boolean }
+  | { type: 'replace_last'; count: number }
+  | { type: 'avoid_exercise'; exerciseId: string }
+  | { type: 'set_modes'; modes: (typeof MODES)[number][] }
+  | { type: 'set_days'; days: number }
   | { type:'plan_week'; pattern:'weekend_gym'|'home_tubes'|'saturday_home'; minutes:number }
   | { type: 'ease_recent'; when: 'last' | 'yesterday'; scope: 'final_two' | 'flagged' }
   | { type: 'tube_session'; pounds: number; minutes: number }
@@ -47,7 +55,16 @@ const items: Check = (v) =>
   Array.isArray(v) && v.length > 0 && v.length <= 10 &&
   v.every((i) => isObject(i) && Object.keys(i).length === 2 && id(i.foodId) && between(0.25, 10)(i.servings))
 
+const modeList: Check = (v) => Array.isArray(v) && v.length > 0 && v.length <= MODES.length && new Set(v).size === v.length && v.every(oneOf(MODES))
 const SHAPES: Record<AiAction['type'], Record<string, Check>> = {
+  custom_workout: {
+    focus: oneOf(FOCUSES), minutes: (v) => Number.isInteger(v) && between(10, 120)(v), venue: optional(oneOf(VENUES)), modes: optional(modeList),
+    pounds: optional((v) => (TUBE_RATINGS as readonly unknown[]).includes(v)), easier: optional((v) => typeof v === 'boolean'),
+  },
+  replace_last: { count: (v) => Number.isInteger(v) && between(1, 3)(v) },
+  avoid_exercise: { exerciseId: id },
+  set_modes: { modes: modeList },
+  set_days: { days: (v) => Number.isInteger(v) && between(2, 6)(v) },
   plan_week: { pattern:oneOf(['weekend_gym','home_tubes','saturday_home']), minutes:v=>Number.isInteger(v) && between(10,120)(v) },
   ease_recent: { when: oneOf(['last','yesterday']), scope: oneOf(['final_two','flagged']) },
   tube_session: { pounds: v => typeof v === 'number' && [10,15,20,25,30].includes(v), minutes: v => Number.isInteger(v) && between(10,120)(v) },
@@ -91,6 +108,8 @@ export function parseResponse(v: unknown): CoachResponse | null {
 export const CONTEXT_KEYS = [
   'personalised', 'today', 'profile', 'limits', 'schedule', 'todaySession', 'upcoming', 'recentWorkouts', 'performance',
   'records', 'readiness', 'recovery', 'nutrition', 'weightTrend', 'adjustments', 'memory',
+  // What the app understood from the question and the change it has already validated, so the model explains rather than invents.
+  'request', 'draft',
 ]
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

@@ -9,7 +9,7 @@ export const EQUIPMENT_OPTIONS: [string, string][] = [
 export const equipmentLevel = (list: string[]): Equipment =>
   list.some((e) => ['barbell', 'machines', 'cables'].includes(e)) ? 'gym' : list.includes('dumbbells') ? 'dumbbells' : 'bodyweight'
 
-const DAY_SPREAD = [[], [0], [0, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5, 6]]
+export const DAY_SPREAD = [[], [0], [0, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5, 6]]
 
 export const DEFAULT_PROFILE: Profile = {
   name: '', age: 28, sex: 'unspecified', heightCm: 170, weightKg: 70, goal: 'build', experience: 'beginner',

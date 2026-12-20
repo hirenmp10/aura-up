@@ -341,7 +341,8 @@ describe('conversation routing and data boundaries', () => {
     const d = data()
     for (const q of ['I dislike burpees. Remember that.', 'Remember that.']) {
       const reply = await askCoach(q,state(d),{consent:false,history:[{role:'user',text:'I dislike burpees'}]})
-      expect(reply.proposals).toEqual([{type:'remember',text:'I dislike burpees'}])
+      // The dislike becomes a real exclusion as well as a memory; both need confirmation.
+      expect(reply.proposals).toEqual([{type:'remember',text:'I dislike burpees'},{type:'avoid_exercise',exerciseId:'burpee'}])
     }
     expect(d.coach.memory).toEqual([])
     expect((await askCoach('Remember that.',state(d),{consent:false})).proposals).toEqual([])

@@ -12,6 +12,8 @@ export interface ChatMessage {
   /** yyyy-mm-dd */
   date: string
   source?: 'rules' | 'ai'
+  /** the model the gateway reports for an AI answer */
+  model?: string
   /** why this isn't an AI answer, when one was expected */
   notice?: string
   /** buttons from the rule-based coach; only offered on the day they were made */
@@ -24,7 +26,7 @@ export interface Conversation { id: string; title: string; startedOn: string; me
 export interface MemoryItem { id: string; text: string; date: string; expires?: string }
 
 export function preferenceKind(text:string) {
-  if (/travell?ing|this week|for (?:\d+|one|two|three|four|five|six|seven) days?/i.test(text)) return 'Temporary'
+  if (/travell?ing|this week|\b(?:today|tonight|tomorrow)\b|for (?:\d+|one|two|three|four|five|six|seven) days?/i.test(text)) return 'Temporary'
   if (/mornings?|evenings?|afternoons?/i.test(text)) return 'Time of day'
   if (/explanations?|answers?|replies/i.test(text)) return 'Coach style'
   if (/goals?|achieve/i.test(text)) return 'Goal'
@@ -37,7 +39,8 @@ export function expiry(text:string, date:string) {
   if (preferenceKind(text) !== 'Temporary') return undefined
   const days = text.match(/for (\d+|one|two|three|four|five|six|seven) days?/i)?.[1].toLowerCase()
   if (!days && /this week/i.test(text)) return addDays(date,7-(fromKey(date).getDay()+6)%7)
-  const n = days ? Number(days) || ['','one','two','three','four','five','six','seven'].indexOf(days) : 1
+  // "today"/"tonight" lapse tomorrow; "tomorrow" lapses the day after.
+  const n = days ? Number(days) || ['','one','two','three','four','five','six','seven'].indexOf(days) : /\btomorrow\b/i.test(text) ? 2 : 1
   return addDays(date,Math.max(1,Math.min(n,365)))
 }
 
