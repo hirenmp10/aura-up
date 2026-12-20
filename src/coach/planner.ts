@@ -112,8 +112,13 @@ export function planReply(question: string, state: CoachState, history: ChatTurn
     const lines = recent.map(sessionSummary)
     const shared = [...new Set(recent.flatMap((w) => w.exercises.map((e) => e.exerciseId)))].filter((id) => recent.filter((w) => w.exercises.some((e) => e.exerciseId === id && e.sets.some((s) => s.done))).length >= 2)
     const moves = shared.slice(0, 3).map((id) => {
-      const best = recent.map((w) => Math.max(0, ...w.exercises.filter((e) => e.exerciseId === id).flatMap((e) => e.sets.filter((s) => s.done).map((s) => s.weight * 1000 + s.reps))))
-        .filter((x) => x > 0).map((x) => (x >= 1000 ? `${Math.floor(x / 1000)} kg × ${x % 1000}` : `${x} reps`))
+      // Best completed set per session: heaviest, then most reps.
+      const best = recent.flatMap((w) => {
+        const sets = w.exercises.filter((e) => e.exerciseId === id).flatMap((e) => e.sets.filter((x) => x.done && x.reps > 0))
+        if (!sets.length) return []
+        const top = sets.reduce((a, b) => (b.weight > a.weight || (b.weight === a.weight && b.reps > a.reps) ? b : a))
+        return [top.weight > 0 ? `${+top.weight.toFixed(2)} kg × ${top.reps}` : `${top.reps} reps`]
+      })
       return `${exerciseById(id).name}: ${best.join(' → ')}`
     })
     const caveat = recent.length < u.compareLast ? `Only ${plural(recent.length, 'completed workout')} recorded. ` : ''

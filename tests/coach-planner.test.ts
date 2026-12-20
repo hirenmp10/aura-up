@@ -176,6 +176,8 @@ describe('Coach replies built from app data', () => {
     expect(compare.text).toContain('2026-02-20 · 2 completed sets')
     expect(compare.text).not.toContain('2026-02-28')
     expect(compare.text).toMatch(/Barbell Bench Press: 40 kg × 8 → 40 kg × 8 → 40 kg × 10/)
+    const fractional = hybrid({ workouts: [log('a', '2026-02-20', 8, 40), log('b', '2026-02-24', 8, 42.5)] })
+    expect((await ask('Compare my last two workouts.', fractional)).text).toMatch(/Barbell Bench Press: 40 kg × 8 → 42\.5 kg × 8/)
   })
 
   it('a first pull-up goal reads the log and respects prerequisites', async () => {

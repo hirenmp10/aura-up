@@ -18,13 +18,13 @@ foreach ($tool in @('git','node','npm','docker')) {
 if (-not (Test-Path (Join-Path $root 'node_modules/.bin/playwright.cmd'))) {
     Write-CoachCheck WARNING 'Install locked dependencies with npm ci before checking the pinned browser.'
 }
-foreach ($file in @('evaluation/scenarios.jsonl','scripts/coach-lab.mjs','src/engine/review.ts','src/services/ai.ts','src/services/aiGateway.ts','src/services/coachContext.ts','src/pages/Coach.tsx','supabase/functions/coach/index.ts','supabase/functions/_shared/anthropic.ts')) {
+foreach ($file in @('evaluation/scenarios.jsonl','scripts/coach-lab.mjs','src/engine/review.ts','src/services/ai.ts','src/services/aiGateway.ts','src/services/coachContext.ts','src/pages/Coach.tsx','supabase/functions/coach/index.ts','supabase/functions/_shared/anthropic.ts','src/coach/understand.ts','src/coach/planner.ts','evaluation/heldout.jsonl','supabase/functions/.env.example')) {
     if (Test-Path -LiteralPath (Join-Path $root $file)) { Write-CoachCheck PASS $file }
     else { Write-CoachCheck FAIL "Incomplete checkout. Missing $file" }
 }
 try {
     $pkg = Get-Content -Raw -LiteralPath (Join-Path $root 'package.json') -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
-    foreach ($name in @('dev','test','build','integration:preflight','coach:eval','coach:simulate','coach:report','coach:cost')) {
+    foreach ($name in @('dev','test','build','integration:preflight','coach:eval','coach:simulate','coach:heldout','coach:report','coach:cost')) {
         if ($pkg.scripts.$name) { Write-CoachCheck PASS "npm script $name exists" }
         else { Write-CoachCheck WARNING "npm script $name is missing" }
     }
@@ -79,6 +79,26 @@ foreach ($key in $keys) {
     } elseif ($key -eq 'VITE_SUPABASE_URL' -and $value -notmatch '^https?://') {
         Write-CoachCheck FAIL 'Supabase URL lacks an HTTP or HTTPS scheme.'
     } else { Write-CoachCheck PASS "$key present. Authenticity and permissions unverified." }
+}
+# Edge Function settings: names only, values are never printed.
+$fnEnv = Join-Path $root 'supabase/functions/.env'
+if (Test-Path -LiteralPath $fnEnv) {
+    $names = @{}
+    foreach ($line in (Get-Content -LiteralPath $fnEnv -ErrorAction SilentlyContinue)) {
+        if ($line -match '^\s*([A-Z_]+)\s*=\s*(.*)$') { $names[$Matches[1]] = [bool]$Matches[2].Trim() }
+    }
+    foreach ($name in @('AI_ENABLED','AI_PROVIDER','AI_API_KEY','AI_MODEL','ALLOWED_ORIGIN')) {
+        if ($names[$name]) { Write-CoachCheck PASS "functions .env sets $name (value not shown)" }
+        elseif ($name -eq 'ALLOWED_ORIGIN') { Write-CoachCheck UNKNOWN 'functions .env lacks ALLOWED_ORIGIN. Defaults to http://localhost:5173.' }
+        else { Write-CoachCheck WARNING "functions .env lacks $name. The Coach stays offline without AI_ENABLED, AI_PROVIDER, AI_API_KEY and AI_MODEL." }
+    }
+    if (& git.exe -C $root ls-files --error-unmatch 'supabase/functions/.env' 2>$null) { Write-CoachCheck FAIL 'supabase/functions/.env is tracked by Git. Remove it from the index and rotate the key.' }
+} else { Write-CoachCheck UNKNOWN 'supabase/functions/.env absent. Copy supabase/functions/.env.example for local AI testing.' }
+if (Get-Command deno -ErrorAction SilentlyContinue) {
+    Write-CoachCheck PASS 'Deno found. Run: deno run --allow-net --allow-env scripts/diagnostics/tls-check.ts'
+} else { Write-CoachCheck UNKNOWN 'Deno not installed (optional). It runs scripts/diagnostics/tls-check.ts and sdk-smoke.ts.' }
+if ($env:HTTPS_PROXY -or $env:HTTP_PROXY) {
+    Write-CoachCheck WARNING 'A proxy is configured. If Edge Functions fail with UnknownIssuer, see docs/sprint-03/AI-INTEGRATION-REPORT.md (certificate trust). Never disable verification.'
 }
 try {
     $response = Invoke-WebRequest -UseBasicParsing -Method Head -Uri "http://127.0.0.1:$Port/" -TimeoutSec 3 -MaximumRedirection 0 -ErrorAction Stop

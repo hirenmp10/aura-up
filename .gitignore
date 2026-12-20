@@ -15,3 +15,8 @@ integration-logs
 *.p12
 *.pfx
 *.key
+
+# Local CA bundles for TLS-inspecting networks (see docs/sprint-03/AI-INTEGRATION-REPORT.md)
+supabase/functions/.certs/
+# Sprint review packages
+/deliverables/

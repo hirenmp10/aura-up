@@ -1,0 +1,12 @@
+PASS HTTP 200 from gateway
+PASS request names the configured model
+PASS request has a token budget
+PASS structured-output JSON schema sent
+PASS schema lists custom_workout
+PASS context.request/draft reach the model input
+PASS SDK sent an API version header
+PASS API key sent as header (dummy)
+PASS validated action returned, nulls dropped
+PASS meta names provider and model
+PASS out-of-range action rejected (502 invalid_response)
+SDK 1.23.0 · API version header 2026-10-21 · headers sent: accept,accept-encoding,accept-language,anthropic-version,authorization,content-length,content-type,host,user-agent,x-stainless-arch,x-stainless-lang,x-stainless-os,x-stainless-package-version,x-stainless-retry-count,x-stainless-runtime,x-stainless-runtime-version,x-stainless-timeout
