@@ -19,7 +19,7 @@ Run on 2026-12-20 in a Linux cloud sandbox (Node 22, Chromium 158 from the sandb
 | Check | Result | Notes |
 | --- | --- | --- |
 | `npx tsc --noEmit` | pass | |
-| `npm test` | **432 passed, 27 files** | +26: `coach-planner.test.ts` (23), `secrets.test.ts` (2), tube-key sync in `database.test.ts` (1). Three existing tests were updated for intended changes (below). |
+| `npm test` | **434 passed, 27 files** | +28: `coach-planner.test.ts` (24), `secrets.test.ts` (2), tube-key sync in `database.test.ts` (1), CI port reservation in `integration-lib.test.ts` (1). Three existing tests were updated for intended changes (below). |
 | `npm run build` | pass | `dist/` holds no provider key references (grep) |
 | `npm run coach:eval` (Codex's 528 cases) | **528 executed, 0 failed** | unchanged semantics |
 | `npm run coach:simulate` | identical to baseline | 720 / 448 / 115 / 157 / 1023, invalid 0, failures [] |
@@ -31,7 +31,8 @@ Run on 2026-12-20 in a Linux cloud sandbox (Node 22, Chromium 158 from the sandb
 | `scripts/diagnostics/sdk-smoke.ts` | **11/11 PASS** | SDK → adapter → gateway against a local stub, dummy key |
 | `scripts/diagnostics/tls-check.ts` | reproduces `UnknownIssuer` without CA; passes with `DENO_CERT` | `evidence/tls-check.txt` |
 | `scripts/diagnose-coach.ps1` (PowerShell 7.7.1, Linux) | runs; reports expected Windows-only misses (`node.exe`, `npm.cmd`) | `evidence/diagnose.txt`. **Not run on Windows PowerShell 5.1** |
-| `npm run integration` (10 stages) | **stage 1 passes; stages 2–10 blocked** | Environment: Supabase image CDNs return HTTP 403 under this sandbox's network policy. Preflight passes with `IT_CHROMIUM_PATH`. Not an app defect. GitHub Actions runs #13–#15 (earlier commits, e.g. `627358d`, same unversioned SDK import) passed. **CI has never run on `f696f5e` or on this branch.** |
+| `npm run integration` (10 stages), this sandbox | **stage 1 passes; stages 2–10 blocked** | Environment: Supabase image CDNs return HTTP 403 under this sandbox's network policy. Preflight passes with `IT_CHROMIUM_PATH`. Not an app defect. |
+| `npm run integration` (10 stages), GitHub Actions on `claude/sprint-03` | **10/10 PASS** (run #20, commit `c5f0405`) | Real Supabase stack, real Edge Functions, local provider stub, no secrets, no outbound AI calls. Runs #16–#19 failed first; see "CI runs on this branch" below. |
 | Live Anthropic call | **not executed** | needs your authorisation (AI-INTEGRATION-REPORT §6) |
 
 ### Existing tests changed, and why
@@ -39,7 +40,24 @@ Run on 2026-12-20 in a Linux cloud sandbox (Node 22, Chromium 158 from the sandb
 * `ai-gateway.test.ts`: a successful answer now also carries `meta {provider, model, ms}` (non-secret) so the app can show which model answered.
 * `coach.test.ts`, "offers a specific preference…": `I dislike burpees. Remember that.` now yields `remember` **and** `avoid_exercise`, so the dislike actually reaches the generator. Both still need confirmation and nothing is saved without it.
 * `coach.test.ts`, "compares recorded sessions offline…": the comparison line format is now `date · N completed sets · min · name · volume`. The assertion on dates, order and excluded demo/planned work is kept.
+* `integration/02-functions-and-deletion.itest.mjs` and `integration/03-coach-cancellation.itest.mjs`: the Coach GET now includes `provider`/`model`, and the AI footer names the model (see "CI runs on this branch").
 * `check-sprint.mjs`: "Compare my last three sessions" with no history used to expect the generic "Offline, I can show…" and now expects "no completed workouts recorded yet".
+
+### CI runs on this branch
+
+The integration workflow is manual (`workflow_dispatch`). It was dispatched on `claude/sprint-03` after you authorised the push.
+
+| Run | Commit | Result | Cause | Fix |
+| --- | --- | --- | --- | --- |
+| #16 | `8bf8dc0` | stage 2 failed | POP3 could not bind host port 54426 ("address already in use") after the preflight had passed. The stack's ports 54420–54430 lie inside Linux's ephemeral range (32768–60999), so an outbound connection during image pulls can take one. Run #12 failed the same way. Environment, not app. | `8e2fd98`: the workflow reserves 54420–54430 (`net.ipv4.ip_local_reserved_ports`) before the preflight; a unit test keeps that range covering every stack port and the stub |
+| #17 | `8e2fd98` | stages 1–8 pass, stage 9 failed | The real-stack test expected the Coach GET to return exactly `{configured: true}`; Sprint 03 adds `provider` and `model`. Test out of date, not a defect. | `b7336d3`: expect `{configured, provider: 'anthropic', model: 'synthetic-model'}` |
+| #18 | `8e2fd98` | cancelled | Dispatch raced the push and picked the previous commit | re-dispatched |
+| #19 | `b7336d3` | stages 1–9 pass, stage 10 failed | The stub's answer arrived, but the test looked for the exact footer "AI answer", which now reads "AI answer · <model>". Test out of date, not a defect. | `c5f0405`: assert "AI answer · synthetic-model"; match any AI footer when expecting none |
+| **#20** | **`c5f0405`** | **10/10 PASS** | | |
+
+Stage times in run #20: prerequisites 0.8 s, clean stack 35.7 s, connection details 1.0 s, 13 migrations 0.2 s, build and serve 2.3 s, functions without a provider 3.3 s, Auth/sync/Coach without a provider 53.1 s, functions against the stub 2.5 s, consent/isolation/deletion 4.8 s, Coach Stop 43.5 s.
+
+What this proves: the Sprint 03 functions start in the real Edge Runtime with the pinned SDK and supabase-js imports (no `UnknownIssuer` where TLS is not inspected), migrations apply, sign-up/sync/consent/deletion and isolation hold, and Stop cancels the provider call. It does **not** prove anything about a real model: the provider is a local stub.
 
 ### Held-out evaluation: first-run misses (fixed afterwards)
 

@@ -79,13 +79,13 @@ OK    Anthropic API host: TLS verified, HTTP 404
 
 In this sandbox the proxy passes the npm registry through untouched (certificate from Google Trust Services) but re-signs `api.anthropic.com` with its own interception CA. Deno does not trust that CA until it is given it. In Codex's sandbox the registry was evidently intercepted too, so the first `npm:` import failed. `supabase-js` would have failed the same way: the SDK import is simply the first line.
 
-**Conclusion: an environment trust issue, not an application defect.** GitHub Actions integration runs #13–#15 (earlier commits such as `627358d`, same unversioned import) passed; no CI run exists yet for `f696f5e` or this branch. The fix is to *add* trust, never to disable verification.
+**Conclusion: an environment trust issue, not an application defect.** GitHub Actions integration runs #13–#15 (earlier commits such as `627358d`, same unversioned import) passed, and so did run #20 on this branch (`c5f0405`, all 10 stages, with the pinned imports). The fix is to *add* trust, never to disable verification.
 
 ### Certificate trust for the local Supabase Edge Runtime (when behind an inspecting proxy)
 
 Only needed on networks that intercept TLS. A hosted Supabase project, and a normal home network, need nothing.
 
-**Proven path:** run `npm run integration` where TLS is not inspected, such as GitHub Actions (runs #13–#15 passed on earlier commits with the same SDK import; no run yet on `f696f5e` or this branch) or a home network.
+**Proven path:** run `npm run integration` where TLS is not inspected, such as GitHub Actions (run #20 passed all 10 stages on this branch, commit `c5f0405`) or a home network.
 
 **Unproven path, inside an inspecting network.** Codex already tried mounting the container's OS bundle with Mozilla roots, and the error persisted (`docs/INTEGRATION-TROUBLESHOOTING.md`). That bundle did not contain the proxy's CA, and it is unknown whether the Supabase Edge Runtime honours `DENO_CERT`. Treat these steps as a diagnostic to try, not a fix:
 
@@ -95,7 +95,7 @@ Only needed on networks that intercept TLS. A hosted Supabase project, and a nor
 4. Add `DENO_CERT=<mount path>/.certs/proxy-ca.pem` to `supabase/functions/.env` and restart `supabase functions serve --env-file supabase/functions/.env`.
 5. Check: the function's first request should load without `UnknownIssuer`.
 
-Steps 3–5 are **not verified**: this sandbox cannot pull the Supabase container images (the image CDNs are blocked by the network policy, HTTP 403), so stages 2–10 of `npm run integration` cannot start here.
+Steps 3–5 are **not verified**: this sandbox cannot pull the Supabase container images (the image CDNs are blocked by the network policy, HTTP 403), so stages 2–10 of `npm run integration` cannot start here. (They pass in GitHub Actions, where TLS is not inspected, so the certificate steps were never needed there.)
 
 ## 5. Readiness for a genuine LLM
 

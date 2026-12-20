@@ -71,6 +71,6 @@ No new data leaves the device without consent. The provider key is still server-
 * English-only heuristic understanding. Typo correction is conservative (same first letter, edit distance 1, words of 4 or more letters).
 * The held-out set has now been used for fixes. Its honest first-run score was 35/40.
 * Real-model behaviour (tone, compliance with "don't contradict the draft") is untested until the authorised live check.
-* Integration stages 2–10 and the Edge Runtime certificate procedure were not run in this sandbox.
+* Integration stages 2–10 cannot run in this sandbox; they pass in GitHub Actions (run #20, `c5f0405`, 10/10). The Edge Runtime certificate procedure for inspecting networks is still unverified.
 
 See REMAINING-WORK.md.

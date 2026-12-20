@@ -52,7 +52,7 @@ npm.cmd run build
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\diagnose-coach.ps1 -Port 5173
 ```
 
-Expected: 432 tests passed, `528 executed 0 failed`, held-out `40/40` for both scores, the simulation line ending `"invalid":0,"failures":[]`, and a build with no errors. The diagnostic only reads files; it never prints values from `.env` files. `-ExecutionPolicy Bypass` applies to that single process. If your policy forbids it, read the script and skip it.
+Expected: 434 tests passed, `528 executed 0 failed`, held-out `40/40` for both scores, the simulation line ending `"invalid":0,"failures":[]`, and a build with no errors. The diagnostic only reads files; it never prints values from `.env` files. `-ExecutionPolicy Bypass` applies to that single process. If your policy forbids it, read the script and skip it.
 
 ## 4. Run the app
 
