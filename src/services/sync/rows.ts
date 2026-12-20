@@ -218,6 +218,7 @@ export function fromRows(t: Tables, local: Data): Data {
     return {
       ...(localLog?.practice && {practice:localLog.practice}),
       ...(localLog?.skippedIds && {skippedIds:localLog.skippedIds}),
+      ...(localLog?.notes && {notes:localLog.notes}),
       id, date: str(s.performed_on), name: str(s.name), durationMin: num(s.duration_min), exercises,
       ...(s.plan_key ? { planId: str(s.plan_key) } : {}),
       ...(f && {

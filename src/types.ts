@@ -120,7 +120,11 @@ export interface Plan {
 }
 
 export interface SetLog { weight: number; reps: number; done: boolean }
-export interface SessionExercise { exerciseId: string; sets: SetLog[]; restSec?: number; linked?: boolean }
+export interface SessionExercise {
+  exerciseId: string; sets: SetLog[]; restSec?: number; linked?: boolean
+  /** set aside during the workout; any unfinished sets are not saved */
+  skipped?: boolean
+}
 export interface Session {
   /** missing only on sessions saved by older versions */
   id?: string
@@ -130,6 +134,12 @@ export interface Session {
   planId?: string
   startedAt: number
   exercises: SessionExercise[]
+  /** when the current pause began; absent while training */
+  pausedAt?: number
+  /** total time spent paused before the current pause */
+  pausedMs?: number
+  /** the user's own notes, by exercise */
+  notes?: Record<string, string>
 }
 export const feelings = ['Too easy','Comfortable','Challenging','Too difficult','Could not finish'] as const
 export interface PracticeNote {
@@ -140,6 +150,8 @@ export interface PracticeNote {
 export interface WorkoutLog {
   practice?: Record<string,PracticeNote>
   skippedIds?: string[]
+  /** the user's notes by exercise; kept on this device, not yet stored in the database */
+  notes?: Record<string, string>
   id: string
   date: string
   name: string

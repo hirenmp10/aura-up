@@ -7,6 +7,9 @@ const IDLE_MS = 3 * 3600_000
 
 export const lastActive = (s: Session) => s.updatedAt ?? s.startedAt
 
+/** Time paused up to `now`, including a pause still running. */
+export const pausedFor = (s: Session, now: number) => (s.pausedMs ?? 0) + (s.pausedAt ? Math.max(0, now - s.pausedAt) : 0)
+
 /**
  * The record a session turns into, or null with nothing done.
  * A workout finished long after it was interrupted keeps its own day and real length.
@@ -22,6 +25,8 @@ export function completedLog(session: Session, now: number, fallbackId: string):
     id: session.id ?? fallbackId,
     date: toKey(new Date(interrupted ? session.startedAt : now)),
     name: session.name, planId: session.planId,
-    durationMin: Math.max(1, Math.round((end - session.startedAt) / 60000)), exercises,
+    durationMin: Math.max(1, Math.round((end - session.startedAt - pausedFor(session, end)) / 60000)),
+    exercises: exercises.map(({ skipped: _, ...e }) => e),
+    ...(session.notes && Object.keys(session.notes).length && { notes: session.notes }),
   }
 }
