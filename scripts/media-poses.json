@@ -57,5 +57,20 @@
   "hamstring": ["side", "Seated with one leg straight", "Leaning forward from the hips", "Hinge until a mild stretch and hold"],
   "t-rotation": ["front", "Lying on one side, knees bent, arms together in front", "Top arm opened to the other side", "Rotate the upper body open, then return"],
   "childs-pose": ["side", "Kneeling upright", "Hips toward heels with arms reaching forward", "Fold forward and breathe"],
-  "doorway": ["side", "Forearm on a door frame, standing close", "One step through with the chest open", "Step through gently and hold"]
+  "doorway": ["side", "Forearm on a door frame, standing close", "One step through with the chest open", "Step through gently and hold"],
+  "dead-hang": ["front", "Hanging from a pull-up bar with straight arms", "Same hang, held still", "Hold a relaxed full hang, then step down"],
+  "scap-pull": ["side", "Still dead hang from a pull-up bar", "Arms straight, shoulder blades drawn down, chest slightly lifted", "Pull the shoulder blades down without bending the elbows, then lower"],
+  "inverted-row": ["side", "Under rings at waist height, body straight, arms extended", "Chest at the hands, elbows by the ribs", "Pull the straight body up to the rings, then lower"],
+  "band-pullup": ["front", "Hanging from the bar with one knee in a looped assistance band", "Chin over the bar", "Pull up with the band's help, then lower all the way"],
+  "negative-pullup": ["side", "Chin over the bar, elbows bent", "Full hang with straight arms", "Lower slowly for three to five seconds"],
+  "hanging-knee": ["side", "Still hang from a pull-up bar", "Knees drawn towards the chest", "Curl the pelvis and lift the knees, then lower without swinging"],
+  "decline-pushup": ["side", "Feet on a bench, hands on the floor, arms straight", "Chest near the floor, elbows bent", "Lower the straight body, then press up"],
+  "archer-pushup": ["front", "Wide high plank", "Chest lowered towards one bent arm, other arm nearly straight", "Lower to one side, press up, alternate"],
+  "pike-elevated": ["side", "Feet on a bench, hips high, arms straight", "Head near the floor between the hands", "Lower the head between the hands, then press back up"],
+  "bar-dip": ["side", "Supported on parallel bars with straight arms", "Elbows bent to about 90 degrees", "Lower with control, then press up"],
+  "bulgarian": ["side", "Split stance, rear foot on a bench", "Front thigh near parallel, back knee lowered", "Lower straight down, then stand"],
+  "box-pistol": ["side", "Standing on one leg in front of a bench", "Seated lightly on the bench on one leg", "Sit back to the bench, then stand on one leg"],
+  "hollow-hold": ["side", "Lying on the back, lower back pressed down", "Arms and legs extended just off the floor", "Lift into the hollow shape and hold"],
+  "tuck-lsit": ["side", "Seated between parallettes, hands on the handles", "Body lifted, knees tucked to the chest, arms straight", "Press down to lift the body and hold the tuck"],
+  "ring-support": ["front", "Standing below low rings", "Supported above the rings with straight arms", "Press up into the support and hold"]
 }

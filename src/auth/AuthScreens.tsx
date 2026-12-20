@@ -12,6 +12,9 @@ import { friendlyError, validateConfirm, validateEmail, validateNewPassword } fr
 const redirect = (path: string) => `${window.location.origin}${path}`
 const linkClass = 'font-bold text-lime underline underline-offset-4'
 
+/** Public build setting (not a secret): the hosted build sets it when the friends-only sign-up hook is on. */
+const INVITE_ONLY = import.meta.env.VITE_INVITE_ONLY === 'true'
+
 function Shell({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
   const navigate = useNavigate()
   const signedIn = useAuth((s) => s.status === 'signedIn')
@@ -155,6 +158,7 @@ function SignUp() {
   return (
     <Shell title="Create account" sub="Back up your progress and use it anywhere.">
       <form noValidate onSubmit={submit} className="space-y-4">
+        {INVITE_ONLY && <p className="rounded-xl bg-raised px-3 py-2 text-sm text-fog">Aura-Up is invite-only. Sign up with the email address the person who shared it added for you.</p>}
         {error && <Alert>{error}</Alert>}
         <TextField label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={tried ? errors.email : ''} />
         <PasswordField label="Password" autoComplete="new-password" value={password} onChange={setPassword} error={tried ? errors.password : ''} />

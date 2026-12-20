@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 // @ts-expect-error plain JavaScript module shared with the media script
 import { appIndex, buildManifest, checkFile, digest, missingMedia } from '../scripts/media-lib.mjs'
 import { EXERCISES, exerciseById, registerCustomExercises } from '../src/data/exercises'
+import { CALISTHENICS } from '../src/data/calisthenics'
 import localIndex from '../src/data/mediaIndex.json'
 import { musclesFor } from '../src/data/muscles'
 import { ExerciseVideoPlayer } from '../src/components/ExerciseVideoPlayer'
@@ -267,7 +268,7 @@ describe('exercise media manifest', () => {
   const one = [{ id: 'squat', name: 'Squat', instructions: [], requiredEquipment: [], primaryMuscles: [], secondaryMuscles: [] }]
 
   it('describes every exercise and claims no video that does not exist', () => {
-    expect(manifest.exercises.map((e: { exerciseId: string }) => e.exerciseId).sort()).toEqual(EXERCISES.map((e) => e.id).sort())
+    expect(manifest.exercises.map((e: { exerciseId: string }) => e.exerciseId).sort()).toEqual([...EXERCISES, ...CALISTHENICS].map((e) => e.id).sort())
     for (const e of manifest.exercises) {
       for (const key of ['cameraAngle', 'startPosition', 'endPosition', 'expectedMovement']) expect(e[key], `${e.exerciseId} ${key}`).toBeTruthy()
       for (const clip of videoViews(appIndex({ exercises: [e] })[e.exerciseId])) {

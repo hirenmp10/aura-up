@@ -185,3 +185,12 @@ describe('Aura-Up name', () => {
     expect(readFileSync('src/services/storage.ts', 'utf8')).toContain("STORAGE_KEY = 'fitnessapp:v1'")
   })
 })
+
+describe('muscle map coverage', () => {
+  it('every strength exercise, tubes and progressions included, counts towards at least one muscle', async () => {
+    const { musclesFor } = await import('../src/data/muscles')
+    const missing = TRAINING_LIBRARY.filter((e) => !['mobility', 'conditioning'].includes(e.pattern) && !musclesFor(e.id).primary.length).map((e) => e.id)
+    expect(missing).toEqual([])
+    expect(musclesFor('tube-face-pull-25').primary).toEqual(['upper_back', 'shoulders'])
+  })
+})

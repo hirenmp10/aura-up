@@ -42,12 +42,15 @@ export function TodayCard({ t }: { t: Training }) {
   // Rest days can still be changed into a session.
   const base = () => planned ?? generateSession(t.input, { id: `${today}.extra`, focus: 'full', constraints: t.constraints })
 
+  // On a day off, say what comes next so the dashboard still points somewhere.
+  const next = t.plan?.days.find((d) => d.date > today && d.session?.exercises.length)
+  const upcoming = next ? ` Next: ${dayLabel(next.date)} · ${next.session!.title}, about ${next.session!.minutes} min.` : ''
   const title = active ? active.name : session ? session.title : t.readiness?.suggestion === 'rest' ? 'Rest today' : day?.type === 'recovery' ? 'Recovery day' : day?.movedTo ? 'Moved' : 'Rest day'
   const sub = session
     ? session.exercises.map((p) => exerciseById(p.exerciseId).name).join(' · ') || 'No matching exercises. Review your equipment and restrictions.'
     : t.readiness?.suggestion === 'rest' ? 'Your check-in suggests taking the day off.'
     : day?.movedTo ? `Today’s session is now on ${dayLabel(day.movedTo)}.`
-    : day?.type === 'recovery' ? 'An easy walk or gentle stretching helps you recover.' : 'Nothing scheduled. Enjoy the break.'
+    : day?.type === 'recovery' ? `An easy walk or gentle stretching helps you recover.${upcoming}` : `Nothing scheduled. Enjoy the break.${upcoming}`
 
   const plan = planById(activePlanId)
   const quick = [

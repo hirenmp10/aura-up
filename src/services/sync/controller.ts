@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { CONSENT_VERSION } from '../../../supabase/functions/_shared/protocol'
+import { setConsent } from '../../store/coach'
 import { useStore } from '../../store/useStore'
 import { readRaw } from '../owner'
 import { storage } from '../storage'
@@ -90,6 +92,24 @@ export function startSync(userId: string) {
     window.removeEventListener('online', onOnline)
   }
   refreshPending()
+  void restoreConsent(userId)
+}
+
+/**
+ * The server's newest consent record is the user's choice; this device follows it after a sign-in.
+ * Without it, a sign-out and sign-in showed the Coach switch as off while the server still had it on.
+ * A failed read changes nothing. Older consent versions are not carried forward.
+ */
+export async function restoreConsent(userId: string) {
+  try {
+    const { data, error } = await supabase!.from('ai_consent_records').select('version, granted').eq('user_id', userId).order('id', { ascending: false }).limit(1)
+    if (error || current !== userId || !data?.length) return
+    const granted = data[0].version === CONSENT_VERSION && data[0].granted === true
+    const s = useStore.getState()
+    if ((s.aiConsent && s.coach.consentVersion === CONSENT_VERSION) !== granted) useStore.setState(setConsent(s, granted))
+  } catch {
+    // offline: keep the local switch
+  }
 }
 
 export function stopSync() {

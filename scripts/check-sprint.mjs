@@ -58,7 +58,7 @@ try {
   await p.getByPlaceholder('e.g. Priya').fill('Alex')
   for(const title of ['About you','Your goal','Experience']) {await see(title);await click('Continue')}
   await see('Preferences')
-  await toggle('Explore with sample history')
+  // Sample history is off by default; leaving it untouched must give an empty log.
   await click('Calisthenics')
   await click('Start training')
   await p.locator('h1').filter({hasText:'Alex'}).waitFor()
