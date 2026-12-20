@@ -99,6 +99,14 @@ describe('real-stack integration check: configuration', () => {
     expect(read('scripts/integration/run.mjs')).not.toMatch(/5173/)
   })
 
+  it('reserves every stack and stub port from the ephemeral range on the CI runner', () => {
+    const range = workflow.match(/ip_local_reserved_ports=(\d+)-(\d+)/)
+    expect(range).not.toBeNull()
+    const [low, high] = [Number(range![1]), Number(range![2])]
+    for (const port of [...Object.values(STACK_PORTS), STUB_PORT]) expect(port >= low && port <= high).toBe(true)
+    expect(workflow.indexOf('ip_local_reserved_ports')).toBeLessThan(workflow.indexOf('run: npm run integration:preflight'))
+  })
+
   it('detects a conflicting inbox listener across IPv4 interfaces and releases the probe', async () => {
     const listener = createServer().listen(0, process.platform === 'linux' ? '127.0.0.2' : '127.0.0.1')
     await once(listener, 'listening')
