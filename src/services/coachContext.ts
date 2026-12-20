@@ -1,3 +1,4 @@
+import { primaryGoal, secondaryGoals } from '../data/goals'
 /**
  * What an external AI would be told, and nothing more. Deliberately left out: name, email,
  * height, body weight, sex, the free-text health note, discomfort notes, medical conditions,
@@ -85,7 +86,7 @@ export function buildContext(d: Data, today: string, question = ''): Record<stri
 
   const context: Record<string, unknown> = {
     ...base,
-    profile: { ...base.profile, goal: p.goal },
+    profile: { ...base.profile, goal: p.goal, goals: { primary: primaryGoal(p), secondary: secondaryGoals(p) } },
     schedule: {
       location: c.venue, training: c.training,
       practice: practiceHistory(input.workouts, today).slice(0, 5).map(({ id, assistance, best, history }) => ({ id, assistance, best, sessions: history.length })),

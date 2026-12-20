@@ -7,6 +7,8 @@ import { DEFAULT_PROFILE } from '../src/data/profileDefaults'
 import { estimateTargets } from '../src/lib/calc'
 import { estimateNutrition } from '../src/nutrition/estimate'
 import { fromRows, toRows } from '../src/services/sync/rows'
+import { buildContext } from '../src/services/coachContext'
+import { parseRequest } from '../supabase/functions/_shared/protocol'
 import { ensurePlan } from '../src/store/training'
 import { initial, type Data } from '../src/store/useStore'
 import type { Profile } from '../src/types'
@@ -58,6 +60,16 @@ describe('goal choices', () => {
     const back = fromRows(toRows(d), d)
     expect(back.profile?.goals).toEqual({ primary: 'recomp', secondary: ['mobility'] })
     expect(primaryGoal(back.profile!)).toBe('recomp')
+  })
+})
+
+describe('Coach context', () => {
+  it('names the chosen goals, and the request still validates', () => {
+    const profile = { ...DEFAULT_PROFILE, ...choosePrimary(DEFAULT_PROFILE, 'recomp'), goals: { primary: 'recomp' as const, secondary: ['mobility' as const] } }
+    const d: Data = { ...initial, profile, coach: { ...initial.coach, personalise: true } }
+    const context = buildContext({ ...d, ...ensurePlan(d, MONDAY) }, MONDAY)
+    expect(context).toMatchObject({ profile: { goal: 'build', goals: { primary: 'recomp', secondary: ['mobility'] } } })
+    expect(parseRequest({ version: 1, question: 'what should I focus on?', history: [], context })).not.toBeNull()
   })
 })
 
