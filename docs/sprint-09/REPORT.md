@@ -46,7 +46,7 @@ Branch `claude/sprint-09-live-coach` (built on `claude/sprint-08-hosting`, PR #1
   - BETA_EMAILS empty
   - the token can't read Access
   - the token can't read D1
-  A later run (50832977532) also confirmed the token can read AI Gateway. These are blockers 2 and 3 below; Zero Trust onboarding (blocker 1) can only be checked once the token can read Access.
+  Run 50835850110 (after the first round of account changes) showed the same gaps. Cloudflare refused D1 and Access with code 10000 (missing permission), and neither invite-list secret was visible to the workflow, as a secret or as a variable. Run 50832977532 also confirmed the token can read AI Gateway. These are blockers 2 and 3 below; Zero Trust onboarding (blocker 1) can only be checked once the token can read Access.
 
 ## Blockers (need you)
 
