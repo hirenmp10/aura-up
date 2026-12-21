@@ -217,7 +217,7 @@ describe('deploy workflow: friends-only site (Cloudflare Access, D1, Workers AI)
     expect(push('x [evidence private 9f3a01bc]')).toMatchObject({ action: 'evidence', evidence_ref: '9f3a01bc' })
     // Older markers keep their meaning, and the action defaults to deploy.
     expect(push('x [deploy guest]')).toMatchObject({ target: 'guest', action: 'deploy' })
-  })
+  }, 30_000) // Eight bash runs: Windows runners take over 5 s to start them.
   it('refuses mixed or misplaced requests', () => {
     expect(push('x [deploy private] [rollback private]')).toHaveProperty('error')
     expect(push('x [dry-run private] [evidence private]')).toHaveProperty('error')

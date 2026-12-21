@@ -60,6 +60,22 @@ describe('friends-only deploy: reading what exists', () => {
     expect(r.lines.join('\n')).toContain('"D1 · Edit"')
   })
 
+  it('reports AI Gateway read access for the evidence check, without blocking a deploy', async () => {
+    let api = fakeApi({ ...ready, 'GET /ai-gateway/gateways': () => denied })
+    let r = await checkPrivate({ ...base, fetch: api.fetch })
+    expect(r.ok).toBe(true)
+    expect(r.lines.join('\n')).toMatch(/::warning::.*"AI Gateway · Read"/)
+    expect(api.seen.filter((q) => q.path.startsWith('/ai-gateway')).map((q) => q.method)).toEqual(['GET'])
+
+    api = fakeApi({ ...ready, 'GET /ai-gateway/gateways': () => ok([{ id: 'default' }]) })
+    r = await checkPrivate({ ...base, fetch: api.fetch })
+    expect(r.lines.join('\n')).toContain('ok  the token can read AI Gateway (gateway "default" exists)')
+
+    api = fakeApi({ ...ready, 'GET /ai-gateway/gateways': () => ok([]) })
+    r = await checkPrivate({ ...base, fetch: api.fetch })
+    expect(r.lines.join('\n')).toContain('creates gateway "default" on the first AI request')
+  })
+
   it('needs the invite list and a pages.dev address, and never prints an email', async () => {
     const api = fakeApi(ready)
     const empty = await checkPrivate({ ...base, beta: '', owners: '', fetch: api.fetch })
