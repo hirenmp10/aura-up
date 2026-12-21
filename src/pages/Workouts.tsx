@@ -8,12 +8,13 @@ import { ToolLinks } from '../components/ToolLinks'
 import { Button, PageHeader, Photo, Segmented, Sheet } from '../components/ui'
 import { PLANS } from '../data/plans'
 import { ProgramList } from './Program'
+import { TrainingHome } from './Training'
 import { useStore } from '../store/useStore'
 import type { Exercise } from '../types'
 
 export default function Workouts() {
   const [params, setParams] = useSearchParams()
-  const tab = (['exercises', '30-day'] as const).find((t) => t === params.get('tab')) ?? 'plans'
+  const tab = (['plans', 'exercises', '30-day'] as const).find((t) => t === params.get('tab')) ?? 'training'
   const [open, setOpen] = useState<Exercise | null>(null)
   const { activePlanId, session, startCustom, addExercise } = useStore()
   const navigate = useNavigate()
@@ -27,23 +28,11 @@ export default function Workouts() {
           {session ? <><Play size={15} /> Resume</> : <><Plus size={15} /> Empty workout</>}
         </Button>}
       />
-      <ToolLinks />
-      <details className="mb-4 rounded-3xl border border-lime/40 bg-panel p-4">
-        <summary className="display cursor-pointer text-2xl">Build a session · Beast Mode</summary>
-        <ModeSession />
-      </details>
-      <Link to="/live" className="mb-5 flex items-center gap-4 rounded-3xl border border-lime/40 bg-lime/10 p-4">
-        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-lime text-ink"><ScanLine size={22} /></span>
-        <span>
-          <span className="display block text-2xl">Live Trainer</span>
-          <span className="block text-sm text-fog">Count reps with your camera, on your device.</span>
-        </span>
-      </Link>
-      <div className="mb-5 max-w-sm">
-        <Segmented id="wtab" options={['plans', '30-day', 'exercises'] as const} value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} />
+      <div className="mb-5 max-w-md">
+        <Segmented id="wtab" options={['training', '30-day', 'plans', 'exercises'] as const} value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} />
       </div>
 
-      {tab === 'plans' ? (
+      {tab === 'training' ? <TrainingHome /> : tab === 'plans' ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {PLANS.map((p) => (
             <Link key={p.id} to={`/workouts/${p.id}`} className="group relative flex h-56 flex-col justify-end overflow-hidden rounded-3xl p-5">
@@ -77,6 +66,19 @@ export default function Workouts() {
           </>
         )}
       </Sheet>
+      <h2 className="display mb-3 mt-10 text-2xl">More ways to train</h2>
+      <ToolLinks />
+      <details className="mb-4 rounded-3xl border border-lime/40 bg-panel p-4">
+        <summary className="display cursor-pointer text-2xl">Build a session · Beast Mode</summary>
+        <ModeSession />
+      </details>
+      <Link to="/live" className="mb-5 flex items-center gap-4 rounded-3xl border border-lime/40 bg-lime/10 p-4">
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-lime text-ink"><ScanLine size={22} /></span>
+        <span>
+          <span className="display block text-2xl">Live Trainer</span>
+          <span className="block text-sm text-fog">Count reps with your camera, on your device.</span>
+        </span>
+      </Link>
     </>
   )
 }

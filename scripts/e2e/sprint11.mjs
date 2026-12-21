@@ -44,6 +44,25 @@ try {
   await page.getByRole('button', { name: 'Start training' }).click()
   await page.locator('h1').first().waitFor()
 
+  // Training home: weekly goal, challenge card, body-focus workouts by level
+  await page.goto(ORIGIN + '/workouts')
+  await page.getByTestId('training-home').waitFor()
+  check('Workouts opens on the training home with a weekly goal and a challenge card', await page.getByTestId('week-goal').count() === 1 && await page.getByTestId('challenge').count() === 1)
+  check('six body-focus workouts are listed', await page.getByTestId('focus-list').locator('a').count() === 6)
+  await page.getByRole('button', { name: 'intermediate' }).first().click()
+  await page.screenshot({ path: `${OUT}/0-training.png`, fullPage: true })
+  await page.getByTestId('focus-list').getByRole('link', { name: /Abs/ }).click()
+  await page.getByTestId('focus-workout').waitFor()
+  check('a body-focus workout lists its exercises at the chosen level', /intermediate/i.test(await page.locator('body').textContent()) && await page.getByTestId('focus-workout').locator('li').count() >= 6)
+  await page.screenshot({ path: `${OUT}/0b-focus.png`, fullPage: true })
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.waitForURL(/\/session\?mode=timed/)
+  await page.getByTestId('guided-setup').waitFor()
+  check('it starts in timed mode', true)
+  await page.getByRole('button', { name: 'non-timed' }).click()
+  await page.getByRole('button', { name: 'Discard workout' }).click()
+  await page.getByRole('button', { name: 'Discard', exact: true }).click()
+
   // 30-day programmes
   await page.goto(ORIGIN + '/workouts?tab=30-day')
   await page.getByTestId('program-list').waitFor()

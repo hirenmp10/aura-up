@@ -14,7 +14,7 @@ const amountLabel = (id: string, n: number) => {
 const LEVEL_KEY = (id: string) => `fitnessapp:program-level:${id}`
 const PARTS_KEY = 'fitnessapp:combo-parts'
 
-function savedParts(): string[] {
+export function savedParts(): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(PARTS_KEY) ?? 'null')
     const ok = Array.isArray(v) ? COMBO_ORDER.filter((id) => v.includes(id)) : []
