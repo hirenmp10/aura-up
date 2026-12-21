@@ -101,9 +101,10 @@ export async function checkPrivate({ token, accountId, appUrl, beta, owners, fet
 
   if (!/^[0-9a-f]{32}$/.test(accountId ?? '')) fail('CLOUDFLARE_ACCOUNT_ID should be the 32-character account ID')
   if (!host.endsWith('.pages.dev')) fail(`APP_URL must be the project's https://<name>.pages.dev address (got "${host || appUrl}")`)
+  if (errors.length) return { ok: false, lines, outputs: {}, state }
+  // An empty invite list is reported, but the account is still checked so one dry run lists everything missing.
   if (emails.length === 0) fail('BETA_EMAILS is empty: add the invited emails (comma-separated) as a secret in the hosted environment')
   else ok(`${emails.length} invited email(s), ${emailsFrom(owners).length} owner(s)`)
-  if (errors.length) return { ok: false, lines, outputs: {}, state }
 
   const org = await api.get('/access/organizations')
   if (denied(org)) fail('The token can\'t read Cloudflare Access. Add "Access: Organizations, Identity Providers, and Groups · Edit" and "Access: Apps and Policies · Edit" to CLOUDFLARE_API_TOKEN')

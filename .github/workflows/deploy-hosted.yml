@@ -138,6 +138,7 @@ jobs:
       HAS_CLOUDFLARE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
       HAS_BETA_EMAILS: ${{ secrets.BETA_EMAILS != '' }}
       TARGET: ${{ needs.plan.outputs.target }}
+      DRY_RUN: ${{ needs.plan.outputs.dry_run }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -151,7 +152,10 @@ jobs:
           need() { if [ -z "$2" ]; then echo "::error::Missing $1 in the hosted environment"; fail=1; else echo "ok  $1"; fi; }
           if [ "$TARGET" = private ]; then
             # Friends-only: no Supabase at all. The invite list is a secret; the log shows only whether it is set.
-            [ "$HAS_BETA_EMAILS" = true ] && echo "ok  secrets.BETA_EMAILS" || { echo "::error::Missing secrets.BETA_EMAILS (the invited emails, comma-separated)"; fail=1; }
+            # A dry run reports it and carries on, so the read-only Cloudflare check can list everything else that is missing.
+            if [ "$HAS_BETA_EMAILS" = true ]; then echo "ok  secrets.BETA_EMAILS"
+            elif [ "$DRY_RUN" = true ]; then echo "::warning::Missing secrets.BETA_EMAILS (the invited emails, comma-separated); a real deploy stops here"
+            else echo "::error::Missing secrets.BETA_EMAILS (the invited emails, comma-separated)"; fail=1; fi
           fi
           [ "$TARGET" = guest ] || [ "$TARGET" = private ] || need vars.SUPABASE_PROJECT_REF "$SUPABASE_PROJECT_REF"
           need "APP_URL (variable, or https://<Pages project>.pages.dev)" "$APP_URL"
