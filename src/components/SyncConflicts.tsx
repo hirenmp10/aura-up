@@ -27,10 +27,30 @@ const RECORDS: Record<string, [string, (c: any) => string]> = {
   measure_goal: ['Measurement goal', (c: MeasureGoal) => `${c.part} target ${c.targetCm} cm`],
   soreness: ['Soreness report', (c: Soreness) => `${c.date}: ${c.muscle}, level ${c.level}`],
   challenge: ['Weekly challenge', (c: ChallengePick) => `Week of ${c.weekStart}: ${c.challengeId}`],
+  preference: ['Preference', describePreference],
+  workout_extra: ['Workout notes and feedback', (c: { notes?: Record<string, string>; skippedIds?: string[]; practice?: Record<string, unknown> }) => [
+    c.notes && Object.entries(c.notes).map(([id, note]) => `${exerciseById(id)?.name ?? id}: “${note}”`).join('; '),
+    c.skippedIds?.length && `${c.skippedIds.length} skipped`,
+    c.practice && `feedback on ${Object.keys(c.practice).length} exercise${Object.keys(c.practice).length === 1 ? '' : 's'}`,
+  ].filter(Boolean).join(' · ') || 'No notes'],
 }
 
-export const conflictLabel = (c: Conflict) =>
-  (c.table === 'user_records' ? RECORDS[String((c.mine ?? c.theirs)?.kind)]?.[0] : LABELS[c.table]) ?? 'Record'
+const PREFERENCES: Record<string, string> = { goals: 'Goals', training: 'Training modes and tubes', tone: 'Coaching style', celebrated: 'Celebrated milestones' }
+
+function describePreference(c: Record<string, any>) {
+  if (c.primary) return `Main goal ${c.primary}${c.secondary?.length ? `, also ${c.secondary.join(', ')}` : ''}`
+  if (c.modes) return [`Modes: ${c.modes.join(', ') || 'none'}`, c.ratings?.length && `tubes ${c.ratings.map((lb: number) => `${lb} lb${c.colours?.[lb] ? ` ${c.colours[lb]}` : ''}`).join(', ')}`].filter(Boolean).join(' · ')
+  if (c.tone) return `Coaching style: ${c.tone}`
+  if (c.ids) return `${c.ids.length} milestones celebrated`
+  return 'Edited'
+}
+
+export function conflictLabel(c: Conflict) {
+  if (c.table !== 'user_records') return LABELS[c.table] ?? 'Record'
+  const row = c.mine ?? c.theirs
+  if (row?.kind === 'preference') return PREFERENCES[String(row.client_id).slice('preference:'.length)] ?? 'Preference'
+  return RECORDS[String(row?.kind)]?.[0] ?? 'Record'
+}
 
 export function describeVersion(row: Row | null) {
   if (row === null) return 'Deleted'

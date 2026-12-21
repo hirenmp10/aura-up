@@ -152,7 +152,7 @@ export interface PracticeNote {
 export interface WorkoutLog {
   practice?: Record<string,PracticeNote>
   skippedIds?: string[]
-  /** the user's notes by exercise; kept on this device, not yet stored in the database */
+  /** the user's notes by exercise; synced as a workout_extra record */
   notes?: Record<string, string>
   id: string
   date: string
