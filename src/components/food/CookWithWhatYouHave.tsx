@@ -9,7 +9,8 @@ import { foodById } from '../../data/foodDb'
 import { ingredientById } from '../../data/ingredients'
 import { scale, servingView } from '../../nutrition/foods'
 import { cookSuggestions, pantryFrom, splitList } from '../../nutrition/photo'
-import { photoForVision, recognisePhoto, VISION_AVAILABLE } from '../../services/vision'
+import { Link } from 'react-router-dom'
+import { AI_SETTINGS_PATH, photoForVision, recognisePhoto, VISION_AVAILABLE } from '../../services/vision'
 import { planContext } from '../../store/nutrition'
 import { useStore } from '../../store/useStore'
 import { todayKey } from '../../lib/date'
@@ -27,6 +28,7 @@ export function CookWithWhatYouHave() {
   const [camera, setCamera] = useState(false)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  const [needsConsent, setNeedsConsent] = useState(false)
   const [logged, setLogged] = useState<string | null>(null)
   const [meal, setMeal] = useState<Meal>('Lunch')
   if (!ctx) return null
@@ -41,7 +43,7 @@ export function CookWithWhatYouHave() {
     setBusy(true)
     try {
       const r = await recognisePhoto('pantry', await photoForVision(blob))
-      if (!r.ok) { setNote(r.reason); return }
+      if (!r.ok) { setNote(r.reason); setNeedsConsent(r.code === 'no_consent'); return }
       if (!r.items.length) { setNote('No ingredients were recognised. Type what you have instead.'); return }
       const names = r.items.map((i) => i.name)
       setText((t) => [...splitList(t), ...names].join(', '))
@@ -74,6 +76,7 @@ export function CookWithWhatYouHave() {
           {text && <Button variant="ghost" onClick={() => { setText(''); setNote(null) }}><X size={15} /> Clear</Button>}
         </div>
         {note && <p className="mt-2 text-sm text-fog" role="status">{note}</p>}
+        {note && needsConsent && <Link to={AI_SETTINGS_PATH} className="mt-2 inline-flex items-center rounded-full bg-lime px-4 py-2 text-sm font-extrabold text-ink" data-testid="turn-on-ai">Turn on AI</Link>}
         {have.length > 0 && <p className="mt-3 text-sm"><span className="font-bold">Using:</span> {have.map(nameOf).join(', ')} <span className="text-fog">(plus oil, spices, sugar and tea, assumed in the kitchen)</span></p>}
         {unknown.length > 0 && <p className="mt-1 text-xs text-fog">Not in the app’s ingredient list, so not used: {unknown.join(', ')}</p>}
       </Card>

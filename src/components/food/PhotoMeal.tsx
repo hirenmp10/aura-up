@@ -8,7 +8,8 @@ import { useState } from 'react'
 import { FOOD_DB, foodById } from '../../data/foodDb'
 import { restrictionReason } from '../../nutrition/foods'
 import { editLine, photoLines, photoTotal, type PhotoLine } from '../../nutrition/photo'
-import { photoForVision, recognisePhoto, VISION_AVAILABLE } from '../../services/vision'
+import { Link } from 'react-router-dom'
+import { AI_SETTINGS_PATH, photoForVision, recognisePhoto, VISION_AVAILABLE } from '../../services/vision'
 import { useStore } from '../../store/useStore'
 import type { Meal } from '../../types'
 import { Button, Chip, NumberInput, inputClass } from '../ui'
@@ -22,6 +23,7 @@ export function PhotoMeal({ date, onDone }: { date: string; onDone: () => void }
   const [photo, setPhoto] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  const [needsConsent, setNeedsConsent] = useState(false)
   const [lines, setLines] = useState<PhotoLine[]>([])
   const [meal, setMeal] = useState<Meal>(() => { const h = new Date().getHours(); return h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 19 ? 'Snack' : 'Dinner' })
   const [adding, setAdding] = useState('')
@@ -34,7 +36,7 @@ export function PhotoMeal({ date, onDone }: { date: string; onDone: () => void }
     if (!VISION_AVAILABLE) { setNote('Photo recognition is only on the friends’ site. Add what’s on the plate below; the photo stays on this device.'); return }
     setBusy(true)
     const r = await recognisePhoto('meal', image).finally(() => setBusy(false))
-    if (!r.ok) { setNote(r.reason); return }
+    if (!r.ok) { setNote(r.reason); setNeedsConsent(r.code === 'no_consent'); return }
     setLines(photoLines(r.items))
     if (!r.items.length) setNote('No food was recognised. Add what’s on the plate below.')
   }
@@ -66,6 +68,7 @@ export function PhotoMeal({ date, onDone }: { date: string; onDone: () => void }
         {busy && <div className="absolute inset-0 grid place-items-center bg-ink/60"><Loader2 className="animate-spin" size={32} aria-label="Looking at the photo" /></div>}
       </div>
       {note && <p className="rounded-2xl border border-line p-3 text-sm text-fog" role="status">{note}</p>}
+      {note && needsConsent && <Link to={AI_SETTINGS_PATH} className="mt-2 inline-flex items-center rounded-full bg-lime px-4 py-2 text-sm font-extrabold text-ink" data-testid="turn-on-ai">Turn on AI</Link>}
 
       <ul className="space-y-3">
         {lines.map((l, i) => {

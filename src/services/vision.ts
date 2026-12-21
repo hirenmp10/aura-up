@@ -7,12 +7,12 @@ import { api, CLOUDFLARE, useCloudAccount } from './cloudflareGateway'
 
 export type VisionTask = 'meal' | 'pantry'
 export interface SeenItem { name: string; grams?: number; confidence: 'low' | 'medium' | 'high' }
-export type VisionResult = { ok: true; items: SeenItem[] } | { ok: false; reason: string }
+export type VisionResult = { ok: true; items: SeenItem[] } | { ok: false; reason: string; code?: string }
 
 export const VISION_AVAILABLE = CLOUDFLARE
 
 const REASONS: Record<string, string> = {
-  no_consent: 'Photo recognition uses the AI Coach. Turn on AI in the Coach first, then try again.',
+  no_consent: 'Photo recognition uses the AI Coach, which is off. Turn on AI, then try again.',
   not_configured: 'Photo recognition isn’t switched on for this site.',
   paused: 'AI is paused by the site owner right now.',
   quota_exceeded: 'Today’s AI allowance is used up. Add foods by hand, or try again tomorrow.',
@@ -43,5 +43,9 @@ export async function recognisePhoto(task: VisionTask, image: string, signal?: A
   const r = await api<{ items?: SeenItem[] }>('/api/vision', { body: { task, image }, signal })
   if (r.ok) return Array.isArray(r.body.items) ? { ok: true, items: r.body.items } : { ok: false, reason: reasonText('invalid_response') }
   if (r.problem === 'signed_out') useCloudAccount.setState({ problem: 'signed_out' })
-  return { ok: false, reason: reasonText(r.problem === 'error' ? (r.error ?? 'error') : r.problem) }
+  const code = r.problem === 'error' ? (r.error ?? 'error') : r.problem
+  return { ok: false, reason: reasonText(code), code }
 }
+
+/** Where the person turns AI on: the Coach's privacy settings. */
+export const AI_SETTINGS_PATH = '/coach?settings=privacy'

@@ -47,7 +47,7 @@ try {
   // 30-day programmes
   await page.goto(ORIGIN + '/workouts?tab=30-day')
   await page.getByTestId('program-list').waitFor()
-  check('four 30-day programmes are listed', await page.getByTestId('program-list').locator('a').count() === 4)
+  check('four 30-day programmes and the combined plan are listed', await page.getByTestId('program-list').locator('a').count() === 5)
   await page.getByRole('link', { name: /Abs 30/ }).click()
   await page.getByTestId('program-day').waitFor()
   check('the face/abs programmes say honestly what they can do', /lower body fat/.test(await page.getByTestId('program-note').textContent()))
@@ -75,10 +75,27 @@ try {
   await page.getByRole('button', { name: 'Discard workout' }).click()
   await page.getByRole('button', { name: 'Discard', exact: true }).click()
 
+  // Combined plan
+  await page.goto(ORIGIN + '/workouts?tab=30-day')
+  await page.getByTestId('combo-card').click()
+  await page.getByTestId('combo-parts').waitFor()
+  const before = await page.getByTestId('program-day').locator('li').count()
+  await page.getByTestId('combo-parts').getByRole('button', { name: 'Face & Neck' }).click()
+  const after = await page.getByTestId('program-day').locator('li').count()
+  check('the combined plan mixes programmes and dropping one shortens the day', before > after && after > 0, `${before} → ${after}`)
+  await page.screenshot({ path: `${OUT}/1b-combo.png`, fullPage: true })
+  await page.getByRole('button', { name: 'Start day 1' }).click()
+  await page.waitForURL(/\/session\?mode=timed/)
+  await page.getByTestId('guided-setup').waitFor()
+  check('a combined day opens the timed workout', /Combined 30/.test(await page.locator('body').textContent()))
+  await page.getByRole('button', { name: 'non-timed' }).click()
+  await page.getByRole('button', { name: 'Discard workout' }).click()
+  await page.getByRole('button', { name: 'Discard', exact: true }).click()
+
   // Muscle map
   await page.goto(ORIGIN + '/muscles')
   await page.locator('[data-muscle="chest"]').first().waitFor()
-  check('the front view shows the trapezius and calves too', await page.locator('[data-muscle="upper_back"]').count() === 1 && await page.locator('[data-muscle="calves"]').count() === 1)
+  check('the anatomical chart shows the trapezius and calves on the front', await page.locator('[data-muscle="upper_back"]').count() === 1 && await page.locator('[data-muscle="calves"]').count() === 1)
   await page.getByRole('button', { name: 'recovery' }).click()
   await page.getByLabel('Recovery legend').waitFor()
   await page.locator('[data-muscle="quads"] path').first().click()

@@ -246,3 +246,32 @@ export function programSession(p: Program, level: ProgramLevel, day: ProgramDay,
     })),
   }
 }
+
+/** The programmes a combined plan can mix, in the order they run in a session: cardio first, face and neck last. */
+export const COMBO_ID = 'combo'
+export const COMBO_ORDER = ['fat-burn', 'arms', 'abs', 'face'] as const
+
+/**
+ * One 30-day plan made from several programmes: each day runs that day's workout from every chosen programme,
+ * one after another, with each exercise once. Fewer rounds than the single programmes so a day stays about
+ * 15–30 minutes. Rest days follow the body programmes (every 4th day); face and neck alone rests every 7th.
+ */
+export function combineProgram(partIds: readonly string[]): Program {
+  const parts = COMBO_ORDER.filter((id) => partIds.includes(id)).map((id) => programById(id)!)
+  const chosen = parts.length ? parts : [programById('fat-burn')!]
+  const merge = (level: ProgramLevel, i: 0 | 1): Block => {
+    const seen = new Set<string>()
+    return chosen.flatMap((p) => p.workouts[level][i]).filter(([id]) => !seen.has(id) && !!seen.add(id))
+  }
+  const level = (l: ProgramLevel): [Block, Block] => [merge(l, 0), merge(l, 1)]
+  return {
+    id: COMBO_ID,
+    name: 'My Combined 30',
+    tagline: chosen.map((p) => p.name.replace(/ 30$/, '')).join(' + '),
+    note: 'Your chosen programmes in one daily session. Fat loss follows overall eating and activity; spot exercises build and tone the muscle under the fat. Ease off if anything hurts.',
+    restSec: 15,
+    rounds: { beginner: 1, intermediate: 1, advanced: 2 },
+    restEvery: chosen.every((p) => p.id === 'face') ? 7 : 4,
+    workouts: { beginner: level('beginner'), intermediate: level('intermediate'), advanced: level('advanced') },
+  }
+}
