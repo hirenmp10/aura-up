@@ -42,12 +42,11 @@ No critical or high defect is open.
 | Medium | r033 above |
 | Medium | All 68 nutrition values are unverified estimates (now labelled and shown as approximate) |
 | Medium | 0 of 74 exercises have a demonstration video (written guides only) |
-| Medium | Preference sync (migration 15) not yet run against the real Supabase stack in CI (local PGlite and engine tests pass) |
 | Low | r100 local supplement wording |
 | Low | Some exercise photos are hot-linked from Unsplash |
 | Low | Live AI replies from any provider are still unevaluated (no key; no request made) |
 
-## 5. Sprint 06 (local branch `claude/sprint-06-beta-readiness`, 5 commits on `f03d130`, not pushed)
+## 5. Sprint 06 (branch `claude/sprint-06-beta-readiness`, commits on `f03d130`, pushed, not merged)
 
 | Item | Status | Evidence |
 |---|---|---|
@@ -58,6 +57,13 @@ No critical or high defect is open.
 | Hosting readiness | **Already complete from Sprint 04**; re-checked: migrations run before the app is published. | `docs/sprint-06/BETA-READINESS.md` §2 |
 
 Local checks on the Sprint 06 head: TypeScript clean; Vitest 47 files, **629/629**; Coach 528 scenarios, 0 failed; review set 115/117; production build OK.
+
+CI on the Sprint 06 head `4400d8e` (pushed with approval, not merged):
+
+| Workflow run | Result |
+|---|---|
+| Setup verification 50732595400 | Windows: success (Vitest 47 files passed, build, setup script). Linux: success; real Docker stack applied all 15 migrations, including `20261221000015_preference_sync.sql`. |
+| Integration 50732597760 | **10/10 stages passed** on a clean real Supabase stack, including real Auth and sync with the new preference rows, consent, isolation, account deletion and Coach Stop. |
 
 Official sites for USDA FoodData Central, IFCT 2017, Open Food Facts and Groq's docs could not be opened from this environment, so
 their licences and limits are marked "to confirm" rather than stated.
@@ -73,5 +79,4 @@ GitHub → Settings → Environments → `hosted`, never into chat. Full table: 
 **Ready for a small friends-only beta once the accounts above exist**, with the Coach offline or on Groq's free tier, and these
 caveats shown to testers: nutrition numbers are approximate, exercises have written guides but no videos, and Supabase Free has no backups.
 
-Before go-live, in order (each needs your approval): push `claude/sprint-06-beta-readiness` and run both CI workflows on it;
-merge it into development; create `deploy/hosted` for a dry run; deploy.
+Before go-live, in order (each needs your approval): merge `claude/sprint-06-beta-readiness` into development; create `deploy/hosted` for a dry run; deploy.

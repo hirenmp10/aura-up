@@ -1,6 +1,6 @@
 # Private beta readiness: live AI and hosting
 
-Branch `claude/sprint-06-beta-readiness` (local only, not pushed). Base: `development/ai-coach-latest` @ `f03d130`.
+Branch `claude/sprint-06-beta-readiness` (pushed with approval; not merged). Base: `development/ai-coach-latest` @ `f03d130`.
 Nothing was deployed, no hosted resource was created, and no AI provider was called.
 
 ## 1. Live AI: the simplest free path
@@ -73,5 +73,5 @@ Then two approvals in this chat: "create deploy branch" (dry run, I report the l
 - Groq free tier: about 100 requests a day for the whole account (as read on 2026-12-20).
 - Nutrition values are all unverified estimates, shown as approximate (`NUTRITION-PROVENANCE.md`).
 - No exercise has a demonstration video yet; written guides only (`EXERCISE-DEMONSTRATIONS.md`).
-- Preference sync (migration 15) is tested on a disposable local database (PGlite) and the sync engine, not yet against the
-  real Supabase stack in CI; the integration workflow should run on this branch once it is pushed.
+- Preference sync (migration 15): PGlite and sync-engine tests, plus CI on a clean real Supabase stack (runs 50732595400 and
+  50732597760, all passed).
