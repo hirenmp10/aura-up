@@ -474,6 +474,7 @@ jobs:
       - name: The D1 database, fail-closed Pages settings and the Google client ID
         id: setup
         env:
+          EXPECTED_APP_ORIGIN: ${{ vars.APP_URL || format('https://{0}.pages.dev', env.CLOUDFLARE_PROJECT_NAME) }}
           APP_URL: ${{ steps.address.outputs.app_url }}
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           BETA_EMAILS: ${{ secrets.BETA_EMAILS }}

@@ -42,6 +42,21 @@ const ready = {
 }
 
 describe('friends-only deploy: reading what exists', () => {
+  it('stops before writes if Pages assigns an unexpected Google origin', async () => {
+    const api = fakeApi({ ...ready, 'GET /pages/projects/aura-up': () => ok({ ...project(false), subdomain: 'aura-up-123.pages.dev' }) })
+    const r = await setupPrivate({ ...base, appUrl: 'https://aura-up-123.pages.dev', expectedOrigin: APP_URL, apply: true, fetch: api.fetch })
+    expect(r.ok).toBe(false)
+    expect(r.lines.join(' ')).toContain('Google JavaScript origin')
+    expect(api.seen.every(q => q.method === 'GET')).toBe(true)
+  })
+
+  it('rejects mismatched project metadata before creating D1', async () => {
+    const api = fakeApi(ready)
+    const r = await setupPrivate({ ...base, appUrl: 'https://another.pages.dev', apply: true, fetch: api.fetch })
+    expect(r.ok).toBe(false)
+    expect(api.seen.every(q => q.method === 'GET')).toBe(true)
+  })
+
   it('normalises the invite list', () => {
     expect(emailsFrom(' A@x.co;b@y.org ', 'a@x.co', 'not-an-email')).toEqual(['a@x.co', 'b@y.org'])
   })

@@ -1,5 +1,5 @@
 # Verifies Aura-Up's setup on Windows and Linux. It needs no secrets and contacts no hosted service.
-# Runs manually, or on pushes to the Sprint 04 setup branch (manual runs need the file on the default branch first).
+# Runs manually, or on pushes to the Sprint 04 and 10 branches (manual runs need the file on the default branch first).
 #
 #   Windows job: everything that does not need Linux containers. That is Node, npm ci, TypeScript, the full test
 #                suite and the build in a CRLF checkout whose path contains spaces, plus the setup script under
@@ -13,7 +13,7 @@ name: Setup verification (Windows + Linux)
 on:
   workflow_dispatch:
   push:
-    branches: [claude/sprint-04-setup]
+    branches: [claude/sprint-04-setup, claude/sprint-10-google-auth]
 
 permissions:
   contents: read

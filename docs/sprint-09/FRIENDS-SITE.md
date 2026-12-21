@@ -1,5 +1,7 @@
 # Friends-only Aura-Up with a live AI Coach — setup, limits and verification
 
+> Historical setup. For the current private beta use the [Sprint 10 Google sign-in guide](../sprint-10/REPORT.md). Skip Zero Trust onboarding and Access permissions.
+
 The friends-only site is one Cloudflare Pages project:
 
 - **The app.** The same PWA as the guest site, built with `VITE_AI_GATEWAY=cloudflare`. Workouts, meals, photos and progress stay in the browser.

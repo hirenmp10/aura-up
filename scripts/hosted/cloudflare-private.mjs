@@ -65,7 +65,7 @@ const PROJECT = /^[a-z0-9][a-z0-9-]{0,57}$/
  * Reads what exists. Returns { ok, lines, outputs, state } and never changes anything. `ok` is false only for
  * problems a setup run can't fix by itself (missing token permissions, no Google client ID, no emails).
  */
-export async function checkPrivate({ token, accountId, appUrl, project = 'aura-up', clientId, beta, owners, fetch }) {
+export async function checkPrivate({ token, accountId, appUrl, expectedOrigin, project = 'aura-up', clientId, beta, owners, fetch }) {
   const lines = []
   const ok = (m) => lines.push(`ok  ${m}`)
   const todo = (m) => lines.push(`--  ${m}`)
@@ -78,7 +78,7 @@ export async function checkPrivate({ token, accountId, appUrl, project = 'aura-u
   const state = { host, emails, project, d1: null, pages: null, failOpen: null }
 
   if (!/^[0-9a-f]{32}$/.test(accountId ?? '')) fail('CLOUDFLARE_ACCOUNT_ID should be the 32-character account ID')
-  if (!host.endsWith('.pages.dev')) fail(`APP_URL must be the project's https://<name>.pages.dev address (got "${host || appUrl}")`)
+  if (!/^https:\/\/[a-z0-9][a-z0-9-]*\.pages\.dev$/.test(appUrl ?? '')) fail(`APP_URL must be the project's https://<name>.pages.dev address (got "${host || appUrl}")`)
   if (!PROJECT.test(project ?? '')) fail('CLOUDFLARE_PROJECT_NAME should be a Pages project name (lower-case letters, digits and dashes)')
   if (errors.length) return { ok: false, lines, outputs: {}, state }
   // Each problem is reported and the account is still checked, so one dry run lists everything missing.
@@ -88,6 +88,11 @@ export async function checkPrivate({ token, accountId, appUrl, project = 'aura-u
   else if (!GOOGLE_CLIENT.test(clientId)) fail('GOOGLE_CLIENT_ID doesn\'t look like a Google Web client ID (…-….apps.googleusercontent.com)')
   else ok('Google client ID is set')
 
+  // A Google client ID does not reveal its registered origins. Compare the operator's
+  // expected origin to the actual Pages address before any database or policy writes.
+  if (expectedOrigin && expectedOrigin !== appUrl) {
+    fail(`Pages assigned ${appUrl}. Confirm this address in your Pages account, then set the Google JavaScript origin and hosted APP_URL to it before retrying.`)
+  }
   const d1 = await api.get(`/d1/database?name=${D1_NAME}`)
   if (denied(d1)) fail('The token can\'t read D1. Add "D1 · Edit" to CLOUDFLARE_API_TOKEN' + said(d1))
   else {
@@ -140,13 +145,14 @@ export async function setupPrivate(options) {
   const api = client(options)
   const fail = (m) => { lines.push(`::error::${m}`); return { ok: false, lines, state, outputs: {} } }
 
+  if (!state.pages) return fail(`The Pages project ${state.project} doesn't exist yet; create it before setup`)
+  if (state.pages.subdomain !== state.host) return fail('Pages returned a different or missing project hostname. Check APP_URL before setup.')
   if (!state.d1) {
     const d = await api.post('/d1/database', { name: D1_NAME })
     if (!d.body?.success) return fail(`Couldn't create the D1 database (${describe(d.body)})`)
     state.d1 = d.body.result
     lines.push(`ok  created the D1 database ${D1_NAME}`)
   }
-  if (!state.pages) return fail(`The Pages project ${state.project} doesn't exist yet; create it before setup`)
   if (state.failOpen.length) {
     if (!(await failClosed(api, state.project))) return fail('Couldn\'t set the Pages project to fail closed; nothing was published')
     lines.push('ok  production and previews now fail closed when the free daily request allowance runs out')
@@ -309,7 +315,7 @@ function output(values) {
 async function main() {
   const [command, ...rest] = process.argv.slice(2)
   const env = process.env
-  const base = { token: env.CLOUDFLARE_API_TOKEN, accountId: env.CLOUDFLARE_ACCOUNT_ID, appUrl: env.APP_URL, project: env.CLOUDFLARE_PROJECT_NAME || 'aura-up', clientId: env.GOOGLE_CLIENT_ID, beta: env.BETA_EMAILS, owners: env.OWNER_EMAILS }
+  const base = { token: env.CLOUDFLARE_API_TOKEN, accountId: env.CLOUDFLARE_ACCOUNT_ID, appUrl: env.APP_URL, expectedOrigin: env.EXPECTED_APP_ORIGIN, project: env.CLOUDFLARE_PROJECT_NAME || 'aura-up', clientId: env.GOOGLE_CLIENT_ID, beta: env.BETA_EMAILS, owners: env.OWNER_EMAILS }
   let result
   if (command === 'check') result = await checkPrivate(base)
   else if (command === 'setup') result = await setupPrivate({ ...base, apply: env.DRY_RUN === 'false' })

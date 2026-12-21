@@ -1,5 +1,7 @@
 # Independent live AI through a Cloudflare Worker: feasibility report
 
+> Historical setup. For the current private beta use the [Sprint 10 Google sign-in guide](../sprint-10/REPORT.md). Skip Zero Trust onboarding and Access permissions.
+
 Status: **the gateway core is built and tested on this machine only** (see "Built so far"). Nothing is deployed, no Cloudflare resource was created, and no AI provider was called. Turning it on still needs your approval and the Access decision below.
 
 Goal: real AI coaching without a Supabase project. Workout history stays on the phone. Only context the user agrees to share is sent. Provider keys stay on the server. Access is limited to invited beta users, with hard rate and spending limits. The Supabase path stays in the code for later.
