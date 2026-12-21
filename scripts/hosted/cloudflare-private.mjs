@@ -94,6 +94,7 @@ export async function checkPrivate({ token, accountId, appUrl, beta, owners, fet
   const todo = (m) => lines.push(`--  ${m}`)
   const errors = []
   const fail = (m) => { errors.push(m); lines.push(`::error::${m}`) }
+  const warn = (m) => lines.push(`::warning::${m}`)
   const api = client({ token, accountId, fetch })
   const host = hostOf(appUrl)
   const emails = emailsFrom(beta, owners)
@@ -138,6 +139,13 @@ export async function checkPrivate({ token, accountId, appUrl, beta, owners, fet
   else {
     state.d1 = (d1.body?.result ?? []).find((d) => d.name === D1_NAME) ?? null
     state.d1 ? ok(`D1 database ${D1_NAME} exists`) : todo(`will create the D1 database ${D1_NAME} (free plan: up to 10 databases, 5 GB)`)
+  }
+  // Only the live-evidence check reads AI Gateway; a deploy works without it, so a missing permission is a warning.
+  const gateways = await api.get('/ai-gateway/gateways?per_page=50')
+  if (denied(gateways)) warn('The token can\'t read AI Gateway. Add "AI Gateway · Read" to CLOUDFLARE_API_TOKEN for the live-evidence check (a deploy works without it)')
+  else if (gateways.body?.success) {
+    const found = (gateways.body.result ?? []).some((g) => g.id === 'default')
+    ok(`the token can read AI Gateway (${found ? 'gateway "default" exists' : 'Cloudflare creates gateway "default" on the first AI request'})`)
   }
   return {
     ok: errors.length === 0,

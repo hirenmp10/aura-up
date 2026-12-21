@@ -39,12 +39,18 @@ Branch `claude/sprint-09-live-coach` (built on `claude/sprint-08-hosting`, PR #1
 - GitHub Actions runs Node 22.12, where the built-in SQLite used by the test database stand-in binds only plain `?` placeholders. D1 (and newer Node) also accept numbered `?1`, which the gateway uses. The stand-in now rewrites `?N` to `?`. I reproduced the failure on Node 22.12 and confirmed the fix: 57 files and 823 tests pass there and on Node 22.23. Only the test stand-in changed; the gateway code did not, and D1 itself supports `?N`.
 - The first `deploy/hosted` rehearsal found a second CI-only problem: Wrangler 4.176.1 requires Node 22.19 or later, and the workflow pinned 22.12. The steps that run Wrangler (the gateway's runtime check, the guest Pages job and the friends-only job) now use Node 22.19.0; the app is still built and tested on 22.12. This also fixes a latent fault in the guest deploy, which ran an unpinned `wrangler@4` on 22.12 and would have failed on a real deploy. Every Wrangler call now uses the one pinned version, and a test checks that each Wrangler write is guarded by the dry-run switch.
 - The Integration workflow (real Supabase stack) passed on both branches before the fix.
-- `deploy/hosted` rehearsal `[dry-run private]`: see the final summary for what it found about the Cloudflare account. It reads only, and creates or changes nothing.
+- `deploy/hosted` rehearsal `[dry-run private]` (run 50832029397, read-only) passed its checks, tests and build, and ran the gateway in Cloudflare's runtime. It then read the account:
+  - token active, expires 2027-12-21
+  - Pages readable; project `aura-up` not created yet
+  - BETA_EMAILS empty
+  - the token can't read Access
+  - the token can't read D1
+  These are blockers 2 and 3 below; Zero Trust onboarding (blocker 1) can only be checked once the token can read Access.
 
 ## Blockers (need you)
 
 1. **Zero Trust onboarding asks for payment details, even on the Free plan.** Cloudflare says the Free plan is not charged. Per your instruction this step is stopped until you decide. Without it there is no email sign-in, and the private deploy will not proceed.
-2. **API token permissions.** The token needs D1 Edit, Access: Apps and Policies Edit, Access: Organizations, Identity Providers and Groups Edit, and AI Gateway Read. Workers AI and Pages permissions come from Sprint 08. The rehearsal reports which ones are missing.
+2. **API token permissions.** The token needs D1 Edit, Access: Apps and Policies Edit, Access: Organizations, Identity Providers and Groups Edit, and AI Gateway Read. Pages access from Sprint 08 is confirmed. The latest rehearsal confirms that Access and D1 are missing; AI Gateway Read is now checked too, as a warning, since only the evidence step needs it.
 3. **Secrets** `BETA_EMAILS` (who may sign in) and `OWNER_EMAILS` (who may pause the AI), added in GitHub → Settings → Environments → hosted.
 
 ## Expected cost: $0
