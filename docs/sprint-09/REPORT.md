@@ -37,6 +37,7 @@ Branch `claude/sprint-09-live-coach` (built on `claude/sprint-08-hosting`, PR #1
 ## CI
 
 - GitHub Actions runs Node 22.12, where the built-in SQLite used by the test database stand-in binds only plain `?` placeholders. D1 (and newer Node) also accept numbered `?1`, which the gateway uses. The stand-in now rewrites `?N` to `?`. I reproduced the failure on Node 22.12 and confirmed the fix: 57 files and 823 tests pass there and on Node 22.23. Only the test stand-in changed; the gateway code did not, and D1 itself supports `?N`.
+- The first `deploy/hosted` rehearsal found a second CI-only problem: Wrangler 4.176.1 requires Node 22.19 or later, and the workflow pinned 22.12. The steps that run Wrangler (the gateway's runtime check, the guest Pages job and the friends-only job) now use Node 22.19.0; the app is still built and tested on 22.12. This also fixes a latent fault in the guest deploy, which ran an unpinned `wrangler@4` on 22.12 and would have failed on a real deploy. Every Wrangler call now uses the one pinned version, and a test checks that each Wrangler write is guarded by the dry-run switch.
 - The Integration workflow (real Supabase stack) passed on both branches before the fix.
 - `deploy/hosted` rehearsal `[dry-run private]`: see the final summary for what it found about the Cloudflare account. It reads only, and creates or changes nothing.
 

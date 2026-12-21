@@ -85,7 +85,7 @@ describe('deploy workflow: the plan step', () => {
     const job = yml.slice(yml.indexOf('\n  frontend:'), yml.indexOf('\n  smoke:'))
     const check = job.indexOf('run: node scripts/hosted/cloudflare-check.mjs')
     expect(check).toBeGreaterThan(0)
-    expect(check).toBeLessThan(job.indexOf('wrangler'))
+    expect(check).toBeLessThan(job.indexOf('"$WRANGLER"'))
     expect(job.slice(job.lastIndexOf('- name:', check), check)).not.toMatch(/\bif:/)
     expect(stepScript('Create the Pages project if it does not exist')).toContain('if [ "$EXISTS" = true ]; then')
     expect(stepScript('Create the Pages project if it does not exist')).not.toContain('2>/dev/null')
@@ -139,16 +139,22 @@ describe('deploy workflow: guest app (no backend)', () => {
 })
 
 describe('deploy workflow: every write is guarded', () => {
-  const WRITES = [/supabase db push --yes/, /supabase db query --remote/, /supabase secrets set/, /supabase functions deploy/, /auth-config\.mjs --apply/, /wrangler@4 pages project create/, /wrangler@4 pages deploy/]
+  const WRITES = [/supabase db push --yes/, /supabase db query --remote/, /supabase secrets set/, /supabase functions deploy/, /auth-config\.mjs --apply/,
+    /"\$WRANGLER" pages project create/, /"\$WRANGLER" pages deploy/, /"\$WRANGLER" d1 migrations apply/, /"\$WRANGLER" pages secret/]
   it('each command that changes hosted infrastructure runs only when DRY_RUN is false', () => {
     for (const write of WRITES) {
       const at = lines.map((l, i) => (write.test(l) ? i : -1)).filter((i) => i >= 0)
       expect(at.length, String(write)).toBeGreaterThan(0)
       for (const i of at) {
+        // Either a shell guard just above it, or its whole step runs only on a real deploy.
         const guard = lines.slice(Math.max(0, i - 3), i + 1).join('\n')
-        expect(guard, `${write} at line ${i + 1}`).toMatch(/\[ "\$DRY_RUN" = false \]/)
+        let start = i
+        while (start > 0 && !/^\s+- (name|uses):/.test(lines[start])) start--
+        const stepIf = lines.slice(start, i + 1).join('\n')
+        expect(`${guard}\n${stepIf}`, `${write} at line ${i + 1}`).toMatch(/\[ "\$DRY_RUN" = false \]|\n\s+if: needs\.plan\.outputs\.dry_run == 'false'\n/)
       }
     }
+    expect(yml, 'every Wrangler call uses the one pinned version').not.toMatch(/npx[^\n]*wrangler@/)
   })
   it('every Supabase command that changes the hosted project confirms non-interactively (--yes)', () => {
     const changes = lines.filter((l) => /supabase (db push|db query --remote|secrets set|functions deploy)\b/.test(l) && !l.includes('--dry-run'))
@@ -277,9 +283,21 @@ describe('deploy workflow: friends-only site (Cloudflare Access, D1, Workers AI)
     expect(run('false', 'true')).toMatch(/ok  secrets\.BETA_EMAILS[\s\S]*fail=0/)
   })
   it('pins one Wrangler version and turns its telemetry off', () => {
-    expect(job('private')).toContain('WRANGLER: wrangler@4.176.1')
-    expect(job('private')).toContain("WRANGLER_SEND_METRICS: 'false'")
+    const top = yml.slice(0, yml.indexOf('\njobs:'))
+    expect(top).toContain('WRANGLER: wrangler@4.176.1')
+    expect(top).toContain("WRANGLER_SEND_METRICS: 'false'")
     expect(readFileSync('scripts/cloudflare/local-stack.mjs', 'utf8')).toContain("WRANGLER = '4.176.1'")
+  })
+  it('runs Wrangler on a Node it supports and keeps the app on the pinned Node', () => {
+    // Wrangler 4.176.1's package.json: "engines": { "node": ">=22.19.0" }. CI's Node 22.12 refused it.
+    expect(yml).toMatch(/^  WRANGLER_NODE_VERSION: 22\.(19|[2-9]\d)\.\d+$/m)
+    for (const name of ['frontend', 'private']) expect(job(name)).toContain('node-version: ${{ env.WRANGLER_NODE_VERSION }}')
+    const pre = job('preflight')
+    const build = pre.indexOf('- name: Build the app'), switchNode = pre.indexOf('node-version: ${{ env.WRANGLER_NODE_VERSION }}')
+    const check = pre.indexOf('node scripts/cloudflare/runtime-check.mjs')
+    expect(build).toBeGreaterThan(pre.indexOf('run: npx vitest run'))
+    expect(switchNode).toBeGreaterThan(build)
+    expect(check).toBeGreaterThan(switchNode)
   })
   it('evidence is read-only: no write, no DRY_RUN, only the helper\'s evidence command', () => {
     const text = job('evidence')
