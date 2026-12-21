@@ -1,7 +1,7 @@
 /**
  * Browser side of the AI gateway. It holds no provider key. Two transports:
  *  - the friends-only Cloudflare site (VITE_AI_GATEWAY=cloudflare): /api/coach on the same origin, behind
- *    Cloudflare Access (see cloudflareGateway.ts);
+ *    Sign in with Google and a server session (see cloudflareGateway.ts);
  *  - otherwise the `coach` Supabase Edge Function with the signed-in user's session.
  * Without either, or before the gateway is deployed and configured, the app is simply offline.
  */

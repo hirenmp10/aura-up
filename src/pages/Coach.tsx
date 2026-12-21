@@ -195,10 +195,8 @@ export default function Coach() {
           : status === 'connected'
             ? 'Offline answers from your own data and fixed rules. An AI is available if you allow it under Privacy. This isn’t medical advice.'
             : cloudProblem === 'signed_out'
-              ? 'Offline: your sign-in has expired, so answers come from the app’s own rules. Sign in again to use the AI Coach. This isn’t medical advice.'
-              : cloudProblem === 'not_invited'
-                ? 'Offline: this email isn’t on the AI Coach invite list, so answers come from the app’s own rules. This isn’t medical advice.'
-                : 'Offline: local rules are available. AI requires sign-in, a configured gateway and your consent. This isn’t medical advice.'}
+              ? 'Offline: you’re signed out, so answers come from the app’s own rules. Sign in again to use the AI Coach. This isn’t medical advice.'
+              : 'Offline: local rules are available. AI requires sign-in, a configured gateway and your consent. This isn’t medical advice.'}
         {cloudProblem === 'signed_out' && <button type="button" className="ml-1 font-bold text-lime underline" onClick={() => location.reload()}>Sign in again</button>}
       </p>
       <div className="mb-4 flex flex-wrap gap-2">

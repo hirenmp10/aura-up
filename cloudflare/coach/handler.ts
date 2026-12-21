@@ -19,7 +19,7 @@
 import { handle, readConfig, readLimits, type Config, type Deps, type Provider } from '../../supabase/functions/_shared/gateway.ts'
 import { CONSENT_VERSION } from '../../supabase/functions/_shared/protocol.ts'
 import { OPENAI_COMPATIBLE, openaiCompatibleFromEnv } from '../../supabase/functions/_shared/openai-compatible.ts'
-import { NONCE_COOKIE, SESSION_COOKIE, cookie, readAuth, readCookie, sessionStore, verifyGoogleCredential, type Identity } from './auth.ts'
+import { NONCE_COOKIE, SESSION_COOKIE, cookie, readAuth, readCookie, sessionStore, userKeyFor, verifyGoogleCredential, type Identity } from './auth.ts'
 import { d1Store } from './store.ts'
 import { DEFAULT_MODEL, JSON_MODE_MODELS, workersAiProvider } from './workers-ai.ts'
 import type { GatewayEnv } from './types.ts'
@@ -176,8 +176,13 @@ async function signIn(request: Request, auth: NonNullable<ReturnType<typeof read
     log({ event: 'sign_in_refused', reason: result.error })
     return reply(result.error === 'invalid_credential' ? 401 : 403, { error: result.error }, origin, [usedNonce])
   }
+  if (!(await sessions.claimToken(result.jti, result.exp))) {
+    log({ event: 'sign_in_refused', reason: 'replayed' })
+    return reply(401, { error: 'invalid_credential' }, origin, [usedNonce])
+  }
   const { token, expiresAt } = await sessions.create(result.sub, result.email, auth)
-  return reply(200, { signedIn: true, expiresAt }, origin, [usedNonce, cookie(SESSION_COOKIE, token, (expiresAt - clock()) / 1000)])
+  // `account` is an opaque id (a hash of Google's account id) the app uses to keep each person's on-device data apart.
+  return reply(200, { signedIn: true, expiresAt, account: await userKeyFor(result.sub) }, origin, [usedNonce, cookie(SESSION_COOKIE, token, (expiresAt - clock()) / 1000)])
 }
 
 /** GET: the latest consent; POST {version, granted}: records a change. Needs the same login as the Coach. */
@@ -214,6 +219,7 @@ async function me(request: Request, env: GatewayEnv, who: Identity, store: Retur
   const { perDay, perDayTotal } = dailyLimits(env)
   return reply(200, {
     email: who.email,
+    account: who.key,
     owner: who.owner,
     session: { expiresAt: who.expiresAt },
     consent: { current: CONSENT_VERSION, latest },

@@ -36,8 +36,8 @@ self.addEventListener('fetch', (event) => {
   const request = event.request
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin || request.headers.has('authorization')) return
-  // The API and Cloudflare Access's own pages (sign-in, sign-out) always go to the network, never the cached shell.
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/cdn-cgi/')) return
+  // The API (sign-in and sign-out included) always goes to the network, never the cache.
+  if (url.pathname.startsWith('/api/')) return
 
   if (request.mode === 'navigate') {
     // Online gets the live page; offline gets the cached shell for any route. On a connection

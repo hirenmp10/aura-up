@@ -29,7 +29,7 @@ async function token(claims: Record<string, unknown> = {}, opts: { kid?: string;
   const email = 'email' in claims ? claims.email : 'friend@example.com'
   const body = b64(JSON.stringify({
     iss: 'https://accounts.google.com', aud: CLIENT, sub: subOf(email), email, email_verified: true, nonce: NONCE,
-    iat: NOW / 1000, exp: NOW / 1000 + 3600, ...claims,
+    iat: NOW / 1000, exp: NOW / 1000 + 3600, jti: crypto.randomUUID(), ...claims,
   }))
   const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', opts.key ?? pair.privateKey, new TextEncoder().encode(`${head}.${body}`))
   return `${head}.${body}.${b64(new Uint8Array(sig))}`
@@ -182,6 +182,21 @@ describe('cloudflare gateway: who may use it', () => {
 })
 
 describe('cloudflare gateway: sessions', () => {
+  it('takes each Google token once, and only one that carries its id (jti)', async () => {
+    const t = setup()
+    const once = await token()
+    expect((await t.signIn(once)).status).toBe(200)
+    const again = await t.signIn(once)
+    expect(again.status).toBe(401)
+    expect(again.session).toBeNull()
+    expect(t.logs).toContainEqual({ event: 'sign_in_refused', reason: 'replayed' })
+    expect((await t.signIn(await token({ jti: undefined }))).status).toBe(401)
+    // Only a hash of the token id is kept, and only until the token would have expired anyway.
+    const rows = t.db.raw.prepare('select * from auth_used_tokens').all() as { jti_hash: string; expires_at: number }[]
+    expect(rows).toHaveLength(1)
+    expect(rows[0].jti_hash).toMatch(/^[0-9a-f]{64}$/)
+    expect(rows[0].expires_at).toBe(NOW + 3_600_000 + 300_000)
+  })
   it('stores only a hash of the session token, and ends it on sign-out', async () => {
     const t = setup()
     const { session } = await t.signIn(await token())
@@ -449,13 +464,19 @@ describe('cloudflare gateway: account, privacy controls and owner switch', () =>
     await t.call('/api/coach', { body: ASK, jwt: await token(A) })
     const me = (await t.call('/api/me', { jwt: await token(A) })).body
     expect(me).toEqual({
-      email: 'friend@example.com', owner: false, session: { expiresAt: NOW + 7 * 86_400_000 },
+      email: 'friend@example.com', account: await keyOf('friend@example.com'), owner: false, session: { expiresAt: NOW + 7 * 86_400_000 },
       consent: { current: CONSENT_VERSION, latest: { version: CONSENT_VERSION, granted: true } },
       usage: { today: 1, perDay: 10 },
       ai: { configured: true, paused: false, provider: 'workers-ai', model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' },
     })
     const other = (await t.call('/api/me', { jwt: await token(B) })).body
-    expect(other).toMatchObject({ email: 'other@example.com', consent: { latest: null }, usage: { today: 0 } })
+    expect(other).toMatchObject({ email: 'other@example.com', account: await keyOf('other@example.com'), consent: { latest: null }, usage: { today: 0 } })
+    expect(other.account).not.toBe(me.account)
+    // Sign-in tells the page the same opaque account id, so the app opens this person's own data on the device.
+    const fresh = await token(A)
+    expect((await t.signIn(fresh)).body).toMatchObject({ signedIn: true, account: me.account })
+    // The same Google token never signs in twice.
+    expect((await t.signIn(fresh)).status).toBe(401)
     expect(JSON.stringify(other)).not.toContain('everyoneToday')
   })
 

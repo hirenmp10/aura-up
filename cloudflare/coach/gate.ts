@@ -62,7 +62,10 @@ function signInPage(clientId: string, nonce: string, cspNonce: string): string {
     say('Signing you in\\u2026',true);
     fetch('/api/auth/google',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({credential:r.credential})})
       .then(function(res){return res.json().catch(function(){return {}}).then(function(b){
-        if(res.ok){location.reload();return}
+        if(res.ok){
+          // Each account's data on this device is kept apart; tell the app whose it is before it opens.
+          try{ if(typeof b.account==='string') localStorage.setItem('fitnessapp:cf-account',b.account) }catch(e){}
+          location.reload();return}
         say(texts[b.error]||'Sign-in isn\\u2019t available right now. Please try again later.');
       })})
       .catch(function(){say('You seem to be offline. Connect to the internet to sign in.')});

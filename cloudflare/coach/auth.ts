@@ -109,7 +109,7 @@ async function googleKeys(fetchFn: typeof fetch, now: number, refresh: boolean):
   return set
 }
 
-export type SignInResult = { ok: true; sub: string; email: string } | { ok: false; error: 'invalid_credential' | 'not_invited' | 'unverified_email' }
+export type SignInResult = { ok: true; sub: string; email: string; jti: string; exp: number } | { ok: false; error: 'invalid_credential' | 'not_invited' | 'unverified_email' }
 
 /**
  * Checks a Google ID token from the sign-in page. `nonce` is the value this browser's sign-in page gave Google
@@ -124,7 +124,7 @@ export async function verifyGoogleCredential(credential: string, settings: AuthS
     currentDate: new Date(now),
     clockTolerance: 300,
     maxTokenAge: 3600,
-    requiredClaims: ['sub', 'iat', 'exp'],
+    requiredClaims: ['sub', 'iat', 'exp', 'jti'],
   })
   try {
     let payload
@@ -137,10 +137,10 @@ export async function verifyGoogleCredential(credential: string, settings: AuthS
     }
     if (payload.nonce !== nonce) return { ok: false, error: 'invalid_credential' }
     const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : ''
-    if (typeof payload.sub !== 'string' || !payload.sub || !email) return { ok: false, error: 'invalid_credential' }
+    if (typeof payload.sub !== 'string' || !payload.sub || !email || typeof payload.jti !== 'string' || !payload.jti || typeof payload.exp !== 'number') return { ok: false, error: 'invalid_credential' }
     if (payload.email_verified !== true) return { ok: false, error: 'unverified_email' }
     if (!settings.allowed.has(email)) return { ok: false, error: 'not_invited' }
-    return { ok: true, sub: payload.sub, email }
+    return { ok: true, sub: payload.sub, email, jti: payload.jti, exp: payload.exp }
   } catch {
     return { ok: false, error: 'invalid_credential' }
   }
@@ -175,10 +175,20 @@ export function sessionStore(db: D1Database, clock: () => number) {
       return { key: row.user_key, email: row.email, owner: settings.owners.has(row.email), session: hash, expiresAt: row.expires_at }
     },
 
+    /** True the first time a Google ID token is used; false for a replay. Kept until the token's own expiry (+ clock skew). */
+    async claimToken(jti: string, exp: number): Promise<boolean> {
+      const row = await db.prepare('insert into auth_used_tokens (jti_hash, expires_at) values (?1, ?2) on conflict (jti_hash) do nothing returning jti_hash')
+        .bind(await sha256Hex(`google-jti:${jti}`), exp * 1000 + 300_000).first()
+      return row !== null
+    },
+
     end: (hash: string) => db.prepare('delete from auth_sessions where id_hash = ?1').bind(hash).run(),
     endAllFor: (userKey: string) => db.prepare('delete from auth_sessions where user_key = ?1').bind(userKey).run(),
     /** The owner's "sign everyone out". */
     endEveryone: () => db.prepare('delete from auth_sessions where id_hash is not null').run(),
-    cleanup: () => db.prepare('delete from auth_sessions where expires_at <= ?1').bind(clock()).run(),
+    cleanup: () => db.batch([
+      db.prepare('delete from auth_sessions where expires_at <= ?1').bind(clock()),
+      db.prepare('delete from auth_used_tokens where expires_at <= ?1').bind(clock()),
+    ]),
   }
 }

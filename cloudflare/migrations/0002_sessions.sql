@@ -11,3 +11,11 @@ create table if not exists auth_sessions (
 );
 create index if not exists auth_sessions_user on auth_sessions (user_key);
 create index if not exists auth_sessions_expires on auth_sessions (expires_at);
+
+-- Each Google ID token signs in once: its `jti` (hashed) is kept until the token would have expired anyway,
+-- so a copied token can't be replayed to open a second session.
+create table if not exists auth_used_tokens (
+  jti_hash text primary key check (length(jti_hash) = 64),
+  expires_at integer not null
+);
+create index if not exists auth_used_tokens_expires on auth_used_tokens (expires_at);

@@ -13,7 +13,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   }
 
   componentDidCatch(_error: unknown, _info: ErrorInfo) {
-    // Recorded in getDerivedStateFromError; nothing leaves the device. On the friends-only site Cloudflare Access also
+    // Recorded in getDerivedStateFromError; nothing leaves the device. On the friends-only site the sign-in gate also
     // guards the app's script files, so a screen that can't load after a sign-in expired looks like an update: ask.
     if (this.state.stale && CLOUDFLARE) {
       void api('/api/me').then((r) => { if (!r.ok && r.problem === 'signed_out') this.setState({ signedOut: true }) }, () => {})
@@ -31,7 +31,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
     if (signedOut) return (
       <main role="alert" className="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6 text-center">
         <h1 className="display text-3xl">Sign in again</h1>
-        <p className="text-fog">Your sign-in has expired. Your data on this device is safe. Sign in again with a one-time code sent to your email.</p>
+        <p className="text-fog">You’re signed out. Your data on this device is safe. Sign in again with your Google account.</p>
         <button type="button" className="min-h-12 rounded-2xl bg-lime px-5 font-bold text-ink" onClick={() => location.reload()}>Sign in again</button>
       </main>
     )
