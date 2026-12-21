@@ -1,11 +1,13 @@
-import { Clock, Play, Plus, Repeat, ScanLine } from 'lucide-react'
+import { Clock, Flame, Play, Plus, Repeat, ScanLine } from 'lucide-react'
+import { weekStreak } from '../engine/gamify'
+import { fmt, todayKey } from '../lib/date'
 import { useCallback, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ModeSession } from '../components/ModeSession'
 import { ExerciseBrowser } from '../components/ExerciseBrowser'
 import { ExerciseDetail } from '../components/ExerciseDetail'
 import { ToolLinks } from '../components/ToolLinks'
-import { Button, PageHeader, Photo, Segmented, Sheet } from '../components/ui'
+import { Button, Photo, Segmented, Sheet } from '../components/ui'
 import { PLANS } from '../data/plans'
 import { ProgramList } from './Program'
 import { TrainingHome } from './Training'
@@ -16,18 +18,31 @@ export default function Workouts() {
   const [params, setParams] = useSearchParams()
   const tab = (['plans', 'exercises', '30-day'] as const).find((t) => t === params.get('tab')) ?? 'training'
   const [open, setOpen] = useState<Exercise | null>(null)
-  const { activePlanId, session, startCustom, addExercise } = useStore()
+  const state = useStore()
+  const { activePlanId, session, startCustom, addExercise } = state
+  const name = state.profile?.name ?? ''
+  const streak = weekStreak(state, todayKey())
+  const hour = new Date().getHours()
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
   const navigate = useNavigate()
   const close = useCallback(() => setOpen(null), [])
 
   return (
     <>
-      <PageHeader
-        eyebrow="Train" title="Workouts"
-        action={<Button variant="ghost" onClick={() => { if (!session) startCustom(); navigate('/session') }}>
-          {session ? <><Play size={15} /> Resume</> : <><Plus size={15} /> Empty workout</>}
-        </Button>}
-      />
+      <header className="mb-5 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-fog">{fmt(todayKey(), { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <h1 className="display mt-1 text-3xl leading-none sm:text-5xl">{greeting},<span className="block truncate text-lime sm:inline"> {name}</span></h1>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link to="/progress" className="flex items-center gap-1.5 rounded-full border border-line bg-panel px-3 py-2 text-sm font-extrabold" aria-label={`${streak} week streak of meeting your training target`}>
+            <Flame size={17} className="text-ember" /> {streak} wk
+          </Link>
+          <Button variant="ghost" aria-label={session ? 'Resume workout' : 'Start an empty workout'} onClick={() => { if (!session) startCustom(); navigate('/session') }}>
+            {session ? <Play size={15} /> : <Plus size={15} />}<span className="hidden sm:inline">{session ? 'Resume' : 'Empty workout'}</span>
+          </Button>
+        </div>
+      </header>
       <div className="mb-5 max-w-md">
         <Segmented id="wtab" options={['training', '30-day', 'plans', 'exercises'] as const} value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} />
       </div>

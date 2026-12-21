@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Apple, ChartNoAxesCombined, Dumbbell, House, MessageCircle, Play, UserRound } from 'lucide-react'
+import { Apple, ChartNoAxesCombined, Dumbbell, MessageCircle, Play, UserRound } from 'lucide-react'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
@@ -14,13 +14,15 @@ import { AuraMark } from './AuraMark'
 import { Button, cx, Sheet } from './ui'
 
 const NAV = [
-  { to: '/', label: 'Home', icon: House },
-  { to: '/workouts', label: 'Workouts', icon: Dumbbell },
-  { to: '/nutrition', label: 'Nutrition', icon: Apple },
-  { to: '/progress', label: 'Progress', icon: ChartNoAxesCombined },
-  { to: '/coach', label: 'Coach', icon: MessageCircle },
-  { to: '/profile', label: 'Profile', icon: UserRound },
+  // Training is the home screen, like most home-workout apps; its sub-pages keep this tab lit.
+  { to: '/', label: 'Training', icon: Dumbbell, also: ['/workouts', '/programs', '/focus', '/session', '/builder', '/calendar', '/muscles'] },
+  { to: '/nutrition', label: 'Food', icon: Apple, also: [] },
+  { to: '/coach', label: 'Coach', icon: MessageCircle, also: [] },
+  { to: '/progress', label: 'Report', icon: ChartNoAxesCombined, also: ['/analytics', '/body', '/rewards'] },
+  { to: '/profile', label: 'Me', icon: UserRound, also: [] },
 ]
+const isActiveTab = (pathname: string, to: string, also: string[]) =>
+  (to === '/' ? pathname === '/' : pathname.startsWith(to)) || also.some((a) => pathname.startsWith(a))
 
 export function Logo() {
   return (
@@ -78,8 +80,8 @@ export function Layout() {
       <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-line bg-panel p-4 lg:flex">
         <div className="px-2 py-3"><Logo /></div>
         <nav className="mt-6 space-y-1" aria-label="Main">
-          {NAV.map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => cx('flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-bold transition', isActive ? 'bg-lime text-ink' : 'text-fog hover:bg-raised hover:text-chalk')}>
+          {NAV.map(({ to, label, icon: Icon, also }) => (
+            <NavLink key={to} to={to} aria-current={isActiveTab(pathname, to, also) ? 'page' : undefined} className={cx('flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-bold transition', isActiveTab(pathname, to, also) ? 'bg-lime text-ink' : 'text-fog hover:bg-raised hover:text-chalk')}>
               <Icon size={19} /> {label}
             </NavLink>
           ))}
@@ -101,18 +103,19 @@ export function Layout() {
         </motion.div>
       </main>
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-panel/95 px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
-        {NAV.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => cx('relative flex flex-col items-center gap-1 py-2 text-[11px] font-bold', isActive ? 'text-lime' : 'text-fog')}>
-            {({ isActive }) => (
-              <>
-                {isActive && <motion.span layoutId="tab" className="absolute -top-1.5 h-0.5 w-8 rounded-full bg-lime" />}
-                <Icon size={21} />
-                {label}
-              </>
-            )}
-          </NavLink>
-        ))}
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-panel/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
+        {NAV.map(({ to, label, icon: Icon, also }) => {
+          const active = isActiveTab(pathname, to, also)
+          return (
+            <NavLink key={to} to={to} aria-current={active ? 'page' : undefined} className={cx('flex flex-col items-center gap-1 pb-1 text-[11px] font-bold transition-colors', active ? 'text-chalk' : 'text-fog')}>
+              <span className="relative grid h-8 w-14 place-items-center">
+                {active && <motion.span layoutId="tab" className="absolute inset-0 rounded-full bg-lime" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />}
+                <Icon size={20} className={cx('relative', active && 'text-ink')} strokeWidth={active ? 2.4 : 2} />
+              </span>
+              {label}
+            </NavLink>
+          )
+        })}
       </nav>
       <RestTimer />
     </div>

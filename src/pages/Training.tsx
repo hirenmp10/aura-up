@@ -11,6 +11,8 @@ import { exerciseById } from '../data/exercises'
 import { areaById, FOCUS_AREAS, focusMinutes, focusSession, focusWorkout, REST_SEC, type FocusArea } from '../data/focusWorkouts'
 import { combineProgram, COMBO_ID, completedDays, DAYS, nextDay, parseProgramKey, programById, PROGRAM_LEVELS, type ProgramLevel } from '../data/programs'
 import { savedParts } from './Program'
+import { TodayCard } from '../components/training/TodayCard'
+import { useTraining } from '../components/training/useTraining'
 import { uid, useStore } from '../store/useStore'
 
 const measureOf = (id: string) => exerciseById(id).measure
@@ -91,6 +93,11 @@ function ChallengeCard() {
   )
 }
 
+function TodayPlan() {
+  const t = useTraining()
+  return <div data-testid="today-plan"><TodayCard t={t} /></div>
+}
+
 /** The training home: weekly goal, the challenge in progress, then workouts by body area at the chosen level. */
 export function TrainingHome() {
   const [level, setLevelState] = useState<ProgramLevel>(() => {
@@ -101,6 +108,7 @@ export function TrainingHome() {
   return (
     <div className="space-y-4" data-testid="training-home">
       <div className="grid gap-4 md:grid-cols-2"><WeekGoal /><ChallengeCard /></div>
+      <TodayPlan />
       <div className="flex flex-wrap items-center gap-2 pt-2">
         <h2 className="display mr-2 text-2xl">Body focus</h2>
         {PROGRAM_LEVELS.map((l) => <Chip key={l} active={l === level} onClick={() => setLevel(l)}><span className="capitalize">{l}</span></Chip>)}

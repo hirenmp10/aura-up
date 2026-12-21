@@ -19,7 +19,8 @@ import { sumFood } from '../lib/calc'
 import { dayLabel, fmt, lastDays, todayKey } from '../lib/date'
 import { useStore } from '../store/useStore'
 
-export default function Home() {
+/** Today at a glance: activity rings, check-in, today's plan, food and water. Shown as the Report page's Today tab. */
+export default function Home({ embedded = false }: { embedded?: boolean }) {
   const state = useStore()
   const { profile, targets, food, water, workouts } = state
   const t = useTraining()
@@ -40,6 +41,7 @@ export default function Home() {
 
   return (
     <>
+      {!embedded && (
       <header className="mb-6 flex items-center justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-fog">{fmt(today, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
@@ -49,14 +51,15 @@ export default function Home() {
           <Flame size={17} className="text-ember" /> {streak} wk
         </Link>
       </header>
+      )}
       <DemoBanner />
       <BackupReminder />
-      <QuickActions t={t} />
+      {!embedded && <QuickActions t={t} />}
 
       <div className="grid gap-4 lg:grid-cols-12">
-        <div className="min-w-0 lg:col-span-7"><TodayCard t={t} />
-          <Link to="/workouts" className="mt-2 inline-block text-sm font-bold text-lime">Change training mode for today →</Link></div>
-        <div className="min-w-0 lg:col-span-5"><CheckInCard t={t} /></div>
+        {!embedded && <div className="min-w-0 lg:col-span-7"><TodayCard t={t} />
+          <Link to="/workouts" className="mt-2 inline-block text-sm font-bold text-lime">Change training mode for today →</Link></div>}
+        <div className={embedded ? 'min-w-0 lg:col-span-12' : 'min-w-0 lg:col-span-5'}><CheckInCard t={t} /></div>
         <div className="min-w-0 lg:col-span-12"><AtAGlance t={t} /></div>
 
         <Card className="lg:col-span-5">

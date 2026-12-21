@@ -155,7 +155,7 @@ async function signIn(p, email, { expectApp = true } = {}) {
   await p.getByLabel('Google account (test stand-in)').fill(email)
   await p.getByRole('button', { name: 'Sign in with Google (test stand-in)' }).click()
   // Back in the app: onboarding for a new account, otherwise the page that was open (with its navigation).
-  if (expectApp) await p.getByRole('button', { name: 'Get started' }).or(p.getByRole('link', { name: 'Home' }).first()).first().waitFor({ timeout: 15_000 })
+  if (expectApp) await p.getByRole('button', { name: 'Get started' }).or(p.getByRole('link', { name: 'Training' }).first()).first().waitFor({ timeout: 15_000 })
 }
 const signInPage = (p) => p.locator('[data-aura-signin="google"]')
 async function onboard(p) {
@@ -285,14 +285,14 @@ try {
   await e.page.getByText('Friends-only beta.').waitFor()
   await e.page.getByRole('link', { name: 'Coach' }).first().click()
   await e.page.getByTestId('coach-mode').waitFor()
-  await e.page.getByRole('link', { name: 'Home' }).first().click()
+  await e.page.getByRole('link', { name: 'Training' }).first().click()
   await db.prepare('delete from auth_sessions').run()
   // In-app navigation (no reload): the Coach checks the gateway, gets 401 and says so.
   await e.page.getByRole('link', { name: 'Coach' }).first().click()
   await e.page.getByTestId('coach-mode').getByText(/you’re signed out/).waitFor({ timeout: 15_000 })
   check('after the session ends, the Coach says so and offers "Sign in again"', await e.page.getByRole('button', { name: 'Sign in again' }).isVisible())
   // A screen not loaded yet: its script file is refused too.
-  await e.page.getByRole('link', { name: 'Nutrition' }).first().click()
+  await e.page.getByRole('link', { name: 'Food' }).first().click()
   await e.page.getByRole('heading', { name: 'Sign in again' }).waitFor({ timeout: 15_000 })
   check('a screen that can\'t load after the session ended asks to sign in again, not "Aura-Up was updated"', !(await e.page.getByText('Aura-Up was updated').count()))
   await shot(e.page, '5-signed-out')
