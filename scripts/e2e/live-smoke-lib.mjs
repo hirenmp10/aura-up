@@ -65,10 +65,19 @@ export function classifyReply(statusVerdict, reply) {
 
 const pick = (e) => Object.fromEntries(['requestId', 'responseId', 'responseModel'].filter((k) => text(e[k])).map((k) => [k, e[k]]))
 
-/** Same model, allowing a provider's dated or prefixed form ("claude-x" → "claude-x-20261201"). */
-export function sameModel(configured, reported) {
+/**
+ * Whether the model a provider reports is the one configured. Exact match, plus the one documented version form:
+ * Anthropic's dated snapshot of an alias ("claude-haiku-4-5" → "claude-haiku-4-5-20251001", both listed in
+ * @anthropic-ai/sdk 1.23.0). Groq ids already carry their namespace ("openai/gpt-oss-120b" in groq-sdk), so they
+ * must match exactly; so must every other provider, whose response format has not been checked. Anything else is
+ * not a match, and the run stays PROVIDER_RESPONSE with the reason instead of LIVE_VERIFIED.
+ */
+export function sameModel(configured, reported, provider) {
   if (!text(configured) || !text(reported)) return false
-  return reported === configured || reported.startsWith(`${configured}-`) || reported.endsWith(`/${configured}`)
+  if (reported === configured) return true
+  if (provider !== 'anthropic' || !/^claude-[a-z]+(-\d+){1,2}$/.test(configured)) return false
+  const m = reported.slice(configured.length).match(/^-(20\d{2})(\d{2})(\d{2})$/)
+  return reported.startsWith(configured) && !!m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31
 }
 
 /**
@@ -85,7 +94,7 @@ export function finalVerdict({ statusVerdict, replyVerdict, checksPassed, author
   const missing = [
     statusVerdict.endpoint !== 'official' && 'official provider address',
     !text(e.requestId) && "the provider's request id",
-    !sameModel(statusVerdict.model, e.responseModel) && 'a reported model matching the configured one',
+    !sameModel(statusVerdict.model, e.responseModel, statusVerdict.provider) && 'a reported model matching the configured one',
     !authorisedReal && 'an authorised real run',
   ].filter(Boolean)
   return missing.length

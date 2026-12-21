@@ -108,13 +108,40 @@ describe('final verdict', () => {
     expect(finalVerdict({ statusVerdict: unknown, replyVerdict: classifyReply(unknown, reply(groqMeta())), checksPassed: true, authorisedReal: true }).state).toBe(STATES.UNKNOWN)
     expect(finalVerdict({ statusVerdict: classifyStatus({ configured: false }), replyVerdict: null, checksPassed: false, authorisedReal: true }).state).toBe(STATES.OFFLINE)
   })
-  it('matches a provider’s dated or prefixed model names, nothing looser', () => {
-    expect(sameModel('claude-sonnet-5-5', 'claude-sonnet-5-5')).toBe(true)
-    expect(sameModel('claude-sonnet-5-5', 'claude-sonnet-5-5-20261201')).toBe(true)
-    expect(sameModel('gpt-oss-120b', 'openai/gpt-oss-120b')).toBe(true)
-    expect(sameModel('claude-sonnet-5-5', 'claude-sonnet-5')).toBe(false)
-    expect(sameModel('openai/gpt-oss-120b', 'openai/gpt-oss-20b')).toBe(false)
-    expect(sameModel('m', undefined)).toBe(false)
+  it('matches a model exactly, or an Anthropic alias to its dated snapshot, nothing looser', () => {
+    // Documented forms: alias and dated snapshot (@anthropic-ai/sdk 1.23.0), namespaced Groq ids (groq-sdk).
+    expect(sameModel('claude-sonnet-5-5', 'claude-sonnet-5-5', 'anthropic')).toBe(true)
+    expect(sameModel('claude-haiku-4-5', 'claude-haiku-4-5-20251001', 'anthropic')).toBe(true)
+    expect(sameModel('openai/gpt-oss-120b', 'openai/gpt-oss-120b', 'groq')).toBe(true)
+    // Arbitrary suffixes are not versions.
+    for (const bad of ['claude-sonnet-5-5-evil', 'claude-sonnet-5-5-1', 'claude-sonnet-5-5-2026120', 'claude-sonnet-5-5-202612011', 'claude-sonnet-5-5-20261301', 'claude-sonnet-5-5-20261200', 'claude-sonnet-5-5-19991201', 'claude-sonnet-5-5-20261201-x', 'claude-sonnet-5-5x20261201', 'Claude-Sonnet-5-5']) {
+      expect(sameModel('claude-sonnet-5-5', bad, 'anthropic'), bad).toBe(false)
+    }
+    // A dated form is accepted only from Anthropic, and only for an alias (not a snapshot of a snapshot).
+    expect(sameModel('claude-sonnet-5-5', 'claude-sonnet-5-5-20261201', 'groq')).toBe(false)
+    expect(sameModel('claude-sonnet-5-5', 'claude-sonnet-5-5-20261201', undefined)).toBe(false)
+    expect(sameModel('claude-haiku-4-5-20251001', 'claude-haiku-4-5-20251001-20251002', 'anthropic')).toBe(false)
+    // Namespaces must match: no stripping, adding or swapping.
+    expect(sameModel('gpt-oss-120b', 'openai/gpt-oss-120b', 'groq')).toBe(false)
+    expect(sameModel('openai/gpt-oss-120b', 'gpt-oss-120b', 'groq')).toBe(false)
+    expect(sameModel('openai/gpt-oss-120b', 'evil/openai/gpt-oss-120b', 'groq')).toBe(false)
+    expect(sameModel('openai/gpt-oss-120b', 'openai/gpt-oss-120b-preview', 'groq')).toBe(false)
+    expect(sameModel('openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'groq')).toBe(false)
+    expect(sameModel('claude-sonnet-5-5', 'claude-sonnet-5', 'anthropic')).toBe(false)
+    expect(sameModel('m', undefined, 'groq')).toBe(false)
+    expect(sameModel('', '', 'groq')).toBe(false)
+  })
+  it('a look-alike reported model keeps the run below LIVE_VERIFIED, with the reason', () => {
+    const status = classifyStatus({ configured: true, provider: 'groq', model: 'openai/gpt-oss-120b', endpoint: 'official', simulated: false })
+    const verdict = (responseModel: string) => finalVerdict({
+      statusVerdict: status,
+      replyVerdict: classifyReply(status, reply({ provider: 'groq', model: 'openai/gpt-oss-120b', ms: 1, endpoint: 'official', simulated: false, evidence: { requestId: 'req_1', responseId: 'chatcmpl-1', responseModel } })),
+      checksPassed: true, authorisedReal: true,
+    })
+    expect(verdict('openai/gpt-oss-120b').state).toBe(STATES.LIVE_VERIFIED)
+    for (const m of ['openai/gpt-oss-120b-evil', 'other/openai/gpt-oss-120b', 'gpt-oss-120b']) {
+      expect(verdict(m)).toMatchObject({ state: STATES.PROVIDER_RESPONSE, reason: expect.stringMatching(/matching the configured one/) })
+    }
   })
 })
 

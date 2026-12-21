@@ -55,7 +55,7 @@ provider's **own response** (`scripts/e2e/live-smoke-lib.mjs`, tested in `tests/
 | `SIMULATED` | The function was started with `AI_SIMULATED=true` (a declared stand-in: the local stub). The app labels these answers "Simulated AI answer (test stand-in)". Can never become a live verdict. |
 | `CONFIGURED` | A real provider's address is configured. Nothing has been sent yet. |
 | `PROVIDER_RESPONSE` | The configured provider answered with its own identifiers (request id or response id) and the reply metadata matches the status. |
-| `LIVE_VERIFIED` | All of the following: a provider response from the provider's **official** address; the provider's **request id**; a reported model matching the configured one; an authorised run (`LIVE_SMOKE_CONFIRM`); and every end-to-end check passed. |
+| `LIVE_VERIFIED` | All of the following: a provider response from the provider's **official** address; the provider's **request id**; a reported model matching the configured one (exactly, or an Anthropic alias's dated snapshot such as `claude-haiku-4-5` → `claude-haiku-4-5-20251001`; Groq's namespaced ids must match exactly); an authorised run (`LIVE_SMOKE_CONFIRM`); and every end-to-end check passed. |
 | `UNKNOWN` | The report is missing, malformed, contradictory, from an older gateway, or from a custom address. It keeps every spending safeguard. |
 | `FAILED` | The request got an error or an invalid answer, or an end-to-end check failed. |
 
