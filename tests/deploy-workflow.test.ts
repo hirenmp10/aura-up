@@ -10,7 +10,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { MAX_AI_REQUESTS } from '../scripts/e2e/live-smoke-lib.mjs'
 
-const yml = readFileSync('.github/workflows/deploy-hosted.yml', 'utf8')
+// A Windows checkout gives the workflow CRLF line endings; GitHub's runner reads it either way.
+const yml = readFileSync('.github/workflows/deploy-hosted.yml', 'utf8').replace(/\r\n/g, '\n')
 const lines = yml.split('\n')
 
 /** The plan job's shell script, de-indented. */
@@ -28,7 +29,7 @@ function plan(env: Record<string, string>) {
   const out = join(dir, 'out'), summary = join(dir, 'summary')
   const r = spawnSync('bash', ['-e', '-c', planScript()], { env: { PATH: process.env.PATH, GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: summary, ...env }, encoding: 'utf8' })
   if (r.status !== 0) return { error: r.stdout + r.stderr }
-  return Object.fromEntries(readFileSync(out, 'utf8').trim().split('\n').map((l) => l.split('=')))
+  return Object.fromEntries(readFileSync(out, 'utf8').trim().split(/\r?\n/).map((l) => l.split('=')))
 }
 
 describe('deploy workflow: what starts it', () => {
