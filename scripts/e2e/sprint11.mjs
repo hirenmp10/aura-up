@@ -32,6 +32,12 @@ const browser = await chromium.launch({
 })
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, serviceWorkers: 'block', reducedMotion: 'reduce', permissions: ['camera'] })
 const page = await context.newPage()
+// Record what the voice coach says instead of playing it.
+await page.addInitScript(() => {
+  window.__said = []
+  if (window.speechSynthesis) window.speechSynthesis.speak = (u) => { window.__said.push(u.text) }
+})
+const said = () => page.evaluate(() => window.__said)
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 // Remote stock photos may be unreachable offline or in a sandbox; that is not an app error.
@@ -78,11 +84,18 @@ try {
   check('a programme day opens the timed workout', true)
   await page.getByRole('button', { name: 'Start', exact: true }).click()
   check('timed mode starts with a get-ready countdown', (await page.getByTestId('guided-step').textContent()) === 'Get ready')
+  check('the voice coach talks you into the starting position', (await said()).some((t) => /^Get ready\. Crunch, 10 reps\. Starting position: lying on your back/.test(t)), (await said()).at(-1))
   await page.screenshot({ path: `${OUT}/2-ready.png`, fullPage: true })
   await page.getByRole('button', { name: 'Skip' }).click()
   // The step label updates on the next render; wait for it rather than reading it straight away.
   await page.getByTestId('guided-step').filter({ hasText: /Set 1 of/ }).waitFor({ timeout: 5000 }).catch(() => {})
   check('a rep set waits for Done', /Set 1 of/.test(await page.getByTestId('guided-step').textContent()) && await page.getByTestId('guided-reps').count() === 1)
+  await page.waitForTimeout(6500)
+  const cues = await said()
+  check('during the set it calls out form cues, shown on screen too', cues.length >= 3 && cues.at(-1) === (await page.getByTestId('coach-cue').textContent()), cues.slice(-2).join(' | '))
+  await page.getByRole('button', { name: 'Turn the voice coach off' }).click()
+  check('the voice coach can be turned off', await page.getByRole('button', { name: 'Turn the voice coach on' }).count() === 1)
+  await page.getByRole('button', { name: 'Turn the voice coach on' }).click()
   await page.screenshot({ path: `${OUT}/3-work.png`, fullPage: true })
   await page.getByRole('button', { name: 'Done' }).click()
   check('Done moves on to rest', (await page.getByTestId('guided-step').textContent()) === 'Rest')

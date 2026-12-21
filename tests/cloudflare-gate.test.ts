@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { readAuth, sessionStore } from '../cloudflare/coach/auth'
-import { gate } from '../cloudflare/coach/gate'
+import { PUBLIC_ICONS, gate } from '../cloudflare/coach/gate'
 import type { GatewayEnv } from '../cloudflare/coach/types'
 import { d1 } from './d1-stand-in'
 
@@ -57,6 +57,29 @@ describe('cloudflare gate: nothing private without a session', () => {
       expect(res.headers.get('cache-control')).toBe('no-store')
     }
     expect(t.served()).toBe(0)
+  })
+
+  it('serves only the four logo images without a session, so the phone can install the app', async () => {
+    const png = (body = 'PNG') => new Response(body, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000, immutable' } })
+    const env = setup().env
+    for (const path of PUBLIC_ICONS) {
+      const res = await gate(new Request(`${APP}${path}`), env, async () => png())
+      expect(res.status, path).toBe(200)
+      expect(res.headers.get('cache-control')).toBe('public, max-age=86400')
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff')
+    }
+    // Pages answers an unknown path with index.html: that is never passed through as a logo.
+    const fallback = await gate(new Request(`${APP}/icons/icon-192.png`), env, async () => new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } }))
+    expect(fallback.status).toBe(404)
+    expect(await fallback.text()).toBe('Not found')
+    // Any other method, any other file in the folder, and the manifest still need a session.
+    let served = 0
+    const next = async () => { served++; return png() }
+    expect((await gate(new Request(`${APP}/icons/icon-192.png`, { method: 'POST' }), env, next)).status).toBe(401)
+    for (const path of ['/icons/aura-up.svg', '/icons/', '/icons/icon-192.png.map', '/manifest.webmanifest', '/ICONS/icon-192.png']) {
+      expect((await gate(new Request(`${APP}${path}`), env, next)).status, path).toBe(401)
+    }
+    expect(served).toBe(0)
   })
 
   it('keeps preview and other addresses locked: they cannot sign in', async () => {

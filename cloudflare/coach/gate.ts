@@ -4,6 +4,10 @@
  * or gets the sign-in page (HTML requests) or a bare 401. Anything missing (client ID, invite list, app origin,
  * database) shows a "not set up" page instead of the app: it fails closed.
  *
+ * The app's logo images are the only files served without a session (PUBLIC_ICONS): Android's installer may fetch
+ * them without the sign-in cookie, and they are the same images that are public in the repository. The manifest
+ * stays behind the gate; index.html asks for it with credentials.
+ *
  * The sign-in page is the only page served without a session. It loads Google's own library
  * (accounts.google.com/gsi/client) under a strict, nonce-based CSP, and is only offered on the app's own address:
  * preview addresses can't sign in, so they stay locked.
@@ -20,6 +24,9 @@ const securityHeaders = {
   'x-robots-tag': 'noindex, nofollow',
   'strict-transport-security': 'max-age=31536000',
 }
+
+/** Exact paths only, GET/HEAD only: the logo in four sizes. No app code, data or page. */
+export const PUBLIC_ICONS = new Set(['/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png', '/icons/apple-touch-icon.png'])
 
 const page = (status: number, html: string, extra: Record<string, string> = {}, cookies: string[] = []) => {
   const headers = new Headers({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...securityHeaders, ...extra })
@@ -105,6 +112,14 @@ export async function gate(request: Request, env: GatewayEnv, next: () => Promis
   const url = new URL(request.url)
   // The API authenticates every route itself and answers JSON.
   if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return next()
+  if (PUBLIC_ICONS.has(url.pathname) && (request.method === 'GET' || request.method === 'HEAD')) {
+    const res = await next()
+    if (!res.ok || !(res.headers.get('content-type') ?? '').startsWith('image/png')) return plain(404, 'Not found')
+    const out = new Response(res.body, res)
+    for (const [k, v] of Object.entries(securityHeaders)) out.headers.set(k, v)
+    out.headers.set('cache-control', 'public, max-age=86400')
+    return out
+  }
 
   const clock = options.clock ?? Date.now
   const auth = readAuth(env)
