@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Logo } from '../components/Layout'
+import { RestoreBackup } from '../components/GuestData'
 import { ExperienceFields, GoalFields, PersonalFields, PreferenceFields, Toggle } from '../components/ProfileFields'
 import { CoachingFields } from '../components/onboarding/CoachingFields'
 import { PlanPreview } from '../components/onboarding/PlanPreview'
@@ -46,6 +47,7 @@ export default function Onboarding() {
           <p className="mt-4 max-w-sm text-chalk/80">Training, nutrition and progress in one place. {signedIn ? 'Your data syncs privately to your account.' : 'Everything is stored privately on this device.'}</p>
           <Button className="mt-8 w-full !min-h-14 text-base" onClick={() => setStep(0)}>Get started <ArrowRight size={18} /></Button>
           {!signedIn && supabase && <Link to="/auth/login" className="mt-4 block text-center text-sm font-bold text-lime underline underline-offset-4">I have an account</Link>}
+          {!signedIn && <div className="mt-4"><RestoreBackup link /></div>}
         </motion.div>
       </div>
     )

@@ -9,11 +9,13 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { watchGlobalErrors } from './services/errorReport'
+import { watchInstallPrompt } from './services/install'
 import { followOtherTabs } from './services/owner'
 import './index.css'
 
 followOtherTabs()
 watchGlobalErrors()
+watchInstallPrompt()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

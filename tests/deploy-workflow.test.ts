@@ -84,6 +84,16 @@ describe('deploy workflow: the plan step', () => {
 })
 
 describe('deploy workflow: guest app (no backend)', () => {
+  it('refuses a build Cloudflare Pages would reject or serve without the security headers', () => {
+    const run = (setup: string) => {
+      const dir = mkdtempSync(join(tmpdir(), 'pages-'))
+      return spawnSync('bash', ['-c', `set -e; ${setup}\n${stepScript('Check the build fits Cloudflare Pages')}`], { cwd: dir, encoding: 'utf8' })
+    }
+    expect(run('mkdir dist; echo x > dist/index.html; echo "/*" > dist/_headers').status).toBe(0)
+    expect(run('mkdir dist; echo x > dist/index.html').status).not.toBe(0)
+    expect(run('mkdir dist; echo "/*" > dist/_headers; truncate -s 26M dist/big.wasm').status).not.toBe(0)
+  })
+
   const settings = (env: Record<string, string>) => spawnSync('bash', ['-e', '-c', stepScript('Check the hosted settings (names only)')], {
     env: { PATH: process.env.PATH, APP_URL: 'https://aura-up.pages.dev', CLOUDFLARE_PROJECT_NAME: 'aura-up', HAS_CLOUDFLARE: 'true', HAS_SUPABASE_TOKEN: 'false', SUPABASE_PROJECT_REF: '', VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '', ...env },
     encoding: 'utf8',

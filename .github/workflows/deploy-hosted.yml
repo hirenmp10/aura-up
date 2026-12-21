@@ -174,6 +174,16 @@ jobs:
         if: needs.plan.outputs.target != 'backend'
         # Matches secret-shaped values, not bare prefixes: supabase-js itself contains the text "sb_secret_".
         run: node scripts/hosted/scan-bundle.mjs dist
+      - name: Check the build fits Cloudflare Pages
+        if: needs.plan.outputs.target != 'backend'
+        # Pages takes at most 20,000 files of at most 25 MiB each, and the security headers live in dist/_headers.
+        run: |
+          [ -f dist/_headers ] || { echo "::error::dist/_headers is missing: the security headers would not apply"; exit 1; }
+          files=$(find dist -type f | wc -l)
+          [ "$files" -le 20000 ] || { echo "::error::$files files: Pages takes at most 20,000"; exit 1; }
+          big="$(find dist -type f -size +25M)"
+          [ -z "$big" ] || { echo "::error::Files over 25 MiB: $big"; exit 1; }
+          echo "ok  $files files, largest $(find dist -type f -printf '%s %p\n' | sort -n | tail -n1)"
       - uses: actions/upload-artifact@v4
         if: needs.plan.outputs.target != 'backend'
         with:
@@ -334,6 +344,7 @@ jobs:
             done
             [ "$ok" = 1 ] && echo "ok  app answers at $APP_URL" || { echo "::error::$APP_URL does not serve the app"; exit 1; }
             curl -fsS "$APP_URL/progress" | grep -q '<title>Aura-Up</title>' && echo "ok  deep link /progress serves the app (SPA fallback)" || { echo "::error::deep links do not fall back to index.html"; exit 1; }
+            curl -fsSI "$APP_URL/" | grep -qi '^content-security-policy:' && echo "ok  security headers from _headers are served" || { echo "::error::$APP_URL is served without the Content-Security-Policy from _headers"; exit 1; }
           fi
           if [ "$TARGET" != frontend ] && [ "$TARGET" != guest ]; then
             code=$(curl -s -o /dev/null -w '%{http_code}' "https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/coach")
