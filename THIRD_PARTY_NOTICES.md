@@ -26,3 +26,46 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Photographs
+
+Bundled in `public/photos/`, cropped to 960 × 640, given one shared colour grade (darker, cooler, a light vignette) and
+re-encoded without metadata. No attribution is required by either licence; sources are kept here for the record.
+
+Unsplash Licence (https://unsplash.com/license), from `images.unsplash.com`:
+
+| File | Unsplash photo |
+| --- | --- |
+| `/photos/squat.jpg` | photo-1517836357463-d25dfeac3438 |
+| `/photos/gym.jpg` | photo-1534438327276-14e5300c3a48 |
+| `/photos/run.jpg` | photo-1552674605-db6ffd4facb5 |
+| `/photos/arms.jpg` | photo-1581009146145-b5ef050c2e1e |
+| `/photos/dumbbells.jpg` | photo-1583454110551-21f2fa2afe61 |
+| `/photos/food.jpg` | photo-1585937421612-70a008356fbe |
+| `/photos/back.jpg` | photo-1434682881908-b43d0467b798 |
+| `/photos/stairs.jpg` | photo-1476480862126-209bfaa8edc8 |
+| `/photos/dinner.jpg` | photo-1504674900247-0877df9cc836 |
+| `/photos/deadlift.jpg` | photo-1517963879433-6ad2b056d712 |
+| `/photos/dips.jpg` | photo-1530822847156-5df684ec5ee1 |
+| `/photos/press.jpg` | photo-1541534741688-6078c6bfb5c5 |
+| `/photos/sunrise-yoga.jpg` | photo-1544367567-0f2fcb009e0b |
+| `/photos/row.jpg` | photo-1546483875-ad9014c88eba |
+| `/photos/grip.jpg` | photo-1549060279-7e168fcee0c2 |
+| `/photos/focus.jpg` | photo-1550345332-09e3ac987658 |
+| `/photos/empty-gym.jpg` | photo-1571902943202-507ec2618e8f |
+| `/photos/back-squat.jpg` | photo-1574680096145-d05b474e2155 |
+| `/photos/rack.jpg` | photo-1576678927484-cc907957088c |
+| `/photos/kit.jpg` | photo-1584735935682-2f2b69dff9d2 |
+| `/photos/situp.jpg` | photo-1594381898411-846e7d193883 |
+| `/photos/dusk-run.jpg` | photo-1594882645126-14020914d58d |
+| `/photos/pushup.jpg` | photo-1598971639058-fab3c3109a00 |
+| `/photos/ropes.jpg` | photo-1599058917212-d750089bc07e |
+| `/photos/downdog.jpg` | photo-1599901860904-17e6ed7083a0 |
+| `/photos/lift.jpg` | photo-1605296867304-46d5465a13f1 |
+
+Pexels Licence (https://www.pexels.com/license/), from `images.pexels.com`:
+
+| File | Pexels photo |
+| --- | --- |
+| `/photos/bowl.jpg` | https://www.pexels.com/photo/1484518/ |
+| `/photos/yoga.jpg` | https://www.pexels.com/photo/3822227/ |

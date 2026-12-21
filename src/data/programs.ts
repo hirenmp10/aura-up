@@ -237,11 +237,12 @@ export function nextDay(p: Program, done: Set<number>): number {
 }
 
 /** A workout session for a programme day, ready to run in timed mode. */
-export function programSession(p: Program, level: ProgramLevel, day: ProgramDay, id: string, now: number): Session {
+/** `fitted` replaces the day's items and rest with the personalised ones. */
+export function programSession(p: Program, level: ProgramLevel, day: ProgramDay, id: string, now: number, fitted?: { items: ProgramDay['items']; restSec: number }): Session {
   return {
     id, name: `${p.name} · Day ${day.day}`, planId: programKey(p.id, level, day.day), startedAt: now,
-    exercises: day.items.map((it) => ({
-      exerciseId: it.exerciseId, restSec: p.restSec,
+    exercises: (fitted?.items ?? day.items).map((it) => ({
+      exerciseId: it.exerciseId, restSec: fitted?.restSec ?? p.restSec,
       sets: Array.from({ length: it.sets }, () => ({ weight: 0, reps: it.amount, done: false })),
     })),
   }

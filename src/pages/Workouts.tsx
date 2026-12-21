@@ -11,12 +11,13 @@ import { Button, Photo, Segmented, Sheet } from '../components/ui'
 import { PLANS } from '../data/plans'
 import { ProgramList } from './Program'
 import { TrainingHome } from './Training'
+import { CalmHome } from '../components/calm/CalmHome'
 import { useStore } from '../store/useStore'
 import type { Exercise } from '../types'
 
 export default function Workouts() {
   const [params, setParams] = useSearchParams()
-  const tab = (['plans', 'exercises', '30-day'] as const).find((t) => t === params.get('tab')) ?? 'training'
+  const tab = (['plans', 'exercises', '30-day', 'calm'] as const).find((t) => t === params.get('tab')) ?? 'training'
   const [open, setOpen] = useState<Exercise | null>(null)
   const state = useStore()
   const { activePlanId, session, startCustom, addExercise } = state
@@ -43,11 +44,11 @@ export default function Workouts() {
           </Button>
         </div>
       </header>
-      <div className="mb-5 max-w-md">
-        <Segmented id="wtab" options={['training', '30-day', 'plans', 'exercises'] as const} value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} />
+      <div className="mb-5 max-w-lg">
+        <Segmented id="wtab" options={['training', '30-day', 'calm', 'plans', 'exercises'] as const} labels={{ calm: 'Yoga' }} value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} />
       </div>
 
-      {tab === 'training' ? <TrainingHome /> : tab === 'plans' ? (
+      {tab === 'training' ? <TrainingHome /> : tab === 'calm' ? <CalmHome /> : tab === 'plans' ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {PLANS.map((p) => (
             <Link key={p.id} to={`/workouts/${p.id}`} className="group relative flex h-56 flex-col justify-end overflow-hidden rounded-3xl p-5">

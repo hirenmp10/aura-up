@@ -75,12 +75,13 @@ export function focusMinutes(w: FocusWorkout, measureOf: (id: string) => Library
 
 export const focusKey = (area: FocusArea, level: ProgramLevel) => `focus:${area}:${level}`
 
-export function focusSession(w: FocusWorkout, id: string, now: number): Session {
+/** `restSec` overrides the standard rest (the personalised plan passes its own). */
+export function focusSession(w: FocusWorkout, id: string, now: number, restSec = REST_SEC): Session {
   const area = areaById(w.area)!
   return {
     id, name: `${area.name} · ${w.level[0].toUpperCase()}${w.level.slice(1)}`, planId: focusKey(w.area, w.level), startedAt: now,
     exercises: w.items.map(([exerciseId, amount, sets = 1]) => ({
-      exerciseId, restSec: REST_SEC,
+      exerciseId, restSec,
       sets: Array.from({ length: sets }, () => ({ weight: 0, reps: amount, done: false })),
     })),
   }
