@@ -114,7 +114,10 @@ export async function checkPrivate({ token, accountId, appUrl, beta, owners, fet
   else ok(`${emails.length} invited email(s), ${emailsFrom(owners).length} owner(s)`)
 
   const org = await api.get('/access/organizations')
-  if (denied(org)) fail('The token can\'t read Cloudflare Access. Add "Access: Organizations, Identity Providers, and Groups · Edit" and "Access: Apps and Policies · Edit" to CLOUDFLARE_API_TOKEN' + said(org))
+  // Without Zero Trust, Cloudflare answers 403 "access.api.error.not_enabled" (code 9999): not a missing permission.
+  const notEnabled = (org.body?.errors ?? []).some((e) => /not_enabled/.test(String(e.message)))
+  if (notEnabled) fail('Cloudflare Zero Trust isn\'t set up for this account yet. Open Zero Trust in the Cloudflare dashboard once, pick a team name and the Free plan (Cloudflare asks for payment details even for Free; it isn\'t charged)' + said(org))
+  else if (denied(org)) fail('The token can\'t read Cloudflare Access. Add "Access: Organizations, Identity Providers, and Groups · Edit" and "Access: Apps and Policies · Edit" to CLOUDFLARE_API_TOKEN' + said(org))
   else if (!org.body?.success || !org.body.result?.auth_domain) fail('Cloudflare Zero Trust isn\'t set up for this account yet. Open Zero Trust in the Cloudflare dashboard once, pick a team name and the Free plan (Cloudflare asks for payment details even for Free; it isn\'t charged)')
   else {
     state.teamDomain = `https://${org.body.result.auth_domain}`

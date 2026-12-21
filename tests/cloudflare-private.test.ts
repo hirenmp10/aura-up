@@ -51,6 +51,13 @@ describe('friends-only deploy: reading what exists', () => {
     expect(r.ok).toBe(false)
     expect(r.lines.join('\n')).toMatch(/Zero Trust isn't set up.*Free plan.*payment details/)
 
+    // What Cloudflare really answers before onboarding (seen on the user's account): 403 with code 9999.
+    api = fakeApi({ ...ready, 'GET /access/organizations': () => ({ status: 403, body: { success: false, errors: [{ code: 9999, message: 'access.api.error.not_enabled: Access is not enabled' }] } }) })
+    r = await checkPrivate({ ...base, fetch: api.fetch })
+    expect(r.ok).toBe(false)
+    expect(r.lines.join('\n')).toMatch(/Zero Trust isn't set up.*Free plan/)
+    expect(r.lines.join('\n')).not.toContain('token can\'t read Cloudflare Access')
+
     api = fakeApi({ ...ready, 'GET /access/organizations': () => denied })
     r = await checkPrivate({ ...base, fetch: api.fetch })
     expect(r.lines.join('\n')).toContain('Access: Organizations, Identity Providers, and Groups · Edit')

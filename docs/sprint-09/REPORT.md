@@ -50,9 +50,14 @@ Branch `claude/sprint-09-live-coach` (built on `claude/sprint-08-hosting`, PR #1
 
 ## Blockers (need you)
 
-1. **Zero Trust onboarding asks for payment details, even on the Free plan.** Cloudflare says the Free plan is not charged. Per your instruction this step is stopped until you decide. Without it there is no email sign-in, and the private deploy will not proceed.
-2. **API token permissions.** Add three: D1 · Edit, Access: Apps and Policies · Edit, and Access: Organizations, Identity Providers, and Groups · Edit. The latest rehearsal (run 50832977532) confirmed Pages and AI Gateway access are already on the token.
-3. **Secrets** `BETA_EMAILS` (who may sign in) and `OWNER_EMAILS` (who may pause the AI), added in GitHub → Settings → Environments → hosted.
+Latest read-only rehearsal (run 50839199312, attempt 3, after your token and secret updates):
+
+- Token active; Pages, D1 and AI Gateway readable. A dry run reads only, so the Edit permissions are first used by the real deploy.
+- BETA_EMAILS: 2 invited emails. OWNER_EMAILS: 1 owner.
+- D1 database `aura-up-coach` doesn't exist yet; the real deploy creates it.
+- **Remaining blocker: Zero Trust is not set up on the account.** Cloudflare answers "Access is not enabled" (HTTP 403, code 9999). Earlier versions of the check showed this as a missing permission; it now says what it is. Your Access permissions can't be checked until Zero Trust exists.
+
+What to do: Cloudflare dashboard → **Zero Trust** → choose a team name → choose the **Free** plan. This is the step that asks for payment details; Cloudflare's Free plan isn't charged.
 
 ## Expected cost: $0
 
