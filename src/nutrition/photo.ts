@@ -21,17 +21,36 @@ const FOOD_ALIASES: Record<string, string[]> = {
   'curd-rice': ['curd rice', 'yogurt rice'], 'lemon-rice': ['lemon rice'], 'veg-pulao': ['pulao', 'pulav', 'vegetable rice', 'fried rice'],
   biryani: ['biryani', 'chicken biryani'], paneer: ['paneer bhurji'], palak: ['palak paneer', 'saag paneer'], 'paneer-raw': ['paneer', 'cottage cheese'],
   tofu: ['tofu'], soya: ['soya chunks', 'soy chunks', 'soya curry'], egg: ['egg', 'eggs', 'boiled egg', 'boiled eggs'],
-  'egg-bhurji': ['omelette', 'omelet', 'scrambled eggs', 'egg bhurji', 'fried egg'], 'chicken-breast': ['chicken breast', 'grilled chicken'],
+  'egg-bhurji': ['omelette', 'omelet', 'scrambled eggs', 'egg bhurji', 'fried egg'], 'chicken-breast': ['chicken breast', 'grilled chicken', 'chicken', 'chicken pieces'],
   chicken: ['tandoori chicken', 'chicken tikka', 'roast chicken'], 'chicken-curry': ['chicken curry', 'butter chicken', 'chicken masala'],
   fish: ['fish', 'fish curry', 'fried fish'], milk: ['milk', 'glass of milk'], curd: ['curd', 'yogurt', 'yoghurt', 'dahi', 'raita'],
   buttermilk: ['buttermilk', 'chaas'], lassi: ['lassi'], chai: ['chai', 'tea', 'masala tea'], sabzi: ['sabzi', 'mixed vegetables', 'vegetable curry', 'vegetables', 'curry'],
   poriyal: ['beans', 'poriyal', 'green beans'], 'aloo-sabzi': ['potato', 'potatoes', 'aloo', 'aloo sabzi', 'potato curry'],
-  salad: ['salad', 'cucumber', 'tomato', 'tomatoes', 'cucumber salad'], 'spinach-raw': ['spinach'], banana: ['banana'], apple: ['apple'], orange: ['orange'],
+  salad: ['salad', 'cucumber salad', 'kachumber'], tomato: ['tomato', 'tomatoes', 'cherry tomatoes'], cucumber: ['cucumber', 'cucumbers'], 'spinach-raw': ['spinach'], banana: ['banana'], apple: ['apple'], orange: ['orange'],
   guava: ['guava'], papaya: ['papaya'], peanuts: ['peanuts', 'groundnuts'], almonds: ['almonds'], makhana: ['makhana', 'fox nuts'], chana: ['roasted chana'],
   samosa: ['samosa'], vada: ['vada', 'medu vada'], biscuit: ['biscuit', 'biscuits', 'cookie', 'cookies'], bread: ['bread', 'toast', 'slice of bread'],
   oats: ['oats', 'oatmeal', 'porridge'], 'ragi-mudde': ['ragi mudde', 'ragi ball'], 'ragi-porridge': ['ragi porridge', 'ragi malt'],
   sprouts: ['sprouts', 'sprout chaat'], khakhra: ['khakhra'],
+  avocado: ['avocado', 'avocados', 'guacamole'], quinoa: ['quinoa'], pasta: ['pasta', 'spaghetti', 'penne', 'macaroni', 'fusilli'],
+  noodles: ['noodles', 'egg noodles', 'hakka noodles', 'chow mein', 'ramen'], carrot: ['carrot', 'carrots', 'baby carrots'],
+  lettuce: ['lettuce', 'mixed greens', 'salad greens', 'leafy greens', 'greens', 'arugula', 'rocket', 'romaine', 'mixed salad', 'green salad'],
+  broccoli: ['broccoli'], 'sweet-potato': ['sweet potato', 'sweet potatoes', 'yam'], mushroom: ['mushroom', 'mushrooms'],
+  capsicum: ['bell pepper', 'bell peppers', 'capsicum', 'red pepper', 'green pepper', 'yellow pepper', 'peppers'],
+  corn: ['corn', 'sweet corn', 'corn kernels', 'corn on the cob'], peas: ['peas', 'green peas'], cauliflower: ['cauliflower', 'gobi'],
+  cabbage: ['cabbage', 'coleslaw'], onion: ['onion', 'onions', 'red onion'], beetroot: ['beetroot', 'beet', 'beets'],
+  'black-beans': ['black beans'], hummus: ['hummus', 'houmous'], salmon: ['salmon', 'salmon fillet'], tuna: ['tuna'],
+  shrimp: ['shrimp', 'prawn', 'prawns'], beef: ['beef', 'ground beef', 'minced beef', 'beef mince', 'mince'],
+  cheese: ['cheese', 'cheddar', 'cheese slice'], feta: ['feta', 'feta cheese'], 'greek-yogurt': ['greek yogurt', 'greek yoghurt', 'hung curd'],
+  butter: ['butter'], 'olive-oil': ['olive oil', 'dressing'], grapes: ['grapes', 'grape'], mango: ['mango', 'mangoes'],
+  strawberry: ['strawberry', 'strawberries'], blueberry: ['blueberry', 'blueberries', 'berries'], watermelon: ['watermelon'],
+  pineapple: ['pineapple'], pomegranate: ['pomegranate', 'pomegranate seeds'], kiwi: ['kiwi', 'kiwi fruit'], pear: ['pear', 'pears'],
+  dates: ['dates', 'date', 'khajur'], walnuts: ['walnuts', 'walnut'], cashews: ['cashews', 'cashew', 'kaju'],
+  'peanut-butter': ['peanut butter'], fries: ['french fries', 'fries', 'chips'], pizza: ['pizza', 'pizza slice'],
 }
+
+/** Words that describe how a food is served rather than which food it is. */
+const DESCRIBERS = new Set(['cooked', 'grilled', 'roasted', 'steamed', 'boiled', 'fresh', 'sliced', 'chopped', 'diced', 'raw', 'baked',
+  'plain', 'sauteed', 'pan', 'seared', 'shredded', 'whole', 'half', 'piece', 'pieces', 'slice', 'slices', 'of', 'some', 'a', 'small', 'large', 'medium', 'side', 'bowl', 'cup'])
 
 const PHRASES = Object.entries(FOOD_ALIASES).flatMap(([id, words]) => words.map((w) => [w, id] as const)).sort((a, b) => b[0].length - a[0].length)
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim()
@@ -40,8 +59,16 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\
 export function matchFood(name: string): FoodItem | null {
   const s = norm(name)
   if (!s) return null
-  for (const [phrase, id] of PHRASES) if (new RegExp(`(^| )${phrase}( |$)`).test(s)) return foodById(id) ?? null
-  return FOOD_DB.find((f) => norm(f.name) === s) ?? FOOD_DB.find((f) => norm(f.name).split(' ').includes(s)) ?? null
+  const plain = s.split(' ').filter((w) => !DESCRIBERS.has(w)).join(' ')
+  // Also try each word without a plural ending, so "beets" or "mushroom slices" still find the food.
+  const singular = plain.split(' ').map((w) => w.replace(/(oes|ies|s)$/, (m) => (m === 'ies' ? 'y' : m === 'oes' ? 'o' : ''))).join(' ')
+  for (const text of [s, plain, singular]) {
+    if (!text) continue
+    for (const [phrase, id] of PHRASES) if (new RegExp(`(^| )${phrase}( |$)`).test(text)) return foodById(id) ?? null
+    const hit = FOOD_DB.find((f) => norm(f.name) === text) ?? FOOD_DB.find((f) => norm(f.name).split(' ').includes(text))
+    if (hit) return hit
+  }
+  return null
 }
 
 export interface PhotoLine {

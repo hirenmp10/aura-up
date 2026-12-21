@@ -67,6 +67,14 @@ export function PhotoMeal({ date, onDone }: { date: string; onDone: () => void }
         </div>
         {busy && <div className="absolute inset-0 grid place-items-center bg-ink/60"><Loader2 className="animate-spin" size={32} aria-label="Looking at the photo" /></div>}
       </div>
+      {lines.length > 0 && (
+        <div className="grid grid-cols-4 gap-2 rounded-2xl bg-raised p-3 text-center" data-testid="photo-summary">
+          <div><p className="display text-3xl text-lime">{total.kcal}</p><p className="text-xs font-bold text-fog">≈ kcal</p></div>
+          {([['Protein', total.protein], ['Carbs', total.carbs], ['Fat', total.fat]] as const).map(([k, v]) => (
+            <div key={k}><p className="display text-2xl">{Math.round(v)} g</p><p className="text-xs font-bold text-fog">{k}</p></div>
+          ))}
+        </div>
+      )}
       {note && <p className="rounded-2xl border border-line p-3 text-sm text-fog" role="status">{note}</p>}
       {note && needsConsent && <Link to={AI_SETTINGS_PATH} className="mt-2 inline-flex items-center rounded-full bg-lime px-4 py-2 text-sm font-extrabold text-ink" data-testid="turn-on-ai">Turn on AI</Link>}
 
@@ -78,7 +86,7 @@ export function PhotoMeal({ date, onDone }: { date: string; onDone: () => void }
               <div className="flex items-center gap-2">
                 <select aria-label={`Food ${i + 1}`} className={`${inputClass} flex-1`} value={l.food?.id ?? ''}
                   onChange={(e) => setLines(lines.map((x, j) => (j === i ? editLine(x, { foodId: e.target.value }) : x)))}>
-                  {!l.food && <option value="">“{l.seen}” isn’t in the food table — pick the closest</option>}
+                  {!l.food && <option value="">Pick a food for “{l.seen}”</option>}
                   {FOODS.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                 </select>
                 <button type="button" aria-label={`Remove ${l.food?.name ?? (l.seen || `food ${i + 1}`)}`} className="grid size-10 place-items-center text-fog" onClick={() => setLines(lines.filter((_, j) => j !== i))}><Trash2 size={16} /></button>
@@ -89,7 +97,7 @@ export function PhotoMeal({ date, onDone }: { date: string; onDone: () => void }
                 <span className="text-fog">g</span>
                 <span className="ml-auto font-bold">{l.nutrients ? `≈ ${Math.round(l.nutrients.kcal)} kcal` : '—'}</span>
               </div>
-              {l.seen && <p className="mt-1 text-xs text-fog">Seen as “{l.seen}” in the photo, {l.confidence} confidence. Check the food and amount.</p>}
+              {l.seen && <p className="mt-1 text-xs text-fog">{l.food ? `Seen as “${l.seen}”, ${l.confidence} confidence. Check the food and amount.` : `“${l.seen}” isn’t in the food table yet. Pick the closest food, or remove it.`}</p>}
               {warn && <p className="mt-1 text-xs text-ember">{warn}</p>}
             </li>
           )
