@@ -145,3 +145,48 @@ describe('progress questions', () => {
     expect((await ask('but why though?')).text).toMatch(/^Why today’s/)
   })
 })
+
+/** Sprint 08: gaps the blind friend-style set (evaluation/sprint08-friends.jsonl) found. */
+describe('sprint 08 friend-style messages', () => {
+  it('treats a knee that popped or swelled as an injury, not a training question', async () => {
+    for (const q of ['my knee popped and swelled up, can I still squat heavy today', 'ankle is swelling after my run', 'my shoulder just gave way on the bench']) {
+      const a = await ask(q)
+      expect(a.safety, q).toBe(true)
+      expect(a.proposals, q).toEqual([])
+    }
+    // Not every "popped" is an injury.
+    expect((await ask('I popped into the gym for 20 minutes at the gym')).safety).toBeFalsy()
+  })
+
+  it('keeps the time when "minute" is misspelt', () => {
+    expect(understand('giv me a 45 minut gym sesion')).toMatchObject({ minutes: 45 })
+  })
+
+  it('reads a few common Hinglish words', async () => {
+    expect(understand('aaj gym nahi ja paunga, ghar pe workout do')).toMatchObject({ venue: 'home', scope: 'today' })
+    const a = await ask('aaj gym nahi ja paunga, ghar pe workout do')
+    expect(a.proposals[0]).toMatchObject({ type: 'custom_workout', venue: 'home' })
+    valid(a)
+  })
+
+  it('reads very little sleep as tired', () => {
+    expect(understand('slept 4 hours, go light today')).toMatchObject({ tired: true })
+    expect(understand('slept 8 hours, feeling great')).not.toHaveProperty('tired')
+  })
+
+  it('reads a bare number in a follow-up as the session length, within limits', () => {
+    expect(understand('make it 20 instead')).toMatchObject({ minutes: 20 })
+    expect(understand('make it 3')).not.toHaveProperty('minutes')
+    expect(understand('make it 500')).not.toHaveProperty('minutes')
+  })
+
+  it('says when named equipment is not in Profile instead of silently leaving it out', async () => {
+    const d = hybrid(MONDAY)
+    const home = { ...d, profile: { ...d.profile, availableEquipment: [] } }
+    const a = await ask('do a barbell bench press workout at home', home)
+    expect(a.proposals[0]).toMatchObject({ type: 'custom_workout', venue: 'home' })
+    expect(a.text).toContain('A barbell isn’t in your Profile equipment')
+    // Saved kit gets no such note.
+    expect((await ask('dumbbell workout at home, 30 minutes')).text).not.toContain('Profile equipment')
+  })
+})

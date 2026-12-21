@@ -18,7 +18,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
 
 const OUT = process.env.OUT_DIR ?? 'walkthrough-output/mobile'
-const PORT = 4181
+// Each e2e suite has its own port, so suites run back to back never reach each other's server.
+const PORT = 4184
 const ORIGIN = `http://127.0.0.1:${PORT}`
 const ROUTES = ['/', '/workouts', '/builder', '/calendar', '/nutrition', '/progress', '/coach', '/profile']
 // Device descriptors give the user agent, screen size, pixel ratio, isMobile and hasTouch. defaultBrowserType is
@@ -39,7 +40,10 @@ if (!process.env.SKIP_BUILD) {
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { env, stdio: 'ignore' })
 const stop = () => server.kill()
 process.on('exit', stop)
+let exited = false
+server.on('exit', () => { exited = true })
 for (let i = 0; i < 60; i++) {
+  if (exited) throw new Error(`The preview server stopped at start-up; is port ${PORT} already in use?`)
   if (await fetch(ORIGIN).then((r) => r.ok, () => false)) break
   await new Promise((r) => setTimeout(r, 500))
 }

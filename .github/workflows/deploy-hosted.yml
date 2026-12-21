@@ -7,7 +7,9 @@
 #   * the Actions tab "Run workflow" button, once this file has reached main through a reviewed PR.
 # Every run is a dry run unless asked otherwise: it builds, tests and reports what would
 # change, and writes nothing. A push deploys for real only when the newest commit message
-# holds [deploy], [deploy backend] or [deploy frontend]. Set required reviewers on the
+# holds [deploy], [deploy backend], [deploy frontend] or [deploy guest]. [deploy guest] publishes
+# the app with no backend at all: no accounts, no AI, every device keeps its own data (only the
+# Cloudflare settings are needed). Set required reviewers on the
 # "hosted" environment and each run also waits for a click on "Approve and deploy".
 # All values come from the "hosted" environment (Settings → Environments → hosted).
 # See docs/sprint-04/HOSTING.md for the list. The log never shows a secret or a friend's email.
@@ -23,7 +25,7 @@ on:
       target:
         description: What to deploy
         type: choice
-        options: [everything, backend, frontend]
+        options: [everything, backend, frontend, guest]
         default: everything
       dry_run:
         description: Dry run (build, test and show planned changes; write nothing)
@@ -70,13 +72,15 @@ jobs:
           else
             # [live-smoke] in the newest commit message is the explicit go-ahead for one real AI request.
             printf '%s' "$HEAD_MESSAGE" | grep -qF '[live-smoke]' && live_smoke=true
-            marker="$(printf '%s' "$HEAD_MESSAGE" | grep -oE '\[deploy( (everything|backend|frontend))?\]' | head -n1 || true)"
+            marker="$(printf '%s' "$HEAD_MESSAGE" | grep -oE '\[deploy( (everything|backend|frontend|guest))?\]' | head -n1 || true)"
             if [ -n "$marker" ]; then
               dry_run=false
-              case "$marker" in *backend*) target=backend ;; *frontend*) target=frontend ;; esac
+              case "$marker" in *backend*) target=backend ;; *frontend*) target=frontend ;; *guest*) target=guest ;; esac
             fi
           fi
-          case "$target" in everything|backend|frontend) ;; *) echo "::error::Unknown target"; exit 1 ;; esac
+          case "$target" in everything|backend|frontend|guest) ;; *) echo "::error::Unknown target"; exit 1 ;; esac
+          # A guest app has no accounts and no AI gateway, so there is nothing for the live AI test to reach.
+          if [ "$target" = guest ] && [ "$live_smoke" = true ]; then echo "::error::The live AI test needs the backend; it cannot run with a guest deploy"; exit 1; fi
           echo "target=$target" >> "$GITHUB_OUTPUT"
           echo "dry_run=$dry_run" >> "$GITHUB_OUTPUT"
           echo "live_smoke=$live_smoke" >> "$GITHUB_OUTPUT"
@@ -110,27 +114,31 @@ jobs:
         run: |
           fail=0
           need() { if [ -z "$2" ]; then echo "::error::Missing $1 in the hosted environment"; fail=1; else echo "ok  $1"; fi; }
-          need vars.SUPABASE_PROJECT_REF "$SUPABASE_PROJECT_REF"
+          [ "$TARGET" = guest ] || need vars.SUPABASE_PROJECT_REF "$SUPABASE_PROJECT_REF"
           need "APP_URL (variable, or https://<Pages project>.pages.dev)" "$APP_URL"
-          if [ "$TARGET" != frontend ]; then
+          if [ "$TARGET" != frontend ] && [ "$TARGET" != guest ]; then
             [ "$HAS_SUPABASE_TOKEN" = true ] && echo "ok  secrets.SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing secrets.SUPABASE_ACCESS_TOKEN"; fail=1; }
           fi
           if [ "$TARGET" != backend ]; then
             need "CLOUDFLARE_PROJECT_NAME (variable, or aura-up)" "$CLOUDFLARE_PROJECT_NAME"
-            need "VITE_SUPABASE_URL (variable, or from the project ref)" "$VITE_SUPABASE_URL"
-            need vars.VITE_SUPABASE_ANON_KEY "$VITE_SUPABASE_ANON_KEY"
+            if [ "$TARGET" != guest ]; then
+              need "VITE_SUPABASE_URL (variable, or from the project ref)" "$VITE_SUPABASE_URL"
+              need vars.VITE_SUPABASE_ANON_KEY "$VITE_SUPABASE_ANON_KEY"
+            fi
             [ "$HAS_CLOUDFLARE" = true ] && echo "ok  secrets.CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing Cloudflare secrets"; fail=1; }
           fi
           [ "$fail" = 0 ] || exit 1
           # Shape checks
-          echo "$SUPABASE_PROJECT_REF" | grep -Eq '^[a-z]{20}$' || { echo "::error::SUPABASE_PROJECT_REF must be the 20-letter project ref"; exit 1; }
+          [ "$TARGET" = guest ] || echo "$SUPABASE_PROJECT_REF" | grep -Eq '^[a-z]{20}$' || { echo "::error::SUPABASE_PROJECT_REF must be the 20-letter project ref"; exit 1; }
           node -e "import('./scripts/hosted/auth-config.mjs').then(m => console.log('ok  APP_URL is', m.appOrigin(process.env.APP_URL))).catch(e => { console.log('::error::' + e.message); process.exit(1) })" || exit 1
-          if [ "$TARGET" != backend ]; then
+          if [ "$TARGET" != backend ] && [ "$TARGET" != guest ]; then
             [ "$VITE_SUPABASE_URL" = "https://$SUPABASE_PROJECT_REF.supabase.co" ] || echo "::warning::VITE_SUPABASE_URL is not https://<ref>.supabase.co (fine only for a custom domain)"
             case "$VITE_SUPABASE_ANON_KEY" in
               sb_secret_*) echo "::error::VITE_SUPABASE_ANON_KEY is a secret key. Use the publishable (anon) key."; exit 1 ;;
             esac
             if node -e "const k=process.env.VITE_SUPABASE_ANON_KEY;const p=k.split('.');if(p.length===3){const c=JSON.parse(Buffer.from(p[1],'base64url'));process.exit(c.role==='anon'?0:1)}" ; then echo "ok  VITE_SUPABASE_ANON_KEY is a public key"; else echo "::error::VITE_SUPABASE_ANON_KEY is not the anon/publishable key"; exit 1; fi
+          fi
+          if [ "$TARGET" != backend ]; then
             echo "$CLOUDFLARE_PROJECT_NAME" | grep -Eq '^[a-z0-9][a-z0-9-]{0,57}$' || { echo "::error::CLOUDFLARE_PROJECT_NAME: lowercase letters, digits and dashes"; exit 1; }
           fi
 
@@ -155,7 +163,13 @@ jobs:
         run: npx vitest run
       - name: Build the app with the hosted public settings
         if: needs.plan.outputs.target != 'backend'
-        run: npm run build
+        run: |
+          if [ "$TARGET" = guest ]; then
+            # No backend settings at all: the app runs as a guest, keeps data on the device and never signs in.
+            VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npm run build
+          else
+            npm run build
+          fi
       - name: Check the build holds no secrets
         if: needs.plan.outputs.target != 'backend'
         # Matches secret-shaped values, not bare prefixes: supabase-js itself contains the text "sb_secret_".
@@ -170,7 +184,7 @@ jobs:
   backend:
     name: Supabase · database, Auth, functions${{ needs.plan.outputs.dry_run == 'true' && ' (dry run)' || '' }}
     needs: [plan, preflight]
-    if: needs.plan.outputs.target != 'frontend'
+    if: needs.plan.outputs.target != 'frontend' && needs.plan.outputs.target != 'guest'
     runs-on: ubuntu-24.04
     environment: hosted
     timeout-minutes: 20
@@ -321,7 +335,7 @@ jobs:
             [ "$ok" = 1 ] && echo "ok  app answers at $APP_URL" || { echo "::error::$APP_URL does not serve the app"; exit 1; }
             curl -fsS "$APP_URL/progress" | grep -q '<title>Aura-Up</title>' && echo "ok  deep link /progress serves the app (SPA fallback)" || { echo "::error::deep links do not fall back to index.html"; exit 1; }
           fi
-          if [ "$TARGET" != frontend ]; then
+          if [ "$TARGET" != frontend ] && [ "$TARGET" != guest ]; then
             code=$(curl -s -o /dev/null -w '%{http_code}' "https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/coach")
             [ "$code" = 401 ] && echo "ok  Coach gateway is deployed and refuses requests without a login" || { echo "::error::Coach gateway answered $code (expected 401)"; exit 1; }
           fi

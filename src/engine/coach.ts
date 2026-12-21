@@ -39,7 +39,7 @@ export const QUICK_QUESTIONS = [
 
 export function detectIntent(q: string): Intent {
   const s = q.toLowerCase()
-  if (/chest pain|faint|dizz|can'?t breathe|breathless|numb|injur|\bpain\b|hurts?\b|swollen/.test(s)) return 'safety'
+  if (/chest pain|faint|dizz|can'?t breathe|breathless|numb|injur|\bpain\b|hurts?\b|swollen|swell(ed|ing)\b/.test(s)) return 'safety'
   if (/\bwhy\b/.test(s)) return 'why'
   if (/replace|swap|substitute|instead|alternative/.test(s)) return 'replace'
   if (/miss|skipped/.test(s)) return 'missed'

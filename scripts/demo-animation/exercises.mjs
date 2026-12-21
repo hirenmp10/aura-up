@@ -110,3 +110,38 @@ export function checkExercise(id, fps = 30) {
   const round = (n) => Math.round(n * 100) / 100
   return { id, problems, extremes: Object.fromEntries(Object.entries(extremes).map(([k, v]) => [k, { min: round(v.min), max: round(v.max) }])) }
 }
+
+/**
+ * What each caption claims, as a measurement of the drawn pose. A caption with no rule here makes
+ * `checkCaptions` fail, so new captions cannot be added without saying what they mean.
+ */
+const degFromLevel = (a, b) => (Math.atan2(Math.abs(b.y - a.y), Math.abs(b.x - a.x)) * 180) / Math.PI
+const straight = (p) => jointAngle(p.ankle, p.hip, p.shoulder) >= 172 && jointAngle(p.hip, p.shoulder, p.crown) >= 165
+export const CAPTION_RULES = [
+  [/^Stand tall/, 'knees and hips straight', (p) => jointAngle(p.ankle, p.knee, p.hip) >= 175 && jointAngle(p.knee, p.hip, p.shoulder) >= 175],
+  [/Thighs about level/, 'thighs within 15° of level', (p) => degFromLevel(p.hip, p.knee) <= 15],
+  [/^Sit down between the hips/, 'hips below standing height, knees bent', (p) => jointAngle(p.hip, p.knee, p.ankle) < 120],
+  [/^Drive up/, 'standing again at the end of the drive', (p) => jointAngle(p.ankle, p.knee, p.hip) >= 175],
+  [/Straight line from head to heels|body stays straight/, 'ankle-hip-shoulder ≥ 172°, head in line ≥ 165°', straight],
+  [/Hands under shoulders/, 'hands within 5 cm of under the shoulders', (p) => Math.abs(p.hand.x - p.shoulder.x) <= 0.05],
+  [/Chest just above the floor/, 'shoulders 10–25 cm above the floor', (p) => p.shoulder.y >= 0.1 && p.shoulder.y <= 0.25],
+  [/Press the floor away/, 'arms straight again', (p) => jointAngle(p.shoulder, p.elbow, p.hand) >= 160],
+  [/Lie on your back|Lower slowly/, 'hips on the floor', (p) => p.hip.y <= 0.12],
+  [/knees bent/, 'knees bent between 60° and 110°', (p) => { const k = jointAngle(p.hip, p.knee, p.ankle); return k >= 60 && k <= 110 }],
+  [/lift the hips|Shoulders, hips and knees in line/, 'shoulder-hip-knee ≥ 170°, knees about 90°', (p) => jointAngle(p.shoulder, p.hip, p.knee) >= 170 && Math.abs(jointAngle(p.hip, p.knee, p.ankle) - 90) <= 15],
+  [/Elbows under shoulders/, 'elbows within 5 cm of under the shoulders', (p) => Math.abs(p.elbow.x - p.shoulder.x) <= 0.05],
+  [/hips level|Breathe steadily and hold/, 'straight line held', straight],
+]
+
+/** Checks every captioned keyframe against what its caption says. Returns the captions that don't match the drawing. */
+export function checkCaptions(id, exercises = EXERCISES) {
+  const ex = exercises[id]
+  const problems = []
+  for (const k of ex.keyframes) {
+    const rules = CAPTION_RULES.filter(([r]) => r.test(k.label))
+    if (!rules.length) { problems.push(`${k.at} s: “${k.label}” has no caption rule`); continue }
+    const p = ex.pose(k)
+    for (const [, meaning, holds] of rules) if (!holds(p)) problems.push(`${k.at} s: “${k.label}” but not ${meaning}`)
+  }
+  return problems
+}

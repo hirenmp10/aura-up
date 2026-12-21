@@ -93,6 +93,14 @@ function neglected(workouts: WorkoutLog[], today: string): { focus: Focus; evide
 }
 
 /** Slots a follow-up can refine. */
+/** Equipment a message names, by Profile id. Only kit the Profile can list. */
+const NAMED_KIT: [RegExp, string, string][] = [
+  [/\bbarbells?\b/, 'barbell', 'A barbell'], [/\bdumb-?bells?\b/, 'dumbbells', 'Dumbbells'],
+  [/\b(cables?|cable machine)\b/, 'cables', 'A cable machine'], [/\bpull-?up bar\b/, 'pullup_bar', 'A pull-up bar'],
+]
+/** "barbell bench press at home" when Profile lists no barbell: say so instead of silently leaving it out. */
+const unsavedKit = (text: string, saved: string[]) => NAMED_KIT.filter(([r, id]) => r.test(text) && !saved.includes(id)).map(([, , name]) => name)
+
 const CARRY = ['minutes', 'venue', 'modes', 'pounds', 'easier', 'harder', 'tired', 'focus', 'beast', 'onlyKit', 'basedOnHistory'] as const
 const hasSlots = (u: Understanding) => CARRY.some((k) => u[k] !== undefined)
 /** Turns that ask about something else end a refinement chain. */
@@ -329,9 +337,11 @@ export function planReply(question: string, state: CoachState, history: ChatTurn
     const kitText = u.pounds ? ` with your ${u.pounds} lb tube` : shown.length ? ` with ${list(shown.map((m) => labels[m]))}` : ''
     const opener = u !== asked ? 'Updated. ' : u.skipFocus ? `No ${u.skipFocus === 'legs' ? 'legs' : u.skipFocus === 'upper' ? 'upper body' : u.skipFocus} today. ` : u.venue === 'home' && /gym/.test(u.text) ? 'No gym today — no problem. ' : u.tired ? 'Thanks for telling me you’re tired; I’ll keep it lighter. ' : u.beast ? 'Beast Mode it is. ' : ''
     const basis = pick ? `${pick.evidence} ${focus === 'full' && !u.focus ? 'That’s fairly balanced, so it’s full-body.' : 'I picked the area you’ve trained least.'} ` : ''
+    const missing = unsavedKit(u.text, input.profile.availableEquipment)
+    const unsaved = missing.length ? ` ${list(missing)} ${missing.length > 1 ? 'aren’t' : 'isn’t'} in your Profile equipment, so this uses only what you’ve saved. If you have it, add it in Profile and ask again.` : ''
     const owned = u.pounds && kit?.ratings.length && !kit.ratings.includes(u.pounds) ? ` Your profile lists ${list(kit.ratings.map((r) => `${r} lb`))}; this one-off uses the ${u.pounds} lb you mentioned.` : ''
     return reply('custom_workout',
-      `${opener}Here’s ${sessionOf(focus)} of up to ${minutes} minutes ${where}${kitText}${easier ? ', with fewer sets and longer rests' : ''}. ${basis}It only replaces today; your weekly plan stays the same.${owned}`.replace(/\s+/g, ' ').trim(),
+      `${opener}Here’s ${sessionOf(focus)} of up to ${minutes} minutes ${where}${kitText}${easier ? ', with fewer sets and longer rests' : ''}. ${basis}It only replaces today; your weekly plan stays the same.${owned}${unsaved}`.replace(/\s+/g, ' ').trim(),
       [action], pick ? [pick.evidence] : [])
   }
   return null
