@@ -18,9 +18,12 @@ function d1(): D1Database & { raw: DatabaseSync } {
   type Stmt = D1PreparedStatement & { exec(): Record<string, unknown>[] }
   const statement = (sql: string, values: unknown[] = []): Stmt => {
     const args = values.map((v) => (typeof v === 'boolean' ? Number(v) : v)) as (string | number | null)[]
-    // Node 22 before 22.13 refuses .all() on a statement that returns no columns, so writes without RETURNING run().
-    const writes = /^\s*(insert|update|delete|replace)\b/i.test(sql) && !/\breturning\b/i.test(sql)
-    const exec = () => (writes ? (raw.prepare(sql).run(...args), []) : raw.prepare(sql).all(...args)) as Record<string, unknown>[]
+    // D1 binds ?1, ?2 … by number. Node 22.12's node:sqlite (CI) binds only plain ? by position, so each ?N becomes ? with its value.
+    if (/\?\d/.test(sql) && /\?(?!\d)/.test(sql)) throw new Error(`stand-in: mixed ? and ?N in ${sql}`)
+    const order: number[] = []
+    const text = sql.replace(/\?(\d+)/g, (_, n: string) => (order.push(Number(n) - 1), '?'))
+    const bound = order.length ? order.map((i) => args[i]) : args
+    const exec = () => raw.prepare(text).all(...bound) as Record<string, unknown>[]
     return {
       exec,
       bind: (...v) => statement(sql, v),
