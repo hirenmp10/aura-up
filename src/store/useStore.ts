@@ -55,8 +55,10 @@ export interface Data {
   challenges: ChallengePick[]
   /** permission to keep progress photos on this device; never synced */
   photoConsent: boolean
-  /** milestones already celebrated on this device */
+  /** milestones already celebrated; synced so another device does not repeat them */
   celebrated: string[]
+  /** account records written by a newer app version; kept untouched and sent back on sync */
+  syncExtras: Record<string, unknown>[]
   /** user's ingredient prices, INR per kg */
   prices: Record<string, number>
   shopping: ShoppingState
@@ -124,7 +126,7 @@ export const initial: Data = {
   food: [], water: [], weights: [], workouts: [],
   session: null, rest: null,
   weekPlans: [], checkIns: [], adjustments: [], exercisePrefs: { favorites: [], avoided: [] }, aiConsent: false, coach: DEFAULT_COACH, reminders: DEFAULT_REMINDERS,
-  templates: [], customExercises: [], scheduled: [], measurements: [], measureGoals: [], soreness: [], challenges: [], photoConsent: false, celebrated: [],
+  templates: [], customExercises: [], scheduled: [], measurements: [], measureGoals: [], soreness: [], challenges: [], photoConsent: false, celebrated: [], syncExtras: [],
   nutritionPrefs: DEFAULT_NUTRITION, menus: [], customFoods: [], favoriteFoods: [], prices: {}, shopping: { checked: [], extra: [] },
 }
 

@@ -22,7 +22,7 @@ describe('real-stack integration check: helpers (the stack itself is not needed 
 
   it('expects every migration file, in order, and spots one that is not applied', () => {
     const files = readdirSync(new URL('../supabase/migrations/', import.meta.url)).sort().map((f) => f.slice(0, 14))
-    expect(MIGRATION_VERSIONS).toHaveLength(14)
+    expect(MIGRATION_VERSIONS).toHaveLength(15)
     expect(MIGRATION_VERSIONS).toEqual(files)
     const listing = `${MIGRATION_VERSIONS.join('\n')}\n`
     expect(() => checkMigrationList(listing)).not.toThrow()
@@ -30,6 +30,7 @@ describe('real-stack integration check: helpers (the stack itself is not needed 
     expect(() => checkMigrationList(listing.replace('20261211000012', ''))).toThrow(/20261211000012/)
     expect(() => checkMigrationList(listing.replace('20261211000013', ''))).toThrow(/20261211000013/)
     expect(() => checkMigrationList(listing.replace('20261211000014', ''))).toThrow(/20261211000014/)
+    expect(() => checkMigrationList(listing.replace('20261221000015', ''))).toThrow(/20261221000015/)
   })
 
   it('finds the action link in an email, including html-escaped ones', () => {

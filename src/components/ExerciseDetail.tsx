@@ -5,7 +5,7 @@ import { isAllowed } from '../engine/constraints'
 import { useExerciseMedia } from '../services/exerciseMedia'
 import { useStore } from '../store/useStore'
 import type { Exercise } from '../types'
-import { ExerciseVideoPlayer } from './ExerciseVideoPlayer'
+import { ExerciseDemo } from './ExerciseDemo'
 import { LimitNote, useConstraints } from './LimitNote'
 import { Chip } from './ui'
 
@@ -48,7 +48,7 @@ export function ExerciseDetail({ exercise: e }: { exercise: Exercise }) {
         <Chip active={favorite} onClick={() => setPref(e.id, favorite ? null : 'favorite')}><Heart size={14} className="mr-1 inline" />Favourite</Chip>
         <Chip active={avoided} onClick={() => setPref(e.id, avoided ? null : 'avoid')}><Ban size={14} className="mr-1 inline" />Don’t suggest</Chip>
       </div>
-      <ExerciseVideoPlayer key={e.id} media={media} title={e.name} />
+      <ExerciseDemo key={e.id} exerciseId={e.id} media={media} title={e.name} />
       <ol className="mt-4 space-y-3">
         {e.cues.map((c, i) => (
           <li key={c} className="flex gap-3"><span className="display grid size-7 shrink-0 place-items-center rounded-full bg-lime text-ink">{i + 1}</span><span className="pt-0.5">{c}</span></li>

@@ -2,6 +2,7 @@
 import { ingredientById } from '../data/ingredients'
 import { foodById, FOOD_DB } from '../data/foodDb'
 import type { Diet } from '../types'
+import { provenanceOf, type Provenance } from './provenance'
 import { ALLERGEN_LABELS, type CustomFood, type DietClass, type FoodItem, type MealItem, type Nutrients, type NutritionPrefs } from './types'
 
 export interface ServingView extends Nutrients {
@@ -10,6 +11,8 @@ export interface ServingView extends Nutrients {
   serving: string
   custom: boolean
   estimate: 'typical' | 'recipe' | 'yours'
+  /** null for the user's own foods, whose numbers are theirs */
+  provenance: Provenance | null
 }
 
 const round = (n: number) => Math.round(n * 10) / 10
@@ -28,12 +31,12 @@ export function servingView(id: string, custom: CustomFood[] = []): ServingView 
   const food = foodById(id)
   if (food) {
     const portion = food.portions[0]
-    return { id, name: food.name, serving: `${portion.label} (${portion.grams} g)`, custom: false, estimate: food.estimate, ...nutrientsFor(food, portion.grams) }
+    return { id, name: food.name, serving: `${portion.label} (${portion.grams} g)`, custom: false, estimate: food.estimate, provenance: provenanceOf(food), ...nutrientsFor(food, portion.grams) }
   }
   const mine = custom.find((x) => x.id === id)
   if (!mine) return null
   const { kcal, protein, carbs, fat, fibre } = mine
-  return { id, name: mine.name, serving: mine.serving, custom: true, estimate: 'yours', kcal, protein, carbs, fat, ...(fibre !== undefined && { fibre }) }
+  return { id, name: mine.name, serving: mine.serving, custom: true, estimate: 'yours', provenance: null, kcal, protein, carbs, fat, ...(fibre !== undefined && { fibre }) }
 }
 
 export const allViews = (custom: CustomFood[]) => [...FOOD_DB.map((f) => f.id), ...custom.map((c) => c.id)].map((id) => servingView(id, custom)!)

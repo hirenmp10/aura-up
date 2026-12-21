@@ -11,6 +11,8 @@ import { Card, DemoBanner, DemoTag, PageHeader, Photo, ProgressBar, Segmented, S
 import { WaterTracker } from '../components/WaterTracker'
 import { IMAGES } from '../data/images'
 import { sumFood } from '../lib/calc'
+import { foodById } from '../data/foodDb'
+import { entryProvenance, shownKcal } from '../nutrition/provenance'
 import { addDays, dayLabel, todayKey } from '../lib/date'
 import { useStore } from '../store/useStore'
 import type { Meal } from '../types'
@@ -40,6 +42,7 @@ function FoodLog() {
   const close = useCallback(() => setAdding(null), [])
   const entries = food.filter((f) => f.date === date)
   const total = sumFood(entries)
+  const approx = (list: typeof entries) => list.some((f) => entryProvenance(f.foodKey, foodById)?.status === 'unverified') ? { status: 'unverified' as const } : null
   const arrow = 'grid size-10 place-items-center rounded-full border border-line bg-panel'
 
   return (
@@ -54,8 +57,8 @@ function FoodLog() {
           <Card>
             <div className="flex justify-center">
               <Rings size={200} stroke={18} rings={[{ label: 'Calories', value: total.kcal, max: targets.kcal, color: total.kcal > targets.kcal ? '#ff8a4c' : '#c8f542' }]}>
-                <p className="display text-5xl">{Math.round(total.kcal)}</p>
-                <p className="text-xs font-bold text-fog">of {targets.kcal} kcal</p>
+                <p className="display text-5xl">{shownKcal(total.kcal, approx(entries))}</p>
+                <p className="text-xs font-bold text-fog">of {targets.kcal} kcal{approx(entries) && ', estimated'}</p>
               </Rings>
             </div>
             <div className="mt-6 grid grid-cols-3 gap-4">
@@ -84,7 +87,7 @@ function FoodLog() {
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="display text-2xl">{meal}</h2>
-                    <p className="text-xs font-bold text-fog">{items.length ? `${Math.round(sumFood(items).kcal)} kcal` : 'Nothing logged'}</p>
+                    <p className="text-xs font-bold text-fog">{items.length ? `${shownKcal(sumFood(items).kcal, approx(items))} kcal` : 'Nothing logged'}</p>
                   </div>
                   <button type="button" aria-label={`Add food to ${meal}`} onClick={() => setAdding(meal)} className="grid size-11 place-items-center rounded-full bg-lime text-ink active:scale-90"><Plus size={20} /></button>
                 </div>
@@ -100,7 +103,7 @@ function FoodLog() {
                             <span className="flex items-center gap-2 text-sm font-bold"><span className="truncate">{f.name}</span>{f.demo && <DemoTag />}</span>
                             <span className="block text-xs text-fog">{f.qty} × {f.serving} · P {Math.round(f.protein)} g</span>
                           </button>
-                          <span className="text-sm font-bold">{Math.round(f.kcal)}</span>
+                          <span className="text-sm font-bold">{shownKcal(f.kcal, entryProvenance(f.foodKey, foodById))}</span>
                           <button type="button" aria-label={`Delete ${f.name}`} onClick={() => removeFood(f.id)} className="grid size-9 place-items-center text-fog hover:text-ember"><Trash2 size={16} /></button>
                         </div>
                         {editing === f.id && (

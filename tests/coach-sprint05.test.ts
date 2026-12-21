@@ -10,7 +10,8 @@ import type { CoachState } from '../src/engine/coach'
 import { constraintsFor } from '../src/engine/generator'
 import { askCoach } from '../src/services/ai'
 import { buildContext } from '../src/services/coachContext'
-import { propose } from '../src/services/coachActions'
+import { propose, saveNamedTube } from '../src/services/coachActions'
+import { statedEquipment } from '../src/coach/statedEquipment'
 import { setTone, type CoachTone } from '../src/store/coach'
 import { currentPlan, ensurePlan, trainingInput } from '../src/store/training'
 import { initial, type Data } from '../src/store/useStore'
@@ -132,11 +133,56 @@ describe('coaching style', () => {
 describe('resistance tubes in conversation (review set r033, r035, r036)', () => {
   const ask = (q: string, d = data([])) => askCoach(q, state(d), { consent: false })
 
-  it('a tube the user names but has not saved is still refused with a clear next step (known gap, r033)', async () => {
+  // Product decision (docs/sprint-06/COACH-DECISIONS.md#unsaved-tubes): a tube the user names
+  // themselves may be used for today only, clearly marked as unsaved; Profile never changes.
+  const R033 = 'I’ve got a 10 lb tube with handles at work, 20 minutes'
+  const noGrips = (): Data => { const d = data([]); return { ...d, profile: { ...d.profile!, training: { ...d.profile!.training!, gear: [] } } } }
+
+  it('a tube the user names but has not saved is offered for today only, marked unsaved (r033)', async () => {
     const d = data([])
-    const reply = await ask('I’ve got a 10 lb tube with handles at work, 20 minutes', d)
+    const reply = await ask(R033, d)
     expect(reply.proposals[0]).toEqual({ type: 'tube_session', minutes: 20, pounds: 10 })
-    expect(propose(reply.proposals[0], d, DAY)).toMatchObject({ rejected: 'Select this owned tube in Profile first.' })
+    const stated = statedEquipment(R033)
+    expect(stated).toEqual({ tube: { pounds: 10, handles: 'yes' } })
+    const p = propose(reply.proposals[0], d, DAY, stated)
+    if ('rejected' in p) throw new Error(p.rejected)
+    expect(p.warnings.join(' ')).toMatch(/isn’t saved in Profile/)
+    expect(p.saveTube).toEqual({ pounds: 10, handles: false })
+    expect(p.limits?.ratings ?? [10]).toEqual([10])
+    const after = { ...d, ...p.apply!(d, () => 'id') }
+    expect(after.profile).toEqual(d.profile)
+  })
+
+  it('without the user’s own words the same tube is refused: a model-supplied rating is never trusted', async () => {
+    const d = data([])
+    expect(propose({ type: 'tube_session', minutes: 20, pounds: 10 }, d, DAY)).toMatchObject({ rejected: 'Select this owned tube in Profile first.' })
+    // the user named a different rating than the proposal uses
+    expect(propose({ type: 'tube_session', minutes: 20, pounds: 20 }, d, DAY, statedEquipment(R033))).toMatchObject({ rejected: 'Select this owned tube in Profile first.' })
+  })
+
+  it('a named tube still needs grips; missing handles are never assumed', () => {
+    const action = { type: 'tube_session', minutes: 20, pounds: 10 } as const
+    expect(propose(action, noGrips(), DAY, statedEquipment('10 lb tube at work, 20 minutes'))).toMatchObject({ rejected: /handles or factory grips/ })
+    expect(propose(action, data([]), DAY, statedEquipment('10 lb tube without handles, 20 minutes'))).toMatchObject({ rejected: /never used without one/ })
+    const p = propose(action, noGrips(), DAY, statedEquipment(R033))
+    if ('rejected' in p) throw new Error(p.rejected)
+    expect(p.saveTube).toEqual({ pounds: 10, handles: true })
+    // no anchor is assumed: every anchored or fixed-point tube movement is left out
+    const ids = p.session!.exercises.map((x) => x.exerciseId)
+    expect(ids.length).toBeGreaterThan(0)
+    expect(ids.every((id) => id.startsWith('tube-') && id.endsWith('-10'))).toBe(true)
+    expect(ids.filter((id) => /^tube-(press|standing-row|brace|face-pull|woodchop|extension|kickback)-/.test(id))).toEqual([])
+  })
+
+  it('two named ratings are never stacked or picked between', () => {
+    expect(statedEquipment('I have a 10 lb and a 20 lb tube')).toEqual({})
+    expect(statedEquipment('10 lb tube plus 15 lb tube together')).toEqual({})
+  })
+
+  it('saving the named tube is a separate step that keeps the selected tube and modes', () => {
+    const d = noGrips()
+    const patch = saveNamedTube(d, 10, true)
+    expect(patch.profile!.training).toMatchObject({ ratings: [10, 15], selected: 15, modes: d.profile!.training!.modes, gear: ['handles'] })
   })
 
   it('a saved tube still uses the single-tube session', async () => {

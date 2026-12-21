@@ -263,7 +263,7 @@ describe('XP and challenges', () => {
 
 describe('exercise media manifest', () => {
   const manifest = JSON.parse(readFileSync(new URL('../EXERCISE_MEDIA_MANIFEST.json', import.meta.url), 'utf8'))
-  const poses = JSON.parse(readFileSync(new URL('../scripts/media-poses.json', import.meta.url), 'utf8'))
+  const poses = JSON.parse(readFileSync(new URL('../src/data/exercisePoses.json', import.meta.url), 'utf8'))
   const mp4 = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d])
   const one = [{ id: 'squat', name: 'Squat', instructions: [], requiredEquipment: [], primaryMuscles: [], secondaryMuscles: [] }]
 

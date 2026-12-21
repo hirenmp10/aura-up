@@ -1,7 +1,9 @@
 # Sprint 05: product intelligence and premium experience
 
-Branch `claude/sprint-05-product`, built on the verified Sprint 04 head `3c987d2` (PR #6, still open and unmerged).
-**Pushed to `origin/claude/sprint-05-product` with approval. Nothing merged or deployed; no PR opened.** 14 commits, 74 files, +3,502 / −705 lines.
+Branch `claude/sprint-05-product`, built on the verified Sprint 04 head `3c987d2`.
+**Update 2026-12-21:** PR #6 merged as `41e7c63` and PR #7 (head `df5bb17`) merged as `f03d130` into `development/ai-coach-latest`, with approval. Review set now 115/117; see `docs/sprint-06/CONSOLIDATED-REPORT.md`. Nothing deployed.
+
+Originally: 14 commits, 74 files, +3,502 / −705 lines.
 
 ## Results
 

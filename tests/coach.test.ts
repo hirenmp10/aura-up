@@ -81,7 +81,7 @@ describe('asking the coach', () => {
   const d = data()
   let calls = 0
   const provider = { complete: async () => { calls++; return { version: 1, text: 'from ai' } } }
-  const open = 'tell me about creatine'
+  const open = 'tell me about tempo runs'
 
   it('works offline', async () => {
     const answer = await askCoach(open, state(d), { consent: true })

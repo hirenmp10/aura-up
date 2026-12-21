@@ -18,7 +18,8 @@ export interface ChatMessage {
   notice?: string
   /** buttons from the rule-based coach; only offered on the day they were made */
   actions?: CoachAction[]
-  proposals?: { action: AiAction; preview?: string; decision?: 'accepted' | 'rejected' }[]
+  /** `stated`: equipment the user named in the question this answers, read from their words only */
+  proposals?: { action: AiAction; preview?: string; decision?: 'accepted' | 'rejected'; stated?: import('../coach/statedEquipment').StatedEquipment }[]
   followUps?: string[]
 }
 

@@ -327,16 +327,16 @@ describe('coach', () => {
   it('uses an external provider only with consent and falls back safely', async () => {
     let calls = 0
     const provider = { complete: async () => { calls++; return { version: 1, text: 'from ai' } } }
-    expect((await askCoach('tell me about creatine', state, { consent: false, provider })).source).toBe('rules')
+    expect((await askCoach('tell me about tempo runs', state, { consent: false, provider })).source).toBe('rules')
     expect(calls).toBe(0)
-    expect((await askCoach('tell me about creatine', state, { consent: true, provider })).text).toBe('from ai')
+    expect((await askCoach('tell me about tempo runs', state, { consent: true, provider })).text).toBe('from ai')
     expect((await askCoach('I have knee pain', state, { consent: true, provider })).source).toBe('rules')
     const broken = [
       { complete: async () => ({ nonsense: true }) },
       { complete: async () => { throw new Error('down') } },
       { complete: () => new Promise<never>(() => {}) },
     ]
-    for (const p of broken) expect((await askCoach('tell me about creatine', state, { consent: true, provider: p, timeoutMs: 20 })).source).toBe('rules')
+    for (const p of broken) expect((await askCoach('tell me about tempo runs', state, { consent: true, provider: p, timeoutMs: 20 })).source).toBe('rules')
   })
 
   it('validates requests and responses and sends no identifying data', () => {

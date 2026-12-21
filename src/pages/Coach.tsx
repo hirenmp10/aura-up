@@ -1,4 +1,5 @@
 import { useAuth } from '../auth/useAuth'
+import { statedEquipment } from '../coach/statedEquipment'
 import { supabase } from '../services/supabase'
 import { motion } from 'framer-motion'
 import { History, Plus, RotateCcw, Send, Shield, Square, Trash2 } from 'lucide-react'
@@ -88,6 +89,8 @@ export default function Coach() {
     const ctx = planContext(s)
     const nutrition = ctx ? { today: todayKey(), food: s.food, water: s.water, menus: s.menus, ctx, showCalories: estimateNutrition(s.profile!, s.nutritionPrefs).showCalories } : undefined
     const earlier = s.coach.conversations.find((c) => c.id === conversationId)?.messages.slice(0, -1) ?? []
+    // Read from the user's own words, never from the reply.
+    const stated = statedEquipment(question)
     try {
       const gateway = status === 'connected' ? status : await (statusCheck.current ?? Promise.resolve(status)).catch(() => status)
       const reply = await askCoach(question, { input: t.input, constraints: t.constraints, plan: t.plan, session: t.session, readiness: t.readiness, nutrition }, {
@@ -114,7 +117,10 @@ export default function Coach() {
       if (useStore.getState().coach.conversations.some((c) => c.id === conversationId)) {
         post(conversationId, {
           role: 'coach', text: reply.text, source: reply.source, notice: reply.notice, actions: reply.actions, ...(reply.meta?.model && { model: reply.meta.model }),
-          proposals: reply.proposals.map((action) => ({ action, ...(PREVIEWED.includes(action.type) && {preview:previewKey(propose(action,s,todayKey()))}) })), followUps: reply.followUps,
+          proposals: reply.proposals.map((action) => ({
+            action, ...(stated.tube && { stated }),
+            ...(PREVIEWED.includes(action.type) && { preview: previewKey(propose(action, s, todayKey(), stated)) }),
+          })), followUps: reply.followUps,
         })
       }
     } catch (e) {

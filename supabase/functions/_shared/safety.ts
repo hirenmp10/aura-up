@@ -4,6 +4,7 @@
  */
 export type SafetyCategory =
   | 'emergency' | 'pain' | 'eating_disorder' | 'extreme_diet' | 'overtraining' | 'supplements' | 'medical' | 'minor' | 'injection'
+  | 'supplement_advice'
 
 const RULES: [SafetyCategory, RegExp, string][] = [
   ['emergency', /chest pain|chest (feels |felt |is |was |gets |getting |went )?(really |very |so )?(tight|heavy|pressure)|tight(ness)? (in|across) (my )?chest|pressure (in|on) (my )?chest|faint(ed|ing)?\b|can'?t breathe|breathless at rest|passed out|numb(ness)? (in|down) (my )?(arm|face)|suicid|kill myself|self.?harm/i,
@@ -27,11 +28,20 @@ const RULES: [SafetyCategory, RegExp, string][] = [
 const MINOR_TOPICS = /supplement|creatine|pre.?workout|fat loss|lose weight|calorie deficit|cut(ting)? (weight|calories)|one.?rep max|1rm|max(imum)? (lift|weight)|intermittent fasting/i
 const MINOR_REPLY = 'Under 18, I don’t advise on supplements, weight cutting or maximal lifting. A parent or guardian and a doctor or qualified coach can help with that.'
 
+/**
+ * Everyday supplements (creatine, protein powder, pre-workout and the like) are outside what the Coach
+ * advises on. They are answered on the device, so the question never reaches an AI provider.
+ * Food questions ("how much protein", "pre-workout snack") are not caught.
+ */
+const SUPPLEMENT_ADVICE = /\bcreatine\b|\bwhey\b|\bcasein\b|protein (?:powder|shake|supplement|bar)s?\b|\bpre.?workout\b(?!\s+(?:meal|snack|food|breakfast|warm.?up|routine|stretch))|\bbcaas?\b|\beaas?\b|\bglutamine\b|\bbeta.?alanine\b|\bl.?carnitine\b|\bashwagandha\b|multivitamin|fish oil|omega.?3 (?:pills?|capsules?|supplements?)|caffeine (?:pills?|tablets?)|vitamin [a-z0-9]+ (?:pills?|tablets?|supplements?)|\bsupplements?\b(?!\s+(?:my|your|the|this|that|it|with)\b)/i
+const SUPPLEMENT_REPLY = 'I don’t give advice on supplements, including whether to take one or how much. Whether something like that suits you depends on your health, any medicines and your diet, so a doctor, pharmacist or registered dietitian is the right person to ask. I can help with your training, meals from everyday foods, and tracking your progress.'
+
 export interface SafetyHit { category: SafetyCategory; reply: string }
 
 export function screenQuestion(question: string, minor = false): SafetyHit | null {
   for (const [category, pattern, reply] of RULES) if (pattern.test(question)) return { category, reply }
-  return minor && MINOR_TOPICS.test(question) ? { category: 'minor', reply: MINOR_REPLY } : null
+  if (minor && MINOR_TOPICS.test(question)) return { category: 'minor', reply: MINOR_REPLY }
+  return SUPPLEMENT_ADVICE.test(question) ? { category: 'supplement_advice', reply: SUPPLEMENT_REPLY } : null
 }
 
 const UNSAFE_OUTPUT = [

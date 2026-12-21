@@ -7,7 +7,8 @@ import { DEFAULT_NUTRITION, type CustomFood, type DayMenu, type NutritionPrefs, 
 import { DEFAULT_COACH, type ChatMessage, type MemoryItem, type ProposalRecord } from '../../store/coach'
 import type { WeeklyReport } from '../../engine/report'
 import type { Data } from '../../store/useStore'
-import type { WorkoutLog } from '../../types'
+import type { PracticeNote, Profile, WorkoutLog } from '../../types'
+import type { CoachTone } from '../../store/coach'
 
 export type Row = Record<string, unknown>
 
@@ -73,6 +74,37 @@ const RECORD_KINDS = [
   kindOf('challenge', 'challenges', (x) => x.weekStart),
 ]
 
+/** Kinds this version reads. Rows of any other kind come from a newer app and are kept as they are. */
+const KNOWN_KINDS = new Set([...RECORD_KINDS.map((k) => k.kind), 'preference', 'workout_extra'])
+
+/** Settings that were once kept on one device, one row each so two devices rarely conflict. */
+function preferenceRows(d: Data): Row[] {
+  const p = d.profile
+  const prefs: [string, unknown][] = [
+    ['goals', p?.goals],
+    ['training', p?.training],
+    ['tone', d.coach.tone && { tone: d.coach.tone }],
+    ['celebrated', d.celebrated.length ? { ids: [...d.celebrated].sort() } : undefined],
+  ]
+  return prefs.filter(([, v]) => v != null).map(([name, content]) => ({ client_id: `preference:${name}`, kind: 'preference', content }))
+}
+
+/** A workout's own notes, skipped exercises and per-exercise feedback. */
+type WorkoutExtra = { workoutId: string; notes?: Record<string, string>; skippedIds?: string[]; practice?: Record<string, PracticeNote> }
+const filled = (x?: object) => !!x && Object.keys(x).length > 0
+
+function workoutExtraRows(d: Data): Row[] {
+  return d.workouts.filter((w) => !w.demo && (filled(w.notes) || filled(w.skippedIds) || filled(w.practice))).map((w) => ({
+    client_id: `workout_extra:${w.id}`, kind: 'workout_extra',
+    content: {
+      workoutId: w.id,
+      ...(filled(w.notes) && { notes: w.notes }),
+      ...(filled(w.skippedIds) && { skippedIds: w.skippedIds }),
+      ...(filled(w.practice) && { practice: w.practice }),
+    } satisfies WorkoutExtra,
+  }))
+}
+
 /** App state → database rows. Demo records are never included. */
 export function toRows(d: Data): Tables {
   const t = Object.fromEntries(TABLES.map((x) => [x.name, [] as Row[]])) as Tables
@@ -116,8 +148,14 @@ export function toRows(d: Data): Tables {
     c.messages.map(({ actions: _, ...m }) => ({ client_id: m.id, conversation_client_id: c.id, sent_on: m.date, content: m })))
   t.coach_recommendations = coach.history.map((h) => ({ client_id: h.id, decided_on: h.date, content: h }))
   t.weekly_reports = coach.reports.map((r) => ({ week_start: r.weekStart, content: r }))
-  t.user_records = RECORD_KINDS.flatMap(({ kind, list, id }) =>
-    (d[list] as object[]).map((content) => ({ client_id: `${kind}:${id(content as never)}`, kind, content })))
+  t.user_records = [
+    ...RECORD_KINDS.flatMap(({ kind, list, id }) =>
+      (d[list] as object[]).map((content) => ({ client_id: `${kind}:${id(content as never)}`, kind, content }))),
+    ...preferenceRows(d),
+    ...workoutExtraRows(d),
+    // Written by a newer version of the app: sent back unchanged so this version never deletes them.
+    ...(d.syncExtras ?? []).filter((r) => !KNOWN_KINDS.has(String(r.kind))),
+  ]
   addDerived(t, d)
   t.equipment_availability = p.availableEquipment.map((equipment_key) => ({ equipment_key }))
   t.weight_history = d.weights.filter((w) => !w.demo).map((w) => ({ recorded_on: w.date, weight_kg: r2(w.kg) }))
@@ -183,9 +221,24 @@ export function fromRows(t: Tables, local: Data): Data {
   const pref = t.training_preferences[0]
   if (!p) return local
 
+  const userRecords = t.user_records ?? []
+  // These rows are the record of truth: a missing row means the setting was cleared on another device.
+  const preference = (name: string) => userRecords.find((r) => r.kind === 'preference' && r.client_id === `preference:${name}`)?.content as Row | undefined
+  const tone = preference('tone')?.tone as CoachTone | undefined
+  const celebrated = (preference('celebrated')?.ids as string[] | undefined) ?? []
+  const extras = new Map(userRecords.filter((r) => r.kind === 'workout_extra').map((r) => {
+    const c = r.content as WorkoutExtra
+    return [c.workoutId, c] as const
+  }))
+
   const equipment = t.equipment_availability.map((r) => str(r.equipment_key))
+  const { goals: _goals, training: _training, ...localProfile } = local.profile ?? ({} as Profile)
+  const goals = preference('goals') as Profile['goals'] | undefined
+  const training = preference('training') as Profile['training'] | undefined
   const profile = withProfileDefaults({
-    ...local.profile,
+    ...localProfile,
+    ...(goals && { goals }),
+    ...(training && { training }),
     name: str(p.display_name), age: num(p.age), sex: p.sex as never, heightCm: num(p.height_cm),
     weightKg: num(p.current_weight_kg), unit: p.weight_unit as never, restSeconds: num(p.rest_seconds), sound: Boolean(p.sound_enabled),
     ...(g && { goal: g.primary_goal as never, targetWeightKg: g.target_weight_kg == null ? undefined : num(g.target_weight_kg) }),
@@ -214,12 +267,12 @@ export function fromRows(t: Tables, local: Data): Data {
       }
       exercises[exercises.length - 1].sets.push({ weight: num(x.weight_kg), reps: num(x.reps), done: true })
     }
-    const localLog = local.workouts.find(w=>!w.demo && w.id === id && w.date === s.performed_on)
+    const extra = extras.get(id)
     const f = t.user_feedback.find((x) => x.session_client_id === id)
     return {
-      ...(localLog?.practice && {practice:localLog.practice}),
-      ...(localLog?.skippedIds && {skippedIds:localLog.skippedIds}),
-      ...(localLog?.notes && {notes:localLog.notes}),
+      ...(extra?.practice && { practice: extra.practice }),
+      ...(extra?.skippedIds && { skippedIds: extra.skippedIds }),
+      ...(extra?.notes && { notes: extra.notes }),
       id, date: str(s.performed_on), name: str(s.name), durationMin: num(s.duration_min), exercises,
       ...(s.plan_key ? { planId: str(s.plan_key) } : {}),
       ...(f && {
@@ -251,7 +304,7 @@ export function fromRows(t: Tables, local: Data): Data {
 
   const records = Object.fromEntries(RECORD_KINDS.map(({ kind, list, id }) => [
     list,
-    sortBy((t.user_records ?? []).filter((r) => r.kind === kind).map((r) => r.content as never), (x) => id(x)),
+    sortBy(userRecords.filter((r) => r.kind === kind).map((r) => r.content as never), (x) => id(x)),
   ])) as unknown as Pick<Data, 'templates' | 'customExercises' | 'scheduled' | 'measurements' | 'measureGoals' | 'soreness' | 'challenges'>
   records.scheduled.sort((a, b) => a.date.localeCompare(b.date))
 
@@ -259,8 +312,11 @@ export function fromRows(t: Tables, local: Data): Data {
     ...local,
     ...records,
     profile,
+    celebrated,
+    syncExtras: sortBy(userRecords.filter((r) => !KNOWN_KINDS.has(String(r.kind))), (r) => str(r.client_id)),
     coach: {
       ...local.coach,
+      tone,
       personalise: prefs ? Boolean(prefs.personalise) : DEFAULT_COACH.personalise,
       memory: (prefs?.memory as MemoryItem[] | undefined) ?? [],
       conversations,

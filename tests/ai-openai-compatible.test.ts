@@ -79,9 +79,16 @@ describe('OpenAI-compatible adapter', () => {
     }
   })
 
-  it('is chosen by AI_PROVIDER with documented URLs; a generic name needs AI_BASE_URL', () => {
+  it('is chosen by AI_PROVIDER with documented URLs; a generic name needs AI_BASE_URL', async () => {
     const f = fakeFetch(() => json(200, {})).fn
     for (const name of ['groq', 'gemini', 'openrouter', 'ollama']) expect(openaiCompatibleFromEnv(f, { AI_PROVIDER: name }, 'k', 'm'), name).not.toBeNull()
+    // Groq's official SDK: max_tokens is deprecated in favour of max_completion_tokens; gpt-oss takes low, medium or high effort.
+    const sent: Record<string, unknown>[] = []
+    const capture = (async (_url: string, init: RequestInit) => { sent.push(JSON.parse(String(init.body))); return new Response(JSON.stringify(completion('stop', JSON.stringify(GOOD)))) }) as unknown as typeof fetch
+    for (const name of ['groq', 'gemini']) await openaiCompatibleFromEnv(capture, { AI_PROVIDER: name, AI_REASONING_EFFORT: 'low' }, 'k', 'openai/gpt-oss-120b')!.complete(request, options)
+    expect(sent[0]).toMatchObject({ max_completion_tokens: 1000, reasoning_effort: 'low' })
+    expect(sent[0]).not.toHaveProperty('max_tokens')
+    expect(sent[1]).toMatchObject({ max_tokens: 1000 })
     expect(openaiCompatibleFromEnv(f, { AI_PROVIDER: 'openai-compatible' }, 'k', 'm')).toBeNull()
     expect(openaiCompatibleFromEnv(f, { AI_PROVIDER: 'openai-compatible', AI_BASE_URL: 'https://x.test/v1' }, 'k', 'm')).not.toBeNull()
     expect(openaiCompatibleFromEnv(f, { AI_PROVIDER: 'groq', AI_BASE_URL: 'http://evil.test/v1' }, 'k', 'm')).toBeNull()

@@ -27,6 +27,7 @@ import { DAY_SPREAD } from '../data/profileDefaults'
 import { labels, readModes, type Mode, type TrainingModes } from '../engine/modes'
 import type { Constraints } from '../engine/constraints'
 import type { Profile } from '../types'
+import type { StatedEquipment } from '../coach/statedEquipment'
 import type { Data } from '../store/useStore'
 
 export interface Proposal {
@@ -39,6 +40,19 @@ export interface Proposal {
   /** set on workout proposals: the session the card shows and the limits every edit is checked against */
   session?: PlannedSession
   limits?: Constraints
+  /** a tube the user named that isn't in Profile: the card offers to save it, separately */
+  saveTube?: { pounds: number; handles: boolean }
+}
+
+/**
+ * The separate, optional step after a session with a tube the user named: adds that rating
+ * (and handles, if they said so) to Profile. The selected tube and training modes stay as they are.
+ */
+export function saveNamedTube(d: Data, pounds: number, handles: boolean): Partial<Data> {
+  if (!d.profile) return {}
+  const kit = d.profile.training ?? { modes: [], ratings: [], gear: [], gymDays: [] }
+  const gear = handles && !kit.gear.some((g) => g === 'grips' || g === 'handles') ? [...kit.gear, 'handles'] : kit.gear
+  return { profile: { ...d.profile, training: { ...kit, ratings: [...new Set([...kit.ratings, pounds])].sort((a, b) => a - b), gear } } }
 }
 
 /** The card's own edits to a proposed workout. Each one is re-checked; nothing is saved until confirmed. */
@@ -55,7 +69,11 @@ export type ProposalResult = Proposal | { rejected: string }
 const no = (rejected: string): ProposalResult => ({ rejected })
 const sessionLines = (s: PlannedSession) => s.exercises.map((p) => `${exerciseById(p.exerciseId).name}: ${p.sets} × ${p.reps}${p.weightKg ? ` @ ${p.weightKg} kg` : ''}`)
 
-export function propose(action: AiAction, d: Data, today: string): ProposalResult {
+/**
+ * `stated` is what the user's own message said they have (see coach/statedEquipment). It is the only
+ * way equipment outside Profile can be used, and only for today's session.
+ */
+export function propose(action: AiAction, d: Data, today: string, stated: StatedEquipment = {}): ProposalResult {
   if (!parseAction(action)) return no('Invalid or unsupported proposal.')
   const input = trainingInput(d, today)
   if (!input) return no('Set up your profile first.')
@@ -112,12 +130,25 @@ export function propose(action: AiAction, d: Data, today: string): ProposalResul
     }
     case 'tube_session': {
       const kit = c.training
-      if (!kit?.modes.includes('tube') || kit.selected !== action.pounds || !kit.ratings.includes(action.pounds)) return no('Select this owned tube in Profile first.')
-      if (!kit.gear.some(k => k === 'grips' || k === 'handles')) return no('Do you have compatible handles or factory grips? Confirm them in Profile first.')
-      const temporary = { ...input, profile:{ ...input.profile,training:{ ...kit,modes:['tube'] as ('tube')[],gear:kit.gear.filter(k=>['handles','grips'].includes(k)) } } }
+      const owned = !!kit?.modes.includes('tube') && kit.selected === action.pounds && kit.ratings.includes(action.pounds)
+      // A tube outside Profile counts only if the user named this exact rating themselves.
+      const named = stated.tube?.pounds === action.pounds ? stated.tube : undefined
+      if (!owned && !named) return no('Select this owned tube in Profile first.')
+      if (named?.handles === 'no') return no('Which manufacturer-approved grip is available? A tube is never used without one.')
+      const savedGrips = kit?.gear.filter((k) => k === 'grips' || k === 'handles') ?? []
+      const grips = savedGrips.length ? savedGrips : named?.handles === 'yes' ? ['handles'] : []
+      if (!grips.length) return no('Do you have compatible handles or factory grips? Confirm them in Profile first.')
       if (ready?.suggestion === 'light') return no('Your check-in calls for light activity. Skip resisted work today.')
-      const draft = generateSession(temporary,{id:today+'.tube',focus:'full',minutes:action.minutes})
-      return workout(draft, `Single ${action.pounds} lb tube · no anchor`)
+      // One tube, no anchor, for today only: Profile is not changed.
+      const temporary = { ...input, profile: { ...input.profile, training: { ...(kit ?? { gymDays: [] }), modes: ['tube'] as ('tube')[], ratings: [action.pounds], selected: action.pounds, gear: grips } } }
+      const draft = generateSession(temporary, { id: today + '.tube', focus: 'full', minutes: action.minutes })
+      const unsaved = !kit?.ratings.includes(action.pounds)
+      const note = owned ? undefined : unsaved
+        ? `Uses the ${action.pounds} lb tube you mentioned. It isn’t saved in Profile; this session is for today only.`
+        : `Uses your ${action.pounds} lb tube for today only. Your selected tube in Profile is unchanged.`
+      const result = workout(draft, `Single ${action.pounds} lb tube · no anchor`, owned ? c : constraintsFor(temporary, today), note)
+      if ('rejected' in result || !unsaved) return result
+      return { ...result, saveTube: { pounds: action.pounds, handles: !savedGrips.length && named?.handles === 'yes' } }
     }
     case 'generate_workout':
       return workout(generateSession(input, { id: `${today}.coach`, focus: action.focus, minutes: action.minutes, constraints: c }), `${FOCUS_TITLES[action.focus]} workout`)
@@ -133,13 +164,21 @@ export function propose(action: AiAction, d: Data, today: string): ProposalResul
       let note: string | undefined
       if (action.pounds) {
         modes = [...new Set([...(modes ?? []), 'tube' as Mode])]
-        if (!kit?.gear.some((g) => g === 'grips' || g === 'handles')) return no('Do you have compatible handles or factory grips for that tube? Confirm them in Profile first, then ask again.')
+        const named = stated.tube?.pounds === action.pounds ? stated.tube : undefined
+        const saved = !!kit?.ratings.includes(action.pounds)
+        // A rating the model supplied without the user naming it is never treated as available.
+        if (!saved && !named) return no('That tube isn’t saved in Profile. Tell me its rating yourself, or add it in Profile.')
+        if (named?.handles === 'no') return no('Which manufacturer-approved grip is available? A tube is never used without one.')
+        if (!kit?.gear.some((g) => g === 'grips' || g === 'handles') && named?.handles !== 'yes') return no('Do you have compatible handles or factory grips for that tube? Confirm them in Profile first, then ask again.')
         if (profile.goal === 'bodyweight') return no('Your bodyweight-only goal excludes tubes. Change your goal to include resisted work first.')
-        if (!kit.ratings.includes(action.pounds)) note = `Uses the ${action.pounds} lb tube you mentioned. It isn’t saved in Profile.`
+        if (!saved) note = `Uses the ${action.pounds} lb tube you mentioned. It isn’t saved in Profile; this session is for today only.`
       }
       if (modes) {
         profile = withModes(profile, modes)
-        if (action.pounds) profile.training = { ...profile.training!, ratings: [action.pounds], selected: action.pounds }
+        if (action.pounds) {
+          const grips = profile.training!.gear.some((g) => g === 'grips' || g === 'handles') ? profile.training!.gear : [...profile.training!.gear, 'handles']
+          profile.training = { ...profile.training!, ratings: [action.pounds], selected: action.pounds, gear: grips }
+        }
       } else if (action.venue) profile.location = action.venue
       if (modes && action.venue) profile.location = action.venue === 'gym' ? 'gym' : 'home'
       const temp = { ...input, profile }
@@ -321,8 +360,8 @@ function workoutProposal(session: PlannedSession, title: string, limits: Constra
  * Every step is checked against the same limits as the original: equipment, injuries,
  * avoided exercises and today's check-in. One failing edit rejects the whole result.
  */
-export function refineWorkout(action: AiAction, edits: WorkoutEdit[], d: Data, today: string): ProposalResult {
-  const base = propose(action, d, today)
+export function refineWorkout(action: AiAction, edits: WorkoutEdit[], d: Data, today: string, stated: StatedEquipment = {}): ProposalResult {
+  const base = propose(action, d, today, stated)
   if (!edits.length || 'rejected' in base) return base
   if (!base.session || !base.limits) return no('This suggestion can’t be edited.')
   const input = trainingInput(d, today)!
@@ -351,7 +390,7 @@ export function refineWorkout(action: AiAction, edits: WorkoutEdit[], d: Data, t
   }
   const kept = base.warnings.filter((w) => !base.session!.notes.includes(w))
   const result = workoutProposal(session, base.title, limits, kept, today)
-  return { ...result, title: `${base.title} (edited)` }
+  return { ...result, title: `${base.title} (edited)`, ...(base.saveTube && { saveTube: base.saveTube }) }
 }
 
 /** Replacement choices for one exercise in a proposed workout, already checked against its limits. */
@@ -369,8 +408,8 @@ export function decide(d: Data, conversationId: string, messageId: string, index
   const item = message?.proposals?.[index]
   if (!message || !item || item.decision) return { patch: {}, error: 'That suggestion is no longer available.' }
   // The pinned preview is of the original suggestion; edits are re-applied on top of it.
-  if (decision === 'accepted' && item.preview && previewKey(propose(item.action, d, today)) !== item.preview) return {patch:{},error:'Your data changed. Ask for a fresh preview.'}
-  const result = decision === 'accepted' ? refineWorkout(item.action, edits, d, today) : propose(item.action, d, today)
+  if (decision === 'accepted' && item.preview && previewKey(propose(item.action, d, today, item.stated)) !== item.preview) return {patch:{},error:'Your data changed. Ask for a fresh preview.'}
+  const result = decision === 'accepted' ? refineWorkout(item.action, edits, d, today, item.stated) : propose(item.action, d, today, item.stated)
   if (decision === 'accepted') {
     if (message.date !== today) return { patch: {}, error: 'That suggestion is out of date. Ask again.' }
     if ('rejected' in result) return { patch: {}, error: result.rejected }

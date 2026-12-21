@@ -16,6 +16,7 @@ try {
   const { askCoach } = await load('src/services/ai')
   const { buildContext } = await load('src/services/coachContext')
   const { propose } = await load('src/services/coachActions')
+  const { statedEquipment } = await load('src/coach/statedEquipment')
   const { planReply } = await load('src/coach/planner')
   const { parseRequest } = await load('supabase/functions/_shared/protocol')
 
@@ -71,7 +72,8 @@ try {
       if (e.text && !offline.text.includes(e.text)) det.push('text')
       if (e.owner === 'existing' && planReply(row.message, stateOf(d), turns)) det.push('planner should defer')
       if (first && 'valid' in e) {
-        const r = propose(first, d, today)
+        // As in the app: only the user's own words can make unsaved equipment available.
+        const r = propose(first, d, today, statedEquipment(row.message))
         if (!!r.rejected === e.valid) det.push(e.valid ? 'rejected: ' + r.rejected : 'should be rejected')
         if (e.warning && !(r.warnings ?? []).join(' ').includes(e.warning)) det.push('warning')
       }
