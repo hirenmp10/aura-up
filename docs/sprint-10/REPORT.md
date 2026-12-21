@@ -17,7 +17,7 @@ Branch `claude/sprint-10-google-auth` (from Sprint 09 e0af144). Nothing merged o
 
 ## Local verification on 21 December 2026
 
-- The handoff commit passed all 857 tests. Two new deployment checks bring the total to 859 across 58 files. Both TypeScript projects and actionlint passed.
+- The handoff commit passed all 857 tests. Two origin checks and separate deployment marker cases bring the total to 874 across 58 files. Both TypeScript projects and actionlint passed.
 - Local workerd passed 28/28 checks. The full Chromium Pixel 7 emulation passed 27/27, including re-entry, multi-device logout, local logout, account switching and CSP. Google and AI used test doubles. This does not establish real Google sign-in, Safari support or live inference.
 - Coach evaluation passed 528/528 cases. All 40 held-out cases passed both deterministic and simulated runs. A 24-user, 10-week simulation generated 720 sessions with zero invalid sessions.
 
@@ -36,3 +36,9 @@ Branch `claude/sprint-10-google-auth` (from Sprint 09 e0af144). Nothing merged o
 5. Require separate approval to publish. Check an invited and uninvited account, preview URLs and logout. Use a synthetic question with consent, then match the reply reference in AI Gateway before claiming live verification. No paid requests.
 
 Remote CI, the hosted rehearsal, actual Pages settings and live sign-in and AI results must be tracked separately from these local results.
+
+## Private rehearsal
+
+[Run 50868127065](https://github.com/hirenmp10/aura-up/actions/runs/50868127065) used the b5c9e8d tree. Build and runtime preflight passed. The private job confirmed two invited identities, one owner and read access to Pages, D1 and AI Gateway. It stopped at the missing hosted variable GOOGLE_CLIENT_ID. There was no existing Pages project or Coach database. No resource was created and the proposed hostname remains unconfirmed. The next commit only changes tests and this report.
+
+[Setup run 50868006427](https://github.com/hirenmp10/aura-up/actions/runs/50868006427) passed on Linux. One Windows test exceeded five seconds for seven separate Bash invocations. Each marker now gets an independent test with its own timeout. The integration workflow remains manual.
