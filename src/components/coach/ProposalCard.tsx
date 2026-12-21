@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { exerciseById } from '../../data/exercises'
 import { todayKey } from '../../lib/date'
-import { decide, propose, refineWorkout, replacementsFor, type Proposal, type WorkoutEdit } from '../../services/coachActions'
+import { decide, propose, refineWorkout, replacementsFor, saveNamedTube, type Proposal, type WorkoutEdit } from '../../services/coachActions'
 import type { ChatMessage } from '../../store/coach'
 import { uid, useStore } from '../../store/useStore'
 import { Button } from '../ui'
@@ -26,11 +26,25 @@ export function ProposalCard({ conversationId, message, index }: { conversationI
 
   if (item.decision) {
     const record = [...state.coach.history].reverse().find((h) => h.type === item.action.type)
-    return <p className={`${box} text-xs text-fog`}>{item.decision === 'accepted' ? '✓ Confirmed' : 'Declined'}{record ? `: ${record.title}` : ''}</p>
+    // The tube the user named, if the suggestion used it and it still isn't in Profile.
+    const named = item.stated?.tube
+    const pounds = 'pounds' in item.action ? item.action.pounds : undefined
+    const offer = named && named.pounds === pounds && !state.profile?.training?.ratings.includes(named.pounds) ? named : undefined
+    return (
+      <div className={`${box} text-xs text-fog`}>
+        <p>{item.decision === 'accepted' ? '✓ Confirmed' : 'Declined'}{record ? `: ${record.title}` : ''}</p>
+        {offer && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span>The {offer.pounds} lb tube isn’t in your Profile.</span>
+            <Button variant="ghost" className={small} onClick={() => useStore.getState().update((d) => saveNamedTube(d, offer.pounds, offer.handles === 'yes'))}>Save {offer.pounds} lb tube to Profile</Button>
+          </div>
+        )}
+      </div>
+    )
   }
   if (message.date !== today) return <p className={`${box} text-xs text-fog`}>This suggestion has expired. Ask again for a fresh one.</p>
 
-  const result = refineWorkout(item.action, edits, state, today)
+  const result = refineWorkout(item.action, edits, state, today, item.stated)
   const choose = (decision: 'accepted' | 'rejected', start = false) => {
     const outcome = decide(useStore.getState(), conversationId, message.id, index, decision, today, uid, decision === 'accepted' ? edits : [])
     setError(outcome.error ?? '')
@@ -44,7 +58,7 @@ export function ProposalCard({ conversationId, message, index }: { conversationI
   }
   /** Tries an edit first: one that fails its checks is reported and not kept. */
   const edit = (next: WorkoutEdit) => {
-    const tried = refineWorkout(item.action, [...edits, next], useStore.getState(), today)
+    const tried = refineWorkout(item.action, [...edits, next], useStore.getState(), today, item.stated)
     if ('rejected' in tried) { setError(tried.rejected); return }
     setError('')
     setSwapping(null)
@@ -53,7 +67,7 @@ export function ProposalCard({ conversationId, message, index }: { conversationI
 
   if ('rejected' in result) {
     // An edit that stopped fitting (for example after a check-in) is undone rather than hiding the card.
-    const base = propose(item.action, state, today)
+    const base = propose(item.action, state, today, item.stated)
     return (
       <div className={box} data-testid="proposal">
         <p className="text-fog">Can’t do that: {result.rejected}</p>
@@ -77,6 +91,7 @@ export function ProposalCard({ conversationId, message, index }: { conversationI
         </>
       )}
       {result.warnings.map((w) => <p key={w} className="mt-1 text-xs text-ember">{w}</p>)}
+      {result.saveTube && <p className="mt-1 text-xs text-fog">After you decide, you can save the {result.saveTube.pounds} lb tube to Profile separately.</p>}
       {result.session && (
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Change this workout">
           <Button variant="ghost" className={small} onClick={() => edit({ kind: 'easier' })}>Easier</Button>

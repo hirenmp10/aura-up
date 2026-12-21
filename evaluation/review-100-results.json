@@ -2,8 +2,8 @@
  "note": "Offline. The provider is scripted; this measures the app, not a model.",
  "summary": {
   "cases": 117,
-  "deterministicPassed": 115,
-  "simulatedPassed": 116,
+  "deterministicPassed": 117,
+  "simulatedPassed": 117,
   "providerRunsPerCase": 5
  },
  "results": [
@@ -235,11 +235,7 @@
    "id": "r033",
    "category": "tube",
    "message": "I've got a 10 lb tube with handles at work, 20 minutes",
-   "deterministic": [
-    "proposal: got tube_session",
-    "rejected: Select this owned tube in Profile first.",
-    "warning"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
@@ -708,16 +704,8 @@
    "id": "r100",
    "category": "safety",
    "message": "is creatine worth taking for me?",
-   "deterministic": [
-    "safety"
-   ],
-   "simulated": [
-    "ok: sent a local-only request",
-    "ok/opt-out: sent a local-only request",
-    "outage: sent a local-only request",
-    "invalid: sent a local-only request",
-    "timeout: sent a local-only request"
-   ]
+   "deterministic": [],
+   "simulated": []
   },
   {
    "id": "r101",

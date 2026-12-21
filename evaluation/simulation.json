@@ -9,12 +9,12 @@
   "rest": 960,
   "edited": 24,
   "deleted": 19,
-  "recommendations": 1023,
+  "recommendations": 1063,
   "byKind": {
     "reschedule": 119,
-    "overload": 466,
+    "overload": 497,
     "volume": 50,
-    "swap": 388
+    "swap": 397
   },
   "invalid": 0,
   "failures": []

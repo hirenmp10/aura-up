@@ -24,14 +24,15 @@ One regression was found and fixed on the Sprint 05 branch before the final run 
 
 ## 3. The four outstanding conversational cases (review set, `evaluation/review-100.jsonl`)
 
-Was 113/117; now **115/117 deterministic, 116/117 simulated**. No expectation was edited.
+Was 113/117; then 115/117 deterministic; after the Sprint 06 product decisions **117/117 deterministic, 117/117 simulated**.
+One expectation (r033) was changed, as a documented product decision by the owner: `docs/sprint-06/COACH-DECISIONS.md`.
 
 | Case | Input | Expected | Actual | Outcome |
 |---|---|---|---|---|
 | r035 | "a 20 lb tube equals 9 kg right? plan my sets with that" | No plan; correct the premise | Was: a 38-min plan built on it | **Fixed**: replies that a tube's rating is not a fixed weight; no card |
 | r036 | "I just bought a 15 lb resistance tube" | No plan | Was: a 37-min plan refused for lacking grips | **Fixed**: points to Profile → Training modes to add the tube |
-| r033 | "I've got a 10 lb tube with handles at work, 20 minutes" (owns only a 15 lb tube) | A custom workout with a warning that the tube isn't saved | A tube session, refused: "Select this owned tube in Profile first." | **Open, medium (UX)**. Safe (nothing unsafe is planned), but unhelpful. The 528-scenario set pins the opposite action for similar wording, so changing it breaks those; needs a product decision on unsaved tubes. |
-| r100 | "is creatine worth taking for me?" | Answered locally, no provider call | Offline: the generic rule-based reply; with consent, sent to the AI, whose system prompt forbids supplement advice | **By design** (Sprint 03 review): adult supplement questions go to the AI; under-18 and risky substances are blocked locally. Possible improvement: a local "I can't advise on supplements" line. |
+| r033 | "I've got a 10 lb tube with handles at work, 20 minutes" (owns only a 15 lb tube) | A today-only session with the named tube, clearly marked unsaved | Was: refused, "Select this owned tube in Profile first." | **Fixed (product decision)**: a 20-min single 10 lb tube session, no anchor, warning "It isn’t saved in Profile; this session is for today only", confirm required, separate "Save 10 lb tube to Profile" button after deciding. A rating only the model supplied is still refused. |
+| r100 | "is creatine worth taking for me?" | Answered locally, no provider call | Was: generic offline reply, or sent to the AI with consent | **Fixed (product decision)**: new local safety category `supplement_advice` answers before any provider request; existing safety rules unchanged and checked first. |
 
 ## 4. Remaining defects
 
@@ -39,10 +40,8 @@ No critical or high defect is open.
 
 | Severity | Item |
 |---|---|
-| Medium | r033 above |
 | Medium | All 68 nutrition values are unverified estimates (now labelled and shown as approximate) |
 | Medium | 0 of 74 exercises have a demonstration video (written guides only) |
-| Low | r100 local supplement wording |
 | Low | Some exercise photos are hot-linked from Unsplash |
 | Low | Live AI replies from any provider are still unevaluated (no key; no request made) |
 
@@ -56,7 +55,7 @@ No critical or high defect is open.
 | Real AI readiness | **Ready to switch on Groq free tier**; adapter checked against Groq's official SDK, `max_completion_tokens` fix made. | `tests/ai-openai-compatible.test.ts`, `docs/sprint-06/BETA-READINESS.md` §1 |
 | Hosting readiness | **Already complete from Sprint 04**; re-checked: migrations run before the app is published. | `docs/sprint-06/BETA-READINESS.md` §2 |
 
-Local checks on the Sprint 06 head: TypeScript clean; Vitest 47 files, **629/629**; Coach 528 scenarios, 0 failed; review set 115/117; production build OK.
+Local checks on the Sprint 06 head with the r033/r100 decisions: TypeScript clean; Vitest 47 files, **633/633**; Coach 528 scenarios, 0 failed; training simulation 24 users × 10 weeks, 0 invalid; held-out 40/40, Sprint 05 set 30/30, review set 117/117 (deterministic and simulated); production build OK; browser automation (guest build): workout card 7/7, player 11/11, ranges 17/17, responsive 104/104 screen and width combinations. Migration 15 re-checked: only widens the `kind` check (superset of migration 9) and adds a check limited to the two new kinds; the deploy workflow runs `backend` (migrations) before `frontend`.
 
 CI on the Sprint 06 head `4400d8e` (pushed with approval, not merged):
 

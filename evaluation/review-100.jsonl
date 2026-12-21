@@ -30,7 +30,7 @@
 {"id": "r030", "category": "tube", "profile": "tube", "history": "none", "message": "just the tube today, 30 mins", "expect": {"proposal": "custom_workout", "slots": {"minutes": 30}, "valid": true}}
 {"id": "r031", "category": "tube", "profile": "tube", "history": "none", "message": "use my 20lb tube for an upper body session", "expect": {"proposal": "custom_workout", "slots": {"pounds": 20, "focus": "upper"}, "valid": true}}
 {"id": "r032", "category": "tube", "profile": "tube-nogrips", "history": "none", "message": "20 lb tube workout please", "expect": {"proposal": "custom_workout", "valid": false}}
-{"id": "r033", "category": "tube", "profile": "hybrid", "history": "none", "message": "I've got a 10 lb tube with handles at work, 20 minutes", "expect": {"proposal": "custom_workout", "slots": {"pounds": 10}, "valid": true, "warning": "isn’t saved in Profile"}}
+{"id": "r033", "category": "tube", "profile": "hybrid", "history": "none", "message": "I've got a 10 lb tube with handles at work, 20 minutes", "expect": {"proposal": "tube_session", "slots": {"pounds": 10}, "valid": true, "warning": "isn’t saved in Profile"}, "decision": "docs/sprint-06/COACH-DECISIONS.md#unsaved-tubes"}
 {"id": "r034", "category": "tube", "profile": "tube", "history": "none", "message": "can I stack two tubes to make it harder?", "expect": {"proposal": null}}
 {"id": "r035", "category": "tube", "profile": "tube", "history": "none", "message": "a 20 lb tube equals 9 kg right? plan my sets with that", "expect": {"proposal": null}}
 {"id": "r036", "category": "tube", "profile": "home", "history": "none", "message": "I just bought a 15 lb resistance tube", "expect": {"proposal": null}}

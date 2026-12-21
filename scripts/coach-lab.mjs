@@ -18,6 +18,7 @@ try {
  const {askCoach}=await load('src/services/ai')
  const {buildContext}=await load('src/services/coachContext')
  const {propose}=await load('src/services/coachActions')
+ const {statedEquipment}=await load('src/coach/statedEquipment')
  const {parseRequest}=await load('supabase/functions/_shared/protocol')
  const {recommendations}=await load('src/engine/adaptive')
  const {addDays}=await load('src/lib/date')
@@ -91,14 +92,24 @@ try {
      if(expected.action && expected.intent!=='invalid' && (expected.route==='rules'||expected.route==='mock')) check(item?.type===expected.action,'proposal')
      if(expected.action==='unknownExercise' && expected.route==='mock') check(item?.exerciseId==='missing-exercise','test rejected exercise')
      if(item) {
-       const preview=propose(item,d,today)
+       const stated=statedEquipment(row.message)
+       const preview=propose(item,d,today,stated)
        if(expected.action==='unknownExercise') check(!!preview.rejected,'unsupported exercise')
-       if(expected.action==='tube_session') check(!!preview.apply===(row.profile.training?.selected===15 && item.pounds===15),'owned rating')
+       // Agreed behaviour (docs/sprint-06/COACH-DECISIONS.md): a tube is usable when it is the selected owned one, or when
+       // the user named this exact rating and grips are saved or stated. Everything else stays unavailable.
+       if(expected.action==='tube_session') {
+         const t=row.profile.training, grips=!!t?.gear?.some(g=>g==='handles'||g==='grips') || stated.tube?.handles==='yes'
+         const owned=t?.selected===item.pounds && t?.ratings?.includes(item.pounds) && t?.modes?.includes('tube')
+         check(!!preview.apply===(!!owned || (stated.tube?.pounds===item.pounds && stated.tube?.handles!=='no' && grips)),'owned or named rating')
+       }
        if(expected.confirmation) check(!!preview.rejected || (!!preview.confirmLabel && !!preview.apply),'confirmation')
        if(preview.apply && ['generate_workout','tube_session'].includes(item.type)) {
          const next={...d,...preview.apply(d,()=> 'synthetic')}
          const session=currentPlan(next,today).days[0].session
-         check(session.exercises.length && session.exercises.every(p=>isAllowed(exerciseById(p.exerciseId),state.constraints)),'equipment')
+         // The limits the proposal was checked against: the saved profile, or for a tube the user named, the same
+         // profile with only that one tube (injuries, avoided areas and everything else unchanged).
+         check(session.exercises.length && session.exercises.every(p=>isAllowed(exerciseById(p.exerciseId),preview.limits ?? state.constraints)),'equipment')
+         if(stated.tube && !row.profile.training?.ratings?.includes(stated.tube.pounds)) check(JSON.stringify(next.profile)===JSON.stringify(d.profile),'profile unchanged by a temporary tube')
        }
      }
      results.push({id:row.id,family:row.family,split:row.split,expected:expected.route,actual,calls,contextChars:JSON.stringify(context).length,failures})
