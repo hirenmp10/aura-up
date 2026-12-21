@@ -47,3 +47,21 @@ describe('combined 30-day plan', () => {
     expect(parseProgramKey(programKey(COMBO_ID, 'advanced', 12))).toEqual({ id: COMBO_ID, level: 'advanced', day: 12 })
   })
 })
+
+describe('meal photo matching', () => {
+  it('gives the foods of a typical bowl photo numbers from the food table', async () => {
+    const { photoLines, matchFood } = await import('../src/nutrition/photo')
+    const lines = photoLines([
+      { name: 'grilled chicken', grams: 100, confidence: 'high' }, { name: 'avocado', grams: 50, confidence: 'high' },
+      { name: 'mixed greens', grams: 40, confidence: 'medium' }, { name: 'cooked quinoa', grams: 80, confidence: 'medium' },
+      { name: 'carrots', grams: 30, confidence: 'medium' },
+    ])
+    expect(lines.map((l) => l.food?.id)).toEqual(['chicken-breast', 'avocado', 'lettuce', 'quinoa', 'carrot'])
+    expect(lines.every((l) => (l.nutrients?.kcal ?? 0) > 0)).toBe(true)
+    expect(Math.round(lines[1].nutrients!.kcal)).toBe(80) // 50 g avocado at 160 kcal per 100 g
+    expect(matchFood('beets')?.id).toBe('beetroot')
+    expect(matchFood('chicken')?.id).toBe('chicken-breast')
+    expect(matchFood('butter chicken')?.id).toBe('chicken-curry')
+    expect(matchFood('a rock')).toBeNull()
+  })
+})

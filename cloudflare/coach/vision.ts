@@ -54,8 +54,9 @@ const SCHEMA = (task: VisionTask) => ({
 
 export const VISION_PROMPTS: Record<VisionTask, string> = {
   meal: 'You identify foods in a photo of a meal for a calorie tracker. List each distinct food or dish you can see '
-    + '(for example "rice", "dal", "chapati", "egg", "banana") with your best guess of its weight in grams on the plate. '
-    + 'Use short common names, English or common Indian names. Do not give calories or nutrients. If the photo shows no food, '
+    + '(for example "rice", "dal", "chapati", "egg", "grilled chicken", "avocado", "quinoa", "broccoli") with your best guess of its '
+    + 'weight in grams on the plate. Name the parts of a mixed plate or salad separately (for example "lettuce", "tomato", "carrot") '
+    + 'rather than one dish name. Use short common names, English or common Indian names. Do not give calories or nutrients. If the photo shows no food, '
     + 'return an empty list. Answer only with JSON: {"items":[{"name":"...","grams":120,"confidence":"low|medium|high"}]}.',
   pantry: 'You list cooking ingredients visible in a photo of a kitchen, fridge or shopping. Name each ingredient once with a '
     + 'short common name (for example "eggs", "onion", "tomato", "rice", "paneer", "spinach"). Ignore brands, packaging text and '

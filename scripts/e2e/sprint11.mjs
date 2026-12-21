@@ -61,6 +61,8 @@ try {
   check('timed mode starts with a get-ready countdown', (await page.getByTestId('guided-step').textContent()) === 'Get ready')
   await page.screenshot({ path: `${OUT}/2-ready.png`, fullPage: true })
   await page.getByRole('button', { name: 'Skip' }).click()
+  // The step label updates on the next render; wait for it rather than reading it straight away.
+  await page.getByTestId('guided-step').filter({ hasText: /Set 1 of/ }).waitFor({ timeout: 5000 }).catch(() => {})
   check('a rep set waits for Done', /Set 1 of/.test(await page.getByTestId('guided-step').textContent()) && await page.getByTestId('guided-reps').count() === 1)
   await page.screenshot({ path: `${OUT}/3-work.png`, fullPage: true })
   await page.getByRole('button', { name: 'Done' }).click()
@@ -118,6 +120,7 @@ try {
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   const total = await page.getByTestId('photo-total').textContent()
   check('the total is an estimate from the food table', /≈ \d+ kcal/.test(total) && /estimate/.test(total), total.slice(0, 30))
+  check('the calorie and macro summary sits under the photo', /kcal/.test(await page.getByTestId('photo-summary').textContent()) && /Protein/.test(await page.getByTestId('photo-summary').textContent()))
   await page.screenshot({ path: `${OUT}/7-photo-meal.png`, fullPage: true })
   await page.getByRole('button', { name: /^Log 2 items to/ }).click()
   check('logging adds the items to the day', await page.getByText('Rice, cooked').count() > 0)
