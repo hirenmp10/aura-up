@@ -16,6 +16,8 @@ export interface ChatMessage {
   model?: string
   /** the gateway declared this answer came from a stand-in, not an AI provider */
   simulated?: boolean
+  /** the provider's own reference for this answer (the AI Gateway log ID), for checking it against Cloudflare's log */
+  ref?: string
   /** why this isn't an AI answer, when one was expected */
   notice?: string
   /** buttons from the rule-based coach; only offered on the day they were made */

@@ -9,11 +9,16 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { watchGlobalErrors } from './services/errorReport'
+import { watchInstallPrompt } from './services/install'
+import { openCloudOwner } from './services/cloudflareGateway'
 import { followOtherTabs } from './services/owner'
 import './index.css'
 
+// On the friends-only site, open the signed-in account's own data before anything renders.
+openCloudOwner()
 followOtherTabs()
 watchGlobalErrors()
+watchInstallPrompt()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

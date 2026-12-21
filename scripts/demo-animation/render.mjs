@@ -7,9 +7,10 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
-import { checkExercise, EXERCISES } from './exercises.mjs'
+import { checkCaptions, checkExercise, EXERCISES } from './exercises.mjs'
 import { REVIEW_CHECKS } from '../media-lib.mjs'
 
 const OUT = process.env.OUT_DIR ?? 'demo-prototypes'
@@ -61,11 +62,12 @@ const sheet = []
 try {
   for (const id of ids) {
     const check = checkExercise(id)
+    const captions = checkCaptions(id)
     const html = join(OUT, `${id}.html`)
     writeFileSync(html, page(id))
     // Stills: start and the hardest position, for the reviewer's side-by-side check.
     const still = await browser.newPage({ viewport: { width: W, height: H } })
-    await still.goto(`file://${process.cwd()}/${html}#still`)
+    await still.goto(`${pathToFileURL(resolve(html)).href}#still`)
     await still.waitForFunction(() => window.ready)
     const hardest = EXERCISES[id].keyframes[2].at
     for (const [name, t] of [['start', 0], ['hardest', hardest]]) {
@@ -89,8 +91,8 @@ try {
     if (enc.status !== 0) throw new Error(`ffmpeg failed for ${id}: ${enc.stderr || enc.error}`)
     rmSync(html)
     const sha256 = createHash('sha256').update(readFileSync(clip)).digest('hex')
-    sheet.push({ id, name: EXERCISES[id].name, clip, sha256, geometry: check })
-    console.log(`${check.problems.length ? 'CHECK' : 'ok   '} ${id} · ${clip} · geometry problems: ${check.problems.length}`)
+    sheet.push({ id, name: EXERCISES[id].name, clip, sha256, geometry: check, captions })
+    console.log(`${check.problems.length || captions.length ? 'CHECK' : 'ok   '} ${id} · ${clip} · geometry problems: ${check.problems.length} · caption mismatches: ${captions.length}`)
   }
 } finally {
   await browser.close()
@@ -101,11 +103,12 @@ writeFileSync(join(OUT, 'REVIEW-SHEET.md'), [
   '# Demonstration prototypes — review sheet',
   '',
   'Original side-view animations generated from keyframes (scripts/demo-animation). **Not reviewed. Not published.**',
-  'Automated geometry checks catch impossible poses only; technique accuracy needs a qualified reviewer.',
+  'Automated checks catch impossible poses and captions the drawing does not show; technique accuracy needs a qualified reviewer.',
   '',
   ...sheet.flatMap((s) => [
     `## ${s.name} (\`${s.id}\`)`, '', `Clip: \`${s.clip}\` · SHA-256 \`${s.sha256}\``, '',
     `Geometry: ${s.geometry.problems.length ? s.geometry.problems.join('; ') : 'no problems found'}`, '',
+    `Captions: ${s.captions.length ? s.captions.join('; ') : 'each caption matches the drawn pose at its keyframe (measured, not reviewed)'}`, '',
     ...Object.entries(s.geometry.extremes).map(([k, v]) => `- ${k}: ${v.min} to ${v.max}`), '',
     '| Check (answer pass or fail) | Result | Note |', '|---|---|---|', ...Object.values(REVIEW_CHECKS).map((c) => `| ${c} | | |`), '',
   ]),

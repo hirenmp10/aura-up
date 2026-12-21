@@ -3,6 +3,7 @@ import { ArrowRight, Flame, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Rings } from '../components/Rings'
+import { BackupReminder } from '../components/GuestData'
 import { AtAGlance } from '../components/home/AtAGlance'
 import { QuickActions } from '../components/home/QuickActions'
 import { weekStreak } from '../engine/gamify'
@@ -49,6 +50,7 @@ export default function Home() {
         </Link>
       </header>
       <DemoBanner />
+      <BackupReminder />
       <QuickActions t={t} />
 
       <div className="grid gap-4 lg:grid-cols-12">

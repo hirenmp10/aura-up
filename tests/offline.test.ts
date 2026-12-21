@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const ORIGIN = 'https://app.test'
 const source = readFileSync(new URL('../src/sw.js', import.meta.url), 'utf8')
@@ -7,7 +7,7 @@ const source = readFileSync(new URL('../src/sw.js', import.meta.url), 'utf8')
 /** Runs the real service worker against in-memory caches and a controllable network. */
 function worker(version = 'v1', stores = new Map<string, Map<string, Response>>()) {
   const handlers: Record<string, (e: any) => void> = {}
-  const net = { online: true, requested: [] as string[] }
+  const net = { online: true, hang: false, requested: [] as string[] }
   const path = (r: string | Request) => new URL(typeof r === 'string' ? r : r.url, ORIGIN).pathname
   const open = async (name: string) => {
     const map = stores.get(name) ?? stores.set(name, new Map()).get(name)!
@@ -33,6 +33,7 @@ function worker(version = 'v1', stores = new Map<string, Map<string, Response>>(
   const fetch = async (r: Request) => {
     if (!net.online) throw new TypeError('offline')
     net.requested.push(path(r))
+    if (net.hang) return new Promise<Response>(() => {})
     return new Response(`network ${path(r)}`)
   }
   class FakeRequest {
@@ -69,6 +70,27 @@ describe('service worker', () => {
     sw.net.online = false
     expect(await sw.get('/nutrition', { mode: 'navigate' })).toBe('cached /index.html')
     expect(await sw.get('/assets/index-abc.js')).toBe('cached /assets/index-abc.js')
+  })
+
+  describe('on a connection that barely works', () => {
+    beforeEach(() => { vi.useFakeTimers() })
+    afterEach(() => { vi.useRealTimers() })
+
+    it('shows the cached app after a few seconds instead of waiting for the network', async () => {
+      sw.net.hang = true
+      let body: string | null | undefined
+      sw.get('/workout', { mode: 'navigate' }).then((b) => { body = b })
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(body).toBeUndefined()
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(body).toBe('cached /index.html')
+    })
+
+    it('still prefers the live page when it arrives in time', async () => {
+      const page = sw.get('/workout', { mode: 'navigate' })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(await page).toBe('network /workout')
+    })
   })
 
   it('never touches database, auth or AI traffic', async () => {

@@ -4,6 +4,9 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { AccountCard } from '../components/Account'
 import { DataPrivacy } from '../components/DataPrivacy'
+import { FriendsAccount } from '../components/FriendsAccount'
+import { CLOUDFLARE } from '../services/cloudflareGateway'
+import { GuestData } from '../components/GuestData'
 import { ReminderSettings } from '../components/Reminders'
 import { ExperienceFields, GoalFields, PersonalFields, PreferenceFields } from '../components/ProfileFields'
 import { Button, Card, DemoBanner, Field, NumberInput, PageHeader, SectionTitle, Sheet } from '../components/ui'
@@ -77,7 +80,8 @@ export default function Profile() {
 
       <ReminderSettings />
 
-      <AccountCard />
+      {CLOUDFLARE ? <FriendsAccount /> : <AccountCard />}
+      {!user && <GuestData />}
 
       <Card className="mt-4">
         <SectionTitle title="Your data" />

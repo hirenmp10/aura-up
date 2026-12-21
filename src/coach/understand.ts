@@ -93,6 +93,8 @@ const SLANG: Record<string, string> = {
   gimme: 'give me', wanna: 'want to', gonna: 'going to', im: "i'm", dont: "don't", cant: "can't", ive: "i've", u: 'you', pls: 'please',
   plz: 'please', mins: 'minutes', min: 'minutes', hr: 'hour', hrs: 'hours', tmrw: 'tomorrow', tmr: 'tomorrow', rn: 'right now',
   w: 'with', wo: 'without', thx: 'thanks', lbs: 'lb', pounds: 'lb', pound: 'lb', '2day': 'today', '2moro': 'tomorrow', abt: 'about',
+  // Common Hinglish words. Not "kal", which means both yesterday and tomorrow.
+  aaj: 'today', ghar: 'home', nahi: 'not', nahin: 'not',
 }
 
 /** Lower case, expand slang and fix one-letter typos in known words. */
@@ -145,12 +147,16 @@ export function understand(question: string): Understanding {
   const u: Understanding = { text }
   const has = (r: RegExp) => r.test(text)
 
-  const minutes = text.match(/\b(\d{1,3})\s*minutes\b/) ?? text.match(/\b(half an hour)\b/) ?? text.match(/\b(an? hour)\b/)
+  const minutes = text.match(/\b(\d{1,3})\s*minutes?\b/) ?? text.match(/\b(half an hour)\b/) ?? text.match(/\b(an? hour)\b/)
   if (minutes) u.minutes = minutes[1] === 'half an hour' ? 30 : /hour/.test(minutes[1]) ? 60 : Number(minutes[1])
   // "2 hours at the gym", "an hour and a half". Not sleep ("slept 5 hours") or a time from now ("in 2 hours").
   const hours = text.match(/\b(an hour and a half|(?:1|one) and a half hours?|1\.5 hours?|([1-3]|one|two|three) hours?)\b/)
   const aboutTime = !has(/\b(slept|sleep|sleeping|ago)\b|\bin (?:[1-9]|an?|one|two|three) hours?\b/)
   if (hours && aboutTime) u.minutes = hours[2] ? num(hours[2]) * 60 : 90
+
+  // "make it 20 instead": a bare number in a short follow-up is a session length.
+  const bare = text.match(/^(?:ok(?:ay)?,? |and |actually,? )?(?:make it|can you make it|do) (\d{1,3})(?: instead)?\W*$/)
+  if (bare && !u.minutes && +bare[1] >= 5 && +bare[1] <= 120) u.minutes = Number(bare[1])
 
   const pounds = text.match(/\b(10|15|20|25|30)\s*lb\b/)
   if (pounds) u.pounds = Number(pounds[1])
@@ -190,7 +196,7 @@ export function understand(question: string): Understanding {
   const gentle = /\b(something|keep it|go|nice and) (light|gentle|easy)\b(?! (to eat|snack|for (breakfast|lunch|dinner)))|\b(light|gentle|easy) (session|workout|day)\b/
   if (has(gentle)) u.easier = true
   if (has(/\b(harder|more intense|too easy|challenge me|push me)\b/)) u.harder = true
-  if (has(/\b(tired|exhausted|knackered|wiped|low energy|slept badly|sore)\b/)) u.tired = true
+  if (has(/\b(tired|exhausted|knackered|wiped|low energy|slept badly|sore|barely slept|didn't sleep|no sleep)\b|\bslept (only )?([1-4]|one|two|three|four) hours?\b/)) u.tired = true
   for (const [r, focus] of FOCUS_WORDS) if (r.test(text)) { u.focus = focus; break }
   // "i don't wanna do legs today", "skip upper body": train the other half instead.
   const skip = text.match(/\b(?:don't|do not|not|no|skip|skipping|without|not feeling)\b(?: want to| feel like)?(?: do(?:ing)?| train(?:ing)?)?(?: any)? (legs?|leg day|lower body|lower|upper body|upper|arms|chest|back|shoulders|core|abs|cardio)\b/)

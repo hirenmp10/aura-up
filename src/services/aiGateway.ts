@@ -1,10 +1,13 @@
 /**
- * Browser side of the AI gateway. It holds no provider key: requests go to the `coach`
- * Edge Function with the signed-in user's session. Without Supabase, or before the
- * function is deployed and configured, the app is simply offline.
+ * Browser side of the AI gateway. It holds no provider key. Two transports:
+ *  - the friends-only Cloudflare site (VITE_AI_GATEWAY=cloudflare): /api/coach on the same origin, behind
+ *    Sign in with Google and a server session (see cloudflareGateway.ts);
+ *  - otherwise the `coach` Supabase Edge Function with the signed-in user's session.
+ * Without either, or before the gateway is deployed and configured, the app is simply offline.
  */
 import { CONSENT_VERSION } from '../../supabase/functions/_shared/protocol'
 import { CoachUnavailable, type CoachProvider } from './ai'
+import { CLOUDFLARE, MESSAGES as CLOUD_MESSAGES, cloudComplete, cloudConsent, cloudStatus, cloudStop } from './cloudflareGateway'
 import { supabase } from './supabase'
 
 export type GatewayStatus = 'connected' | 'offline'
@@ -34,6 +37,7 @@ async function signedIn() {
 
 export async function gatewayStatus(): Promise<GatewayStatus> {
   try {
+    if (CLOUDFLARE) return await withTimeout(cloudStatus(), 'offline')
     if (!(await signedIn())) return 'offline'
     // A question may be waiting on this check, so a slow network counts as offline after 8 s.
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -45,15 +49,22 @@ export async function gatewayStatus(): Promise<GatewayStatus> {
   }
 }
 
+async function withTimeout<T>(p: Promise<T>, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<T>((resolve) => { timer = setTimeout(() => resolve(fallback), 8000) })
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer))
+}
+
 // PostgREST runs independently of the busy Coach function. Don't reuse the
 // aborted signal or wait for the RPC in the UI. The deadline remains a fallback.
 export function stopRequest(requestId: string): void {
+  if (CLOUDFLARE) return cloudStop(requestId)
   void Promise.resolve(supabase?.rpc('ai_cancel_own_request', { p_request: requestId })).catch(() => {})
 }
 
 export const gatewayProvider: CoachProvider = {
   async complete(request, signal) {
-    if (!supabase) throw new CoachUnavailable('No AI provider is set up.')
+    if (!supabase && !CLOUDFLARE) throw new CoachUnavailable('No AI provider is set up.')
     // Without a random id (very old browsers) Stop still works for the user, but not for the server.
     const requestId = globalThis.crypto?.randomUUID?.()
     const stop = () => requestId && stopRequest(requestId)
@@ -67,6 +78,15 @@ export const gatewayProvider: CoachProvider = {
 }
 
 async function send(request: Parameters<CoachProvider['complete']>[0], requestId: string | undefined, signal: AbortSignal) {
+  if (CLOUDFLARE) {
+    try {
+      return await cloudComplete(requestId ? { ...request, requestId } : request, signal)
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') throw e
+      const code = (e as { code?: string }).code ?? ''
+      throw new CoachUnavailable(CLOUD_MESSAGES[code] ?? MESSAGES[code] ?? 'The AI service couldn’t be reached.')
+    }
+  }
   const { data, error } = await supabase!.functions.invoke('coach', { body: requestId ? { ...request, requestId } : request, signal })
   if (!error) return data
   const body = await (error as { context?: Response }).context?.json?.().catch(() => null)
@@ -79,6 +99,7 @@ async function send(request: Parameters<CoachProvider['complete']>[0], requestId
  */
 export async function recordConsent(granted: boolean): Promise<boolean> {
   try {
+    if (CLOUDFLARE) return await cloudConsent(granted)
     if (!supabase) return true
     const user = (await supabase.auth.getSession()).data.session?.user
     if (!user) return true

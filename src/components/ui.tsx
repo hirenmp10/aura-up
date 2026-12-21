@@ -190,7 +190,8 @@ export function Photo({ src, alt, className }: { src: string; alt: string; class
   const [failed, setFailed] = useState(false)
   return (
     <div className={cx('overflow-hidden bg-raised', className)}>
-      {!failed && <img src={src} alt={alt} onError={() => setFailed(true)} className="size-full object-cover" />}
+      {/* Third-party photos: no referrer is sent, and they load only when near the screen, to save mobile data. */}
+      {!failed && <img src={src} alt={alt} referrerPolicy="no-referrer" loading="lazy" decoding="async" onError={() => setFailed(true)} className="size-full object-cover" />}
     </div>
   )
 }
