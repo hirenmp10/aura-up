@@ -61,6 +61,11 @@ concurrency:
 
 env:
   NODE_VERSION: 22.12.0
+  # Wrangler 4.176 needs Node 22.19 or later (its package.json "engines"); only the steps that run Wrangler use it.
+  WRANGLER_NODE_VERSION: 22.19.0
+  # One pinned Wrangler for every job: the version the gateway's runtime check builds with.
+  WRANGLER: wrangler@4.176.1
+  WRANGLER_SEND_METRICS: 'false'
 
 jobs:
   plan:
@@ -204,11 +209,6 @@ jobs:
           fi
       - name: Unit tests
         run: npx vitest run
-      - name: The AI gateway type-checks and runs in Cloudflare's runtime (workerd, local only)
-        if: needs.plan.outputs.target == 'private'
-        run: |
-          npx tsc -p cloudflare
-          node scripts/cloudflare/runtime-check.mjs
       - name: Build the app with the hosted public settings
         if: needs.plan.outputs.target != 'backend'
         run: |
@@ -235,6 +235,16 @@ jobs:
           big="$(find dist -type f -size +25M)"
           [ -z "$big" ] || { echo "::error::Files over 25 MiB: $big"; exit 1; }
           echo "ok  $files files, largest $(find dist -type f -printf '%s %p\n' | sort -n | tail -n1)"
+      # After the build, so the app is built and tested on NODE_VERSION; only Wrangler's check moves to a newer Node.
+      - uses: actions/setup-node@v4
+        if: needs.plan.outputs.target == 'private'
+        with:
+          node-version: ${{ env.WRANGLER_NODE_VERSION }}
+      - name: The AI gateway type-checks and runs in Cloudflare's runtime (workerd, local only)
+        if: needs.plan.outputs.target == 'private'
+        run: |
+          npx tsc -p cloudflare
+          node scripts/cloudflare/runtime-check.mjs
       - uses: actions/upload-artifact@v4
         if: needs.plan.outputs.target != 'backend'
         with:
@@ -359,7 +369,7 @@ jobs:
           sparse-checkout: scripts/hosted
       - uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.WRANGLER_NODE_VERSION }}
       # Read-only, in dry runs too: a bad token, a wrong account ID or a missing Pages permission fails here
       # instead of looking like "the project doesn't exist yet".
       - name: Check the Cloudflare token, account and Pages project (read-only)
@@ -376,7 +386,7 @@ jobs:
           if [ "$EXISTS" = true ]; then
             echo "Pages project $CLOUDFLARE_PROJECT_NAME exists."
           elif [ "$DRY_RUN" = false ]; then
-            npx --yes wrangler@4 pages project create "$CLOUDFLARE_PROJECT_NAME" --production-branch=main
+            npx --yes "$WRANGLER" pages project create "$CLOUDFLARE_PROJECT_NAME" --production-branch=main
           else
             echo "Dry run: would create Pages project $CLOUDFLARE_PROJECT_NAME."
           fi
@@ -387,7 +397,7 @@ jobs:
       - name: Upload the app
         run: |
           if [ "$DRY_RUN" = false ]; then
-            npx --yes wrangler@4 pages deploy dist --project-name="$CLOUDFLARE_PROJECT_NAME" --branch=main --commit-dirty=true
+            npx --yes "$WRANGLER" pages deploy dist --project-name="$CLOUDFLARE_PROJECT_NAME" --branch=main --commit-dirty=true
           else
             echo "Dry run: would upload $(find dist -type f | wc -l) files ($(du -sh dist | cut -f1)) to $CLOUDFLARE_PROJECT_NAME."
           fi
@@ -406,14 +416,11 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_PROJECT_NAME: ${{ vars.CLOUDFLARE_PROJECT_NAME || 'aura-up' }}
-      # One pinned Wrangler: the version the gateway's runtime check builds with.
-      WRANGLER: wrangler@4.176.1
-      WRANGLER_SEND_METRICS: 'false'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.WRANGLER_NODE_VERSION }}
       - name: Check the Cloudflare token, account and Pages project (read-only)
         id: cloudflare
         run: node scripts/hosted/cloudflare-check.mjs
