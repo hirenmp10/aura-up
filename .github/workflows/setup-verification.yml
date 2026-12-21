@@ -68,7 +68,10 @@ jobs:
           $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
           $dev = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense
           "Runner is administrator: $admin; Developer Mode: $([bool]$dev)"
-          "Docker engine OS: $(docker info --format '{{.OSType}}' 2>$null)"
+          $os = docker info --format '{{.OSType}}' 2>$null
+          "Docker engine OS: $(if ($os) { $os } else { 'not running' })"
+          # Information only: a runner without a running Docker engine must not fail the job here.
+          exit 0
 
       - name: npm ci
         run: npm ci
