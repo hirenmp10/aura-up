@@ -18,7 +18,16 @@ const TRANSIENT = /capacity|temporar|overload|timed? ?out|\b3040\b|\b3007\b/i
 
 interface Output { response?: unknown; usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } }
 
-export function workersAiProvider(ai: Ai, model: string): Provider {
+/** AI Gateway ids: letters, digits and dashes. "default" is created automatically on first use (free, logging on). */
+const GATEWAY_ID = /^[a-z0-9][a-z0-9-]{0,63}$/
+
+/**
+ * With a gateway id, the call goes through Cloudflare AI Gateway, which logs it and returns the log's id in the
+ * cf-aig-log-id response header. That id is the provider-side evidence: the owner can find the same entry, with
+ * its model and token counts, in the dashboard or through the AI Gateway logs API. Without one, there is none.
+ */
+export function workersAiProvider(ai: Ai, model: string, gatewayId?: string): Provider {
+  const gateway = gatewayId && GATEWAY_ID.test(gatewayId) ? gatewayId : null
   return {
     async complete(request, { maxOutputTokens, signal }) {
       const user = userMessage(request)
@@ -28,10 +37,21 @@ export function workersAiProvider(ai: Ai, model: string): Provider {
         response_format: { type: 'json_schema', json_schema: OUTPUT_SCHEMA },
       }
       let out: Output
+      let logId: string | null = null
       try {
-        // The binding takes no abort signal; the gateway's deadline and Stop still end the wait.
+        // The gateway's deadline and Stop end the wait; the signal is also passed on to the binding.
+        const run = gateway
+          ? ai.run(model, inputs, { gateway: { id: gateway, skipCache: true }, returnRawResponse: true, signal }).then(async (raw) => {
+              const response = raw as Response
+              logId = response.headers?.get('cf-aig-log-id') ?? response.headers?.get('cf-aig-request-id') ?? null
+              const body = await response.json().catch(() => null) as { result?: unknown; errors?: { message?: string; code?: number }[] } | null
+              if (!response.ok) throw new Error(`${body?.errors?.[0]?.message ?? 'error'} ${body?.errors?.[0]?.code ?? response.status}`)
+              // The REST-style envelope { result, success } or the model output itself.
+              return body && typeof body === 'object' && 'result' in body ? body.result : body
+            })
+          : ai.run(model, inputs)
         out = (await Promise.race([
-          ai.run(model, inputs),
+          run,
           new Promise<never>((_, reject) => {
             if (signal.aborted) reject(new Error('aborted'))
             signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true })
@@ -47,13 +67,14 @@ export function workersAiProvider(ai: Ai, model: string): Provider {
       const u = out?.usage ?? {}
       const text = typeof out?.response === 'string' ? out.response : JSON.stringify(out?.response ?? '')
       // Budget accounting only: when the model reports no usage, about 4 characters per token is assumed.
-      // The binding reports no request id or model, so the answer carries no provider evidence (absence stays visible).
       const tokens = u.total_tokens ?? ((u.prompt_tokens ?? 0) + (u.completion_tokens ?? 0) || Math.ceil((SYSTEM_PROMPT.length + user.length + text.length) / 4))
-      if (out?.response && typeof out.response === 'object') return { output: out.response, tokens }
+      // Only the AI Gateway log id counts as evidence. Workers AI reports no model name, so none is claimed.
+      const evidence = typeof logId === 'string' && /^[A-Za-z0-9-]{8,80}$/.test(logId) ? { evidence: { requestId: logId } } : {}
+      if (out?.response && typeof out.response === 'object') return { output: out.response, tokens, ...evidence }
       try {
-        return { output: JSON.parse(text), tokens }
+        return { output: JSON.parse(text), tokens, ...evidence }
       } catch {
-        return { output: null, tokens }
+        return { output: null, tokens, ...evidence }
       }
     },
   }

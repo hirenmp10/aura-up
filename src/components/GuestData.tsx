@@ -7,6 +7,7 @@ import { askToPersist, daysSinceBackup, downloadBackup, parseBackup, persistence
 import { installState, isAppleMobile, isInstalled, promptInstall } from '../services/install'
 import { useStore, type Data } from '../store/useStore'
 import { Button, Card, SectionTitle, Sheet } from './ui'
+import { CLOUDFLARE } from '../services/cloudflareGateway'
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
@@ -32,12 +33,14 @@ export function GuestData() {
   const backupLine = days === null ? 'You haven’t downloaded a backup from this browser yet.' : days === 0 ? 'Last backup: today.' : `Last backup: ${plural(days, 'day')} ago.`
   return (
     <Card className="mt-4" id="backup">
-      <SectionTitle title="Guest mode" />
-      <p className="mb-3 text-sm">Your records are saved <b>only in this browser, on this device</b>. There’s no account and nothing syncs.</p>
+      <SectionTitle title={CLOUDFLARE ? 'Your data on this device' : 'Guest mode'} />
+      <p className="mb-3 text-sm">Your records are saved <b>only in this browser, on this device</b>. {CLOUDFLARE ? 'Signing in doesn’t sync them between devices.' : 'There’s no account and nothing syncs.'}</p>
       <ul className="mb-4 list-disc space-y-1 pl-5 text-sm text-fog">
         <li>Clearing this site’s data, clearing your browsing data or storage, or using a private window <b className="text-chalk">removes your records</b>. Uninstalling the app can too.</li>
         <li>On iPhone and iPad, Safari can delete a website’s data if you haven’t used it for 7 days. Adding Aura-Up to your Home Screen avoids that.</li>
-        <li>The Coach answers with rules built into the app, on this device. Nothing is sent to an AI service.</li>
+        {CLOUDFLARE
+          ? <li>The Coach answers with rules built into the app. Open questions go to the AI Coach only if you allow it under Coach → Privacy.</li>
+          : <li>The Coach answers with rules built into the app, on this device. Nothing is sent to an AI service.</li>}
         <li>Another phone or browser starts empty. To move your records, download a backup here and restore it there.</li>
       </ul>
 

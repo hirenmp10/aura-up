@@ -31,3 +31,5 @@ live-smoke-output/
 
 # Wrangler local state for the Cloudflare gateway
 cloudflare/.wrangler/
+# Written during a deploy from the hosted settings
+cloudflare/wrangler.toml

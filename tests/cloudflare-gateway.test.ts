@@ -65,12 +65,12 @@ async function token(claims: Record<string, unknown> = {}, opts: { kid?: string;
 const GOOD = { text: 'Keep going: add one set to your squats this week.', actions: [], followUps: ['Want a lighter day?'] }
 const ASK = { version: 1, question: 'How should I progress my squats?', history: [], context: { profile: { goal: 'strength' } } }
 
-function setup(over: Record<string, unknown> = {}, ai: (model: string, inputs: Record<string, unknown>) => Promise<unknown> = async () => ({ response: GOOD, usage: { total_tokens: 900 } })) {
+function setup(over: Record<string, unknown> = {}, ai: (model: string, inputs: Record<string, unknown>, options?: Record<string, unknown>) => Promise<unknown> = async () => ({ response: GOOD, usage: { total_tokens: 900 } })) {
   const db = d1()
-  const calls = { ai: 0, inputs: [] as Record<string, unknown>[], certs: 0 }
+  const calls = { ai: 0, inputs: [] as Record<string, unknown>[], options: [] as (Record<string, unknown> | undefined)[], certs: 0 }
   const env: GatewayEnv = {
     DB: db,
-    AI: { run: async (model, inputs) => { calls.ai++; calls.inputs.push(inputs); return ai(model, inputs) } },
+    AI: { run: async (model, inputs, options) => { calls.ai++; calls.inputs.push(inputs); calls.options.push(options); return ai(model, inputs, options) } },
     AI_ENABLED: 'true', AI_PROVIDER: 'workers-ai',
     ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, BETA_EMAILS: 'friend@example.com, other@example.com',
     APP_ORIGIN: 'https://aura-up.pages.dev',
@@ -83,11 +83,13 @@ function setup(over: Record<string, unknown> = {}, ai: (model: string, inputs: R
   }) as typeof fetch
   const logs: unknown[] = []
   const call = async (path: string, init: { method?: string; body?: unknown; jwt?: string | null; headers?: Record<string, string> } = {}) => {
-    const headers: Record<string, string> = { 'content-type': 'application/json', ...init.headers }
+    const method = init.method ?? (init.body ? 'POST' : 'GET')
+    // Browsers add Origin to every request that is not GET or HEAD, same-origin ones included.
+    const headers: Record<string, string> = { 'content-type': 'application/json', ...(method !== 'GET' && { origin: 'https://aura-up.pages.dev' }), ...init.headers }
     const jwt = init.jwt === undefined ? await token() : init.jwt
     if (jwt) headers['cf-access-jwt-assertion'] = jwt
     const res = await handleRequest(new Request(`https://aura-up.pages.dev${path}`, {
-      method: init.method ?? (init.body ? 'POST' : 'GET'), headers, ...(init.body !== undefined && { body: JSON.stringify(init.body) }),
+      method, headers, ...(init.body !== undefined && { body: JSON.stringify(init.body) }),
     }), env, { fetch: fetchFn, clock: () => now, log: (e) => logs.push(e) })
     return { status: res.status, body: await res.json().catch(() => null) }
   }
@@ -126,6 +128,14 @@ describe('cloudflare gateway: who may use it', () => {
     ]
     for (const jwt of refused) expect((await t.call('/api/coach', { body: ASK, jwt })).status, String(jwt).slice(0, 30)).toBe(401)
     expect(t.calls.ai).toBe(1)
+  })
+
+  it('accepts any of several Access audience tags (production and preview apps), and only those', async () => {
+    const PREVIEW = 'b'.repeat(64)
+    const t = setup({ ACCESS_AUD: `${AUD}, ${PREVIEW}` })
+    expect((await t.call('/api/me', { jwt: await token({ aud: [PREVIEW] }) })).status).toBe(200)
+    expect((await t.call('/api/me', { jwt: await token({ aud: 'c'.repeat(64) }) })).status).toBe(401)
+    expect(readAccess({ ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: `${AUD},not-a-tag`, BETA_EMAILS: 'a@b.co' })).toBeNull()
   })
 
   it('ignores an Authorization header from the browser: only the Access header counts', async () => {
@@ -278,7 +288,7 @@ describe('cloudflare gateway: Workers AI', () => {
     expect((await t.call('/api/coach')).body).toEqual({ configured: true, provider: 'workers-ai', model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', endpoint: 'official', simulated: false })
     const res = await t.call('/api/coach', { body: ASK })
     expect(res.body).toMatchObject({ ...GOOD, meta: { provider: 'workers-ai', simulated: false, evidence: {} } })
-    expect(t.calls.inputs[0]).toMatchObject({ max_tokens: 1200, response_format: { type: 'json_schema' } })
+    expect(t.calls.inputs[0]).toMatchObject({ max_tokens: 900, response_format: { type: 'json_schema' } })
   })
 
   it('accepts the answer as a JSON string too', async () => {
@@ -320,7 +330,7 @@ describe('cloudflare gateway: Workers AI', () => {
   it('can use Groq instead, with its key only on the server', () => {
     const { config, provider } = readProvider({ DB: d1(), AI_ENABLED: 'true', AI_PROVIDER: 'groq', AI_API_KEY: 'test-not-a-key', AI_MODEL: 'openai/gpt-oss-120b' }, fetch)
     expect(provider).not.toBeNull()
-    expect(config).toMatchObject({ provider: 'groq', endpoint: { kind: 'official', host: 'api.groq.com' }, limits: { perDay: 10, maxOutputTokens: 1200 } })
+    expect(config).toMatchObject({ provider: 'groq', endpoint: { kind: 'official', host: 'api.groq.com' }, limits: { perDay: 10, maxOutputTokens: 900 } })
   })
 })
 
@@ -333,5 +343,121 @@ describe('cloudflare gateway: deployment safety', () => {
     const db = d1()
     expect(() => db.raw.exec(readFileSync('cloudflare/migrations/0001_coach.sql', 'utf8'))).not.toThrow()
     expect(db.raw.prepare('select count(*) as n from ai_settings').get()).toEqual({ n: 1 })
+  })
+})
+
+describe('cloudflare gateway: account, privacy controls and owner switch', () => {
+  const A = { email: 'friend@example.com' }
+  const B = { email: 'other@example.com' }
+
+  it('refuses a state-changing request that does not say which page sent it', async () => {
+    const t = setup()
+    for (const path of ['/api/consent', '/api/coach', '/api/me', '/api/admin/ai']) {
+      expect((await t.call(path, { method: path === '/api/me' ? 'DELETE' : 'POST', body: path === '/api/me' ? undefined : {}, headers: { origin: '' } })).status).toBe(403)
+    }
+    expect(t.calls.ai).toBe(0)
+  })
+
+  it('tells a signed-in person who they are, their consent and today\'s usage, and nobody else\'s', async () => {
+    const t = setup()
+    expect((await t.call('/api/me', { jwt: null })).status).toBe(401)
+    expect((await t.call('/api/me', { jwt: await token({ email: 'stranger@example.com' }) })).status).toBe(401)
+    await t.agree(await token(A))
+    await t.call('/api/coach', { body: ASK, jwt: await token(A) })
+    const me = (await t.call('/api/me', { jwt: await token(A) })).body
+    expect(me).toEqual({
+      email: 'friend@example.com', owner: false,
+      consent: { current: CONSENT_VERSION, latest: { version: CONSENT_VERSION, granted: true } },
+      usage: { today: 1, perDay: 10 },
+      ai: { configured: true, paused: false, provider: 'workers-ai', model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' },
+    })
+    const other = (await t.call('/api/me', { jwt: await token(B) })).body
+    expect(other).toMatchObject({ email: 'other@example.com', consent: { latest: null }, usage: { today: 0 } })
+    expect(JSON.stringify(other)).not.toContain('everyoneToday')
+  })
+
+  it('one person cannot stop or see another person\'s request', async () => {
+    const t = setup()
+    await t.agree(await token(A))
+    const id = '44444444-4444-4444-8444-444444444444'
+    // B "stops" A's request id: only B's own record is touched, so A's request still runs.
+    expect((await t.call('/api/coach', { body: { version: 1, cancel: id }, jwt: await token(B) })).body).toEqual({ cancelled: true })
+    expect((await t.call('/api/coach', { body: { ...ASK, requestId: id }, jwt: await token(A) })).status).toBe(200)
+    expect(t.calls.ai).toBe(1)
+  })
+
+  it('deletes what the server holds about one person, but this month\'s counters stay so limits still hold', async () => {
+    const t = setup({ AI_PER_DAY: '2' })
+    await t.agree(await token(A))
+    await t.agree(await token(B))
+    await t.call('/api/coach', { body: { ...ASK, requestId: '55555555-5555-4555-8555-555555555555' }, jwt: await token(A) })
+    await t.call('/api/coach', { body: ASK, jwt: await token(A) })
+    const keyA = await userKey(A.email)
+    t.db.raw.prepare("insert into ai_usage (user_key, day, requests, tokens) values (?, '2026-10-01', 3, 500)").run(keyA)
+    expect((await t.call('/api/me', { method: 'DELETE', jwt: await token(A) })).body).toEqual({ deleted: true })
+    const left = (table: string) => t.db.raw.prepare(`select count(*) as n from ${table} where user_key = ?`).get(keyA) as { n: number }
+    expect(left('ai_consent').n).toBe(0)
+    expect(left('ai_requests').n).toBe(0)
+    expect(t.db.raw.prepare('select day from ai_usage where user_key = ?').all(keyA)).toEqual([{ day: '2026-12-21' }])
+    // No consent any more, and even after agreeing again today's limit is still used up.
+    expect((await t.call('/api/coach', { body: ASK, jwt: await token(A) })).body).toEqual({ error: 'no_consent' })
+    await t.agree(await token(A))
+    expect((await t.call('/api/coach', { body: ASK, jwt: await token(A) })).body).toEqual({ error: 'quota_exceeded' })
+    // B is untouched.
+    expect((await t.call('/api/me', { jwt: await token(B) })).body).toMatchObject({ consent: { latest: { granted: true } } })
+  })
+
+  it('only an owner can pause the AI for everyone, and it takes effect on the next question', async () => {
+    const t = setup({ OWNER_EMAILS: 'boss@example.com' })
+    const boss = await token({ email: 'boss@example.com' })
+    await t.agree(await token(A))
+    expect((await t.call('/api/admin/ai', { body: { enabled: false }, jwt: await token(A) })).status).toBe(403)
+    expect((await t.call('/api/admin/ai', { body: { enabled: 'no' }, jwt: boss })).status).toBe(400)
+    expect((await t.call('/api/admin/ai', { method: 'GET', jwt: boss })).status).toBe(405)
+    expect((await t.call('/api/admin/ai', { body: { enabled: false, reason: 'Testing' }, jwt: boss })).body).toEqual({ enabled: false })
+    expect((await t.call('/api/coach', { body: ASK, jwt: await token(A) })).body).toEqual({ error: 'paused' })
+    expect((await t.call('/api/me', { jwt: boss })).body).toMatchObject({ owner: true, ai: { paused: true }, usage: { everyoneToday: 0, perDayTotal: 40 } })
+    expect((await t.call('/api/admin/ai', { body: { enabled: true }, jwt: boss })).body).toEqual({ enabled: true })
+    expect((await t.call('/api/coach', { body: ASK, jwt: await token(A) })).status).toBe(200)
+    expect(t.calls.ai).toBe(1)
+    expect(JSON.stringify(t.logs)).not.toContain('boss@')
+  })
+
+  it('cleans up old request ids and counters', async () => {
+    const t = setup()
+    const key = await userKey(A.email)
+    t.db.raw.prepare("insert into ai_usage (user_key, day, requests) values (?, '2026-09-01', 1)").run(key)
+    t.db.raw.prepare('insert into ai_requests (user_key, request_id, created_at) values (?, ?, ?)').run(key, 'old', NOW - 2 * 86_400_000)
+    await t.call('/api/me', { jwt: await token(A) })
+    expect(t.db.raw.prepare('select count(*) as n from ai_usage').get()).toEqual({ n: 0 })
+    expect(t.db.raw.prepare('select count(*) as n from ai_requests').get()).toEqual({ n: 0 })
+  })
+})
+
+describe('cloudflare gateway: Workers AI through AI Gateway', () => {
+  const raw = (body: unknown, init: ResponseInit & { headers?: Record<string, string> } = {}) => new Response(JSON.stringify(body), { status: 200, ...init })
+
+  it('passes the gateway id, skips its cache and returns the gateway log id as the only evidence', async () => {
+    const t = setup({ AI_GATEWAY_ID: 'default' }, async () => raw({ result: { response: GOOD, usage: { total_tokens: 800 } }, success: true }, { headers: { 'cf-aig-log-id': '019a7b3e-5f2c-7c41-9d3e-2b8f6a1c4e07' } }))
+    await t.agree()
+    const res = await t.call('/api/coach', { body: ASK })
+    expect(res.body).toMatchObject({ ...GOOD, meta: { provider: 'workers-ai', evidence: { requestId: '019a7b3e-5f2c-7c41-9d3e-2b8f6a1c4e07' } } })
+    expect(res.body.meta.evidence.responseModel).toBeUndefined()
+    expect(t.calls.options[0]).toMatchObject({ gateway: { id: 'default', skipCache: true }, returnRawResponse: true })
+    expect((t.db.raw.prepare('select tokens from ai_usage').get() as { tokens: number }).tokens).toBe(800)
+  })
+
+  it('treats an error from the gateway like any provider error, and a used-up allowance is not retried', async () => {
+    const t = setup({ AI_GATEWAY_ID: 'default' }, async () => raw({ errors: [{ message: 'daily free allocation', code: 4006 }], success: false }, { status: 429 }))
+    await t.agree()
+    expect((await t.call('/api/coach', { body: ASK })).body).toEqual({ error: 'provider_error' })
+    expect(t.calls.ai).toBe(1)
+  })
+
+  it('ignores a malformed gateway id and calls Workers AI directly', async () => {
+    const t = setup({ AI_GATEWAY_ID: 'Not A Gateway!' })
+    await t.agree()
+    expect((await t.call('/api/coach', { body: ASK })).body).toMatchObject({ meta: { evidence: {} } })
+    expect(t.calls.options[0]).toBeUndefined()
   })
 })

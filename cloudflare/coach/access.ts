@@ -12,19 +12,32 @@ const encoder = new TextEncoder()
 export interface AccessSettings {
   /** https://<team>.cloudflareaccess.com */
   teamDomain: string
-  /** the Access application's audience (AUD) tag */
-  audience: string
-  /** lower-cased emails allowed to use the AI */
+  /** the Access application's audience (AUD) tags; a token must carry one of them */
+  audiences: string[]
+  /** lower-cased emails allowed to use the AI (owners included) */
   allowed: Set<string>
+  /** lower-cased emails that may also pause the AI for everyone (OWNER_EMAILS) */
+  owners: Set<string>
 }
 
-/** null unless all three are set and well formed. */
+export interface Identity {
+  /** SHA-256 of the lower-cased email: the only form stored */
+  key: string
+  /** shown back to the same person only; never stored or logged */
+  email: string
+  owner: boolean
+}
+
+const emails = (v: unknown) => new Set(String(v ?? '').split(/[,;\s]+/).map((e) => e.trim().toLowerCase()).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))
+
+/** null unless the team domain, the audience tag and at least one invited email are set and well formed. */
 export function readAccess(env: Record<string, unknown>): AccessSettings | null {
   const team = String(env.ACCESS_TEAM_DOMAIN ?? '').trim().replace(/\/+$/, '')
-  const audience = String(env.ACCESS_AUD ?? '').trim()
-  const allowed = new Set(String(env.BETA_EMAILS ?? '').split(/[,\s]+/).map((e) => e.trim().toLowerCase()).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))
-  if (!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(team) || !/^[a-f0-9]{64}$/.test(audience) || allowed.size === 0) return null
-  return { teamDomain: team, audience, allowed }
+  const audiences = String(env.ACCESS_AUD ?? '').split(/[,\s]+/).map((a) => a.trim()).filter(Boolean)
+  const owners = emails(env.OWNER_EMAILS)
+  const allowed = new Set([...emails(env.BETA_EMAILS), ...owners])
+  if (!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(team) || audiences.length === 0 || !audiences.every((a) => /^[a-f0-9]{64}$/.test(a)) || allowed.size === 0) return null
+  return { teamDomain: team, audiences, allowed, owners }
 }
 
 const b64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)), (c) => c.charCodeAt(0))
@@ -63,6 +76,11 @@ export async function userKey(email: string): Promise<string> {
 
 /** The user's key for a valid, allowed token; null for anything else. Never throws on a bad token. */
 export async function verifyAccess(token: string, settings: AccessSettings, fetchFn: typeof fetch = fetch, now = Date.now()): Promise<string | null> {
+  return (await verifyIdentity(token, settings, fetchFn, now))?.key ?? null
+}
+
+/** Who a valid, allowed token belongs to; null for anything else. Never throws on a bad token. */
+export async function verifyIdentity(token: string, settings: AccessSettings, fetchFn: typeof fetch = fetch, now = Date.now()): Promise<Identity | null> {
   try {
     const parts = token.split('.')
     if (parts.length !== 3) return null
@@ -75,12 +93,12 @@ export async function verifyAccess(token: string, settings: AccessSettings, fetc
     const claims = json(parts[1]) as { iss?: string; aud?: string | string[]; exp?: number; nbf?: number; email?: string }
     const seconds = now / 1000
     if (claims.iss !== settings.teamDomain) return null
-    if (!(Array.isArray(claims.aud) ? claims.aud : [claims.aud]).includes(settings.audience)) return null
+    if (!(Array.isArray(claims.aud) ? claims.aud : [claims.aud]).some((a) => typeof a === 'string' && settings.audiences.includes(a))) return null
     if (typeof claims.exp !== 'number' || claims.exp <= seconds) return null
     if (typeof claims.nbf === 'number' && claims.nbf > seconds + 60) return null
     const email = typeof claims.email === 'string' ? claims.email.trim().toLowerCase() : ''
     if (!email || !settings.allowed.has(email)) return null
-    return await userKey(email)
+    return { key: await userKey(email), email, owner: settings.owners.has(email) }
   } catch {
     return null
   }

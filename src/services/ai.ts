@@ -35,7 +35,7 @@ export type CoachAnswer = CoachReply & {
   /** which deterministic reply the AI explained, if any; shown in diagnostics */
   planned?: string
   /** provider model and timing for AI answers; `simulated` when the server declared a stand-in provider */
-  meta?: { model?: string; ms: number; simulated?: boolean }
+  meta?: { model?: string; ms: number; simulated?: boolean; ref?: string }
 }
 
 export interface AskOptions {
@@ -216,7 +216,10 @@ export async function askCoach(question: string, state: CoachState, options: Ask
     const model = typeof (raw as { meta?: { model?: unknown } })?.meta?.model === 'string' ? (raw as { meta: { model: string } }).meta.model.slice(0, 60) : undefined
     // The server says whether a declared stand-in answered; that answer is labelled as simulated, never as AI.
     const simulated = (raw as { meta?: { simulated?: unknown } })?.meta?.simulated === true
-    const meta = { ms: Date.now() - started, ...(model && { model }), ...(simulated && { simulated }) }
+    // The provider's own request ID (Cloudflare's AI Gateway log ID), so a hosted answer can be checked against its log.
+    const id = (raw as { meta?: { evidence?: { requestId?: unknown } } })?.meta?.evidence?.requestId
+    const ref = typeof id === 'string' && /^[A-Za-z0-9-]{8,80}$/.test(id) ? id : undefined
+    const meta = { ms: Date.now() - started, ...(model && { model }), ...(simulated && { simulated }), ...(ref && !simulated && { ref }) }
     if (planned) {
       // The app's validated proposals come first; a model's extra suggestions are kept only if different.
       const seen = new Set(planned.proposals.map((a) => a.type))

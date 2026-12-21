@@ -107,6 +107,44 @@ export function d1Store(db: D1Database, clock: () => number = Date.now) {
       const row = await db.prepare('select enabled from ai_settings where id = 1').first<{ enabled: number }>()
       return row ? row.enabled === 0 : false
     },
+
+    /** Owner switch: off stops every AI request at once; the app answers offline meanwhile. */
+    async setEnabled(enabled: boolean, reason: string | null): Promise<void> {
+      await db.prepare(`insert into ai_settings (id, enabled, reason, updated_at) values (1, ?1, ?2, ?3)
+        on conflict (id) do update set enabled = ?1, reason = ?2, updated_at = ?3`).bind(enabled ? 1 : 0, reason, clock()).run()
+    },
+
+    /** Requests used today (UTC) by this person and by everyone. */
+    async usageToday(user: string): Promise<{ mine: number; everyone: number }> {
+      const day = utcDay(clock())
+      const row = await db.prepare(`select
+          coalesce((select requests from ai_usage where user_key = ?1 and day = ?2), 0) as mine,
+          coalesce((select sum(requests) from ai_usage where day = ?2), 0) as everyone`).bind(user, day).first<{ mine: number; everyone: number }>()
+      return { mine: row?.mine ?? 0, everyone: row?.everyone ?? 0 }
+    },
+
+    /**
+     * Deletes what the server holds about one person: consent records, request ids and usage counters from earlier
+     * months. This month's counters stay until the month ends (then cleanup removes them), so deleting can't be
+     * used to reset a limit. None of it holds a question, an answer, fitness data or the email itself.
+     */
+    async deleteUser(user: string): Promise<void> {
+      const month = monthStart(clock())
+      await db.batch([
+        db.prepare('delete from ai_consent where user_key = ?1').bind(user),
+        db.prepare('delete from ai_requests where user_key = ?1').bind(user),
+        db.prepare('delete from ai_usage where user_key = ?1 and day < ?2').bind(user, month),
+      ])
+    },
+
+    /** Removes request ids older than a day and usage counters older than about two months, for everyone. */
+    async cleanup(): Promise<void> {
+      const now = clock()
+      await db.batch([
+        db.prepare('delete from ai_requests where created_at < ?1').bind(now - 24 * HOUR),
+        db.prepare('delete from ai_usage where day < ?1').bind(utcDay(now - 62 * 24 * HOUR)),
+      ])
+    },
   }
 }
 export type Store = ReturnType<typeof d1Store>
