@@ -65,3 +65,34 @@ describe('meal photo matching', () => {
     expect(matchFood('a rock')).toBeNull()
   })
 })
+
+describe('body-focus workouts', () => {
+  it('has a workout for every area and level, built from library exercises with sensible amounts', async () => {
+    const { FOCUS_AREAS, focusWorkout, focusMinutes, focusSession, focusKey } = await import('../src/data/focusWorkouts')
+    const { PROGRAM_LEVELS } = await import('../src/data/programs')
+    for (const a of FOCUS_AREAS) {
+      const minutes = PROGRAM_LEVELS.map((l) => {
+        const w = focusWorkout(a.id, l)!
+        const ids = w.items.map(([id]) => id)
+        expect(new Set(ids).size, `${a.id} ${l}`).toBe(ids.length)
+        for (const [id, amount] of w.items) {
+          const m = measureOf(id)
+          expect(m === 'sec' ? amount >= 15 && amount <= 90 : amount >= 5 && amount <= 40, `${a.id} ${l} ${id} ${amount} ${m}`).toBe(true)
+        }
+        const s = focusSession(w, 'x', 0)
+        expect(s.planId).toBe(focusKey(a.id, l))
+        expect(s.exercises.every((e) => e.sets.length >= 1)).toBe(true)
+        return focusMinutes(w, measureOf)
+      })
+      expect(minutes[0]).toBeGreaterThanOrEqual(4)
+      expect(minutes[2]).toBeLessThanOrEqual(30)
+      expect(minutes[2], a.id).toBeGreaterThan(minutes[0])
+    }
+  })
+
+  it('lists this week Monday to Sunday', async () => {
+    const { weekDates } = await import('../src/pages/Training')
+    expect(weekDates(new Date(2026, 11, 23))).toEqual(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27'])
+    expect(weekDates(new Date(2026, 11, 27))[0]).toBe('2026-12-21')
+  })
+})

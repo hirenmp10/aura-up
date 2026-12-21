@@ -231,11 +231,15 @@ function PreviousLine({ workouts, exerciseId, sessionId, unit, measure, weighted
 }
 
 function Complete({ log }: { log: WorkoutLog }) {
-  const unit = useStore((s) => s.profile!.unit)
+  const { unit, weightKg } = useStore((s) => s.profile!)
+  const volume = workoutVolume(log)
   const stats = [
     [log.durationMin, 'minutes'],
     [doneSets(log), 'sets'],
-    [Math.round(toUnit(workoutVolume(log), unit)).toLocaleString(), `${unit} volume`],
+    volume > 0
+      ? [Math.round(toUnit(volume, unit)).toLocaleString(), `${unit} volume`]
+      // Bodyweight session: a rough energy estimate at about 5 METs (moderate circuit training), shown as approximate.
+      : [`≈ ${Math.round(5 * weightKg * (log.durationMin / 60))}`, 'kcal (estimate)'],
   ]
   return (
     <div className="mx-auto max-w-md py-10 text-center">

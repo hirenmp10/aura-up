@@ -16,6 +16,10 @@ export interface AnatomyViewProps {
   onSelect: (muscle: MuscleGroup) => void
   /** Fill per group; when absent, brighter lime means more training. */
   colors?: Partial<Record<MuscleGroup, string>>
+  /** size classes for the drawing */
+  className?: string
+  /** a picture only: no buttons, hidden from screen readers (for cards that are links themselves) */
+  decorative?: boolean
 }
 
 type Shapes = [MuscleGroup, string[]][]
@@ -32,10 +36,10 @@ const HAIR_FILL = '#1a1e21'
 const MUSCLE_FILL = '#454d52'
 const SEAM = '#0f1214'
 
-export function MuscleMap({ side, intensity, selected, onSelect, colors }: AnatomyViewProps) {
+export function MuscleMap({ side, intensity, selected, onSelect, colors, className, decorative }: AnatomyViewProps) {
   const view = side === 'front' ? BODY_FRONT : BODY_BACK
   return (
-    <svg viewBox={view.viewBox} role="group" aria-label={`${side} muscle map`} className="mx-auto h-[30rem] max-w-full sm:h-[34rem]">
+    <svg viewBox={view.viewBox} {...(decorative ? { 'aria-hidden': true, pointerEvents: 'none' } : { role: 'group', 'aria-label': `${side} muscle map` })} className={className ?? 'mx-auto h-[30rem] max-w-full sm:h-[34rem]'}>
       {view.parts.map((part, i) => {
         if (!part.group) {
           return (
@@ -52,7 +56,7 @@ export function MuscleMap({ side, intensity, selected, onSelect, colors }: Anato
         const custom = colors?.[muscle]
         return (
           <g
-            key={i} role="button" tabIndex={0} aria-pressed={picked} aria-label={MUSCLE_GROUPS[muscle]} data-muscle={muscle}
+            key={i} {...(decorative ? {} : { role: 'button', tabIndex: 0, 'aria-pressed': picked, 'aria-label': MUSCLE_GROUPS[muscle], 'data-muscle': muscle })}
             className="cursor-pointer outline-none [&:focus-visible>path]:stroke-white"
             onClick={() => onSelect(muscle)}
             onKeyDown={(e) => {

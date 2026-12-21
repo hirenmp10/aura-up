@@ -18,6 +18,7 @@ const Analytics = lazy(() => import('./pages/Analytics'))
 const Body = lazy(() => import('./pages/Body'))
 const Builder = lazy(() => import('./pages/Builder'))
 const Muscles = lazy(() => import('./pages/Muscles'))
+const FocusWorkout = lazy(() => import('./pages/Training'))
 const Rewards = lazy(() => import('./pages/Rewards'))
 const CalendarPage = lazy(() => import('./pages/Calendar'))
 const Coach = lazy(() => import('./pages/Coach'))
@@ -110,6 +111,7 @@ function AppRoutes() {
         <Route path="workouts" element={<Workouts />} />
         <Route path="workouts/:planId" element={<PlanDetail />} />
         <Route path="programs/:id" element={<Program />} />
+        <Route path="focus/:area/:level" element={<FocusWorkout />} />
         <Route path="session" element={<Session />} />
         <Route path="builder" element={<Builder />} />
         <Route path="calendar" element={<CalendarPage />} />
