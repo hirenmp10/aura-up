@@ -12,7 +12,7 @@ const ID = '11111111-1111-4111-8111-111111111111'
 const ID2 = '22222222-2222-4222-8222-222222222222'
 const REQUEST = { version: 1, question: 'How should I think about my training?', history: [], context: {} }
 const GOOD = { text: 'Keep going.', actions: [], followUps: [] }
-const base = readConfig({ AI_ENABLED: 'true', AI_PROVIDER: 'mock', AI_API_KEY: 'test-not-a-key', AI_MODEL: 'mock-model' })!
+const base = readConfig({ AI_ENABLED: 'true', AI_SIMULATED: 'true', AI_PROVIDER: 'mock', AI_API_KEY: 'test-not-a-key', AI_MODEL: 'mock-model' })!
 const config: Config = { ...base, limits: { ...base.limits, cancelPollMs: 100, timeoutMs: 5000 } }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -143,7 +143,7 @@ describe('gateway: stopping a request', () => {
   })
 
   it('reads the poll interval from the environment, never below 100 ms', () => {
-    const env = { AI_ENABLED: 'true', AI_PROVIDER: 'm', AI_API_KEY: 'k', AI_MODEL: 'm' }
+    const env = { AI_ENABLED: 'true', AI_SIMULATED: 'true', AI_PROVIDER: 'm', AI_API_KEY: 'k', AI_MODEL: 'm' }
     expect(readConfig(env)!.limits.cancelPollMs).toBe(1000)
     expect(readConfig({ ...env, AI_CANCEL_POLL_MS: '5' })!.limits.cancelPollMs).toBe(100)
     expect(readConfig({ ...env, AI_CANCEL_POLL_MS: '999999' })!.limits.cancelPollMs).toBe(10_000)

@@ -2,17 +2,19 @@
 
 Date: 2026-12-21.
 
-Nothing was pushed, merged or deployed. No hosted service was changed, no AI provider was called, and nothing was bought.
-Every result below comes from this build environment. Real services were replaced with a disposable local Supabase stack in
-Docker and a local provider stub.
+With your approval, both branches were pushed and PR #8 was merged into `development/ai-coach-latest`. Nothing was
+deployed. No hosted service was changed, no AI provider was called, and nothing was bought. Every result below comes from
+this build environment. Real services were replaced with a disposable local Supabase stack in Docker and a local
+provider stub.
 
 ## Branches
 
-| Branch | Remote head | Local head | Waiting for |
-| --- | --- | --- | --- |
-| `claude/sprint-06-beta-readiness` (PR #8) | `6d2e9e7`. PR open, mergeable (`clean`), no reviews or comments. | `a1d746d`, one commit with the two product decisions (not pushed) | Your approval to push. That updates PR #8 and re-runs CI. |
-| `claude/sprint-07-live-ai` | – | `9530d18` (+ this report), built on `a1d746d` | Your approval to push. I would open a PR after PR #8 merges. |
-| `main` | `261f238`, unchanged | – | – |
+| Branch | Head | State |
+| --- | --- | --- |
+| `development/ai-coach-latest` | `10bb9ab` | PR #8 merged (merge commit; tree identical to `a1d746d`). Setup verification and Integration had passed on `a1d746d`. |
+| `claude/sprint-06-beta-readiness` | `a1d746d` | Kept. |
+| `claude/sprint-07-live-ai` | `8dd5d26` on GitHub; AI verification and readiness changes on top, not pushed | Builds on `a1d746d`, so it merges into the dev branch without conflicts. Waiting for your approval to push and open its PR. |
+| `main` | `261f238` | Unchanged. |
 
 ## COMPLETED AND VERIFIED
 
@@ -43,11 +45,30 @@ safety category. It is ordered after the existing medical and minor rules, so no
 - that after consent is withdrawn the browser sends nothing and a direct request gets 403;
 - that the account is deleted at the end.
 
-Its results say **REAL** or **SIMULATED** (stub models are named `synthetic-*`). Cost guards:
+Its result is one verdict: OFFLINE, SIMULATED, CONFIGURED, PROVIDER_RESPONSE, LIVE_VERIFIED, UNKNOWN or FAILED.
+The verdict never comes from a model's name. It comes from what the server declares and reports:
+- **Explicit simulation.** A stand-in provider must be declared with `AI_SIMULATED=true`. It is then refused on any
+  official provider address, and the hosted deploy can never set it.
+- **Controlled addresses.** The function talks only to the official address of the named provider, a local Ollama,
+  or an address the owner approved by exact host (`AI_ENDPOINT_APPROVED`). A stray `ANTHROPIC_BASE_URL`, a look-alike
+  host, plain http or an unknown provider name leaves the Coach off. There is no fallback to another provider.
+- **Provider identifiers.** Each reply carries the provider's request id and response id, read on the server from
+  the response headers and body. Anything that looks like the key, markup or an oversized value is dropped.
+- **LIVE_VERIFIED** needs all of: an official endpoint, a provider request id, the reported model matching the
+  configured one, an explicitly authorised real run, and every check passing. Missing any one gives
+  PROVIDER_RESPONSE with the reason. An old gateway without this metadata gives UNKNOWN.
+- The app labels a simulated answer "Simulated AI answer (test stand-in)".
+
+Cost guards (UNKNOWN keeps all of them):
 - a browser-level cap of one request;
-- an explicit `LIVE_SMOKE_CONFIRM=one-real-request`;
-- refusal of paid providers unless allowed separately;
+- an explicit `LIVE_SMOKE_CONFIRM=one-real-request` before any non-simulated request;
+- refusal of anything but an official free-tier provider (Groq, Gemini) or a local Ollama unless
+  `LIVE_SMOKE_ALLOW_PAID=yes`;
 - at most one run a day, enforced by a local ledger and by the GitHub run history.
+
+Duplicates: the same question sent again with a new request id is a new question and is answered; the same request id
+sent twice gets 409 and never reaches the provider a second time. 28 regression tests cover misleading model names,
+simulated endpoints, missing metadata, invalid replies and both duplicate cases.
 
 **Beta protection** (migration 16, additive):
 - **Emergency AI switch.** Set `ai_settings.enabled = false` in the Table Editor and nothing more reaches the provider.
@@ -88,23 +109,31 @@ Bridge and Plank.
 - The real-stack suite covers sign-up, unverified sign-in being refused, the email link, onboarding, a workout, persistence, sign-out and sign-in, a second browser and password reset.
 - The usability issue found and fixed this sprint was the blank screen on a crash or a stale release.
 
-### Test results (final code, `9530d18`)
+**Beta readiness check** (`docs/sprint-07/BETA-READINESS-CHECK.md`) maps every review item to its evidence. It found and
+fixed two problems:
+- 14 px form fields on three screens would make iOS Safari zoom the page; touch screens now get 16 px fields.
+- The hosted deploy never confirmed the friends-only hook; it now reads the setting back and stops if it is off.
+The friends-only hook was also checked against real Auth locally for the first time, and a new phone check
+(`scripts/e2e/mobile.mjs`) runs four phones in both orientations with touch input.
+
+### Test results (final code)
 
 | Check | Result |
 | --- | --- |
 | TypeScript | clean |
-| Unit tests (Vitest) | 51 files, 677/677 |
+| Unit tests (Vitest) | 52 files, 704/704 |
 | Coach rule evaluation | 528 run, 0 failed |
 | Training simulation, 24 users × 10 weeks | 0 invalid, 0 failures |
 | Held-out / Sprint 05 / review sets | 40/40 · 30/30 · 117/117 (deterministic and simulated) |
 | Guest production build | OK |
-| Browser e2e: coach card · workout player · ranges · responsive | 7/7 · 11/11 · 17/17 · 104/104 |
-| Full local integration on real Supabase (Docker) | 11/11 stages. Includes migrations 1–16, real Auth and email, sync, consent, deletion, Coach Stop, the pause switch, the duplicate guard, and the SIMULATED live smoke test (one request, card, persistence, withdrawal). |
+| Browser e2e: coach card · workout player · ranges · responsive · phones | 7/7 · 11/11 · 17/17 · 104/104 · 112/112 |
+| Full local integration on real Supabase (Docker) | 11/11 stages. Includes migrations 1–16, real Auth and email, sync, consent, deletion, Coach Stop, the pause switch, the duplicate guard, and the live smoke test against the declared stub (verdict SIMULATED, stub request id as evidence). |
+| Friends-only hook on real Auth (scratch config) | empty list refuses all; listed friend accepted; stranger and plus-address refused |
 | Crash screen in a real browser (lazy chunk blocked) | "Aura-Up was updated" shown; one scrubbed report stored |
 
 ## IMPLEMENTED BUT UNVERIFIED
 
-- The **live smoke test against a real provider** has run only against the local stub (labelled SIMULATED). The first REAL run needs the hosted app and a Groq key.
+- The **live smoke test against a real provider** has run only against the local stub (verdict SIMULATED). The first run that can reach LIVE_VERIFIED needs the hosted app and a Groq key.
 - **Groq structured output with our schema** (strict JSON schema) and **Gemini's** structured output on its OpenAI-compatible endpoint have not been tested. Each needs one live request.
 - The **deploy workflow on GitHub's runners**: its logic is tested here, but it has never run against real Supabase or Cloudflare accounts.
 - The **operator log lines in the Supabase dashboard**: they are written with `console.warn`, but have not been seen in a hosted log viewer.
@@ -126,11 +155,13 @@ settings, Supabase, Cloudflare, Brevo or Groq, and no step asks you to use a ter
 
 ## BLOCKED BY EXTERNAL APPROVAL
 
-1. Push `a1d746d` to the Sprint 06 branch. This updates PR #8 and re-runs CI.
-2. Merge PR #8 into `main`.
-3. Push `claude/sprint-07-live-ai`, then open its PR.
-4. Later, once the accounts exist: "create deploy branch" (a dry run that I check and report on), then "deploy", and
-   then a single `[live-smoke]` run. That run is one real request on the free provider.
+Done: PR #8 (Sprint 06) merged into `development/ai-coach-latest` as `10bb9ab`; `main` is unchanged.
+
+1. Push the AI verification and readiness changes to `claude/sprint-07-live-ai`, then open its PR into
+   `development/ai-coach-latest`, and run Integration and Setup verification on it.
+2. Merge that PR (not before review).
+3. Later, once the accounts exist: "create deploy branch" (a dry run that I check and report on), then "deploy", and
+   then a single `[live-smoke]` run. That run is one request on the free provider and can reach LIVE_VERIFIED.
 
 ## REMAINING DEVELOPMENT
 

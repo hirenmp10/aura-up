@@ -14,6 +14,8 @@ export interface ChatMessage {
   source?: 'rules' | 'ai'
   /** the model the gateway reports for an AI answer */
   model?: string
+  /** the gateway declared this answer came from a stand-in, not an AI provider */
+  simulated?: boolean
   /** why this isn't an AI answer, when one was expected */
   notice?: string
   /** buttons from the rule-based coach; only offered on the day they were made */

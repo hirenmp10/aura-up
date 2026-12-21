@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { classify, MAX_AI_REQUESTS, realRunBlock } from '../scripts/e2e/live-smoke-lib.mjs'
+import { MAX_AI_REQUESTS } from '../scripts/e2e/live-smoke-lib.mjs'
 
 const yml = readFileSync('.github/workflows/deploy-hosted.yml', 'utf8')
 const lines = yml.split('\n')
@@ -108,32 +108,7 @@ describe('deploy workflow: every write is guarded', () => {
   })
 })
 
-describe('live AI smoke test guards', () => {
-  it('only a gateway-reported synthetic model counts as simulated', () => {
-    expect(classify({ configured: true, provider: 'anthropic', model: 'synthetic-model' })).toMatchObject({ mode: 'SIMULATED' })
-    expect(classify({ configured: true, provider: 'groq', model: 'openai/gpt-oss-120b' })).toMatchObject({ mode: 'REAL', provider: 'groq' })
-    expect(classify({ configured: true, provider: 'groq', model: 'my-synthetic-model' })).toMatchObject({ mode: 'REAL' })
-    expect(classify({ configured: false })).toEqual({ mode: 'NOT CONFIGURED' })
-    expect(classify(null)).toEqual({ mode: 'NOT CONFIGURED' })
-  })
-  it('a real request needs the exact confirmation, and paid providers a separate approval', () => {
-    const groq = { provider: 'groq' }
-    expect(realRunBlock(groq, {}, null)).toMatch(/LIVE_SMOKE_CONFIRM/)
-    expect(realRunBlock(groq, { LIVE_SMOKE_CONFIRM: 'yes' }, null)).toMatch(/LIVE_SMOKE_CONFIRM/)
-    expect(realRunBlock(groq, { LIVE_SMOKE_CONFIRM: 'one-real-request' }, null)).toBe('')
-    for (const provider of ['anthropic', 'openrouter', 'openai-compatible']) {
-      expect(realRunBlock({ provider }, { LIVE_SMOKE_CONFIRM: 'one-real-request' }, null)).toMatch(/LIVE_SMOKE_ALLOW_PAID/)
-      expect(realRunBlock({ provider }, { LIVE_SMOKE_CONFIRM: 'one-real-request', LIVE_SMOKE_ALLOW_PAID: 'yes' }, null)).toBe('')
-    }
-  })
-  it('refuses a second real run within 24 hours unless asked again', () => {
-    const now = Date.parse('2026-12-21T12:00:00Z')
-    const ledger = { realRuns: [{ at: '2026-12-21T02:00:00Z' }] }
-    const env = { LIVE_SMOKE_CONFIRM: 'one-real-request' }
-    expect(realRunBlock({ provider: 'groq' }, env, ledger, now)).toMatch(/already happened/)
-    expect(realRunBlock({ provider: 'groq' }, { ...env, LIVE_SMOKE_AGAIN: 'yes' }, ledger, now)).toBe('')
-    expect(realRunBlock({ provider: 'groq' }, env, { realRuns: [{ at: '2026-12-20T02:00:00Z' }] }, now)).toBe('')
-  })
+describe('live AI smoke test guards (verdicts are tested in ai-verification.test.ts)', () => {
   it('allows one request per run, and the hosted job never allows paid providers', () => {
     expect(MAX_AI_REQUESTS).toBe(1)
     const job = yml.slice(yml.indexOf('live-ai-smoke:'))
@@ -141,5 +116,11 @@ describe('live AI smoke test guards', () => {
     expect(job).toContain("needs.plan.outputs.live_smoke == 'true'")
     expect(job).toContain('At most one live smoke run a day')
     expect(job).toContain('::add-mask::')
+  })
+  it('a hosted deploy can never declare a simulated provider', () => {
+    // AI_SIMULATED is not among the values the workflow forwards to the Edge Functions.
+    const secrets = yml.slice(yml.indexOf('Edge Function secrets'), yml.indexOf('supabase secrets set'))
+    expect(secrets).not.toContain('AI_SIMULATED')
+    expect(secrets).toContain('AI_ENDPOINT_APPROVED')
   })
 })

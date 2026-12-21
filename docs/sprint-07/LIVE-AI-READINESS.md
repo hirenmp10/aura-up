@@ -40,22 +40,40 @@ person causes themselves, such as no consent or their own limit, are not logged.
 1. gateway reports a provider and model (no AI request);
 2. a synthetic, confirmed account is created with the service key, signs in, completes onboarding;
 3. AI consent is switched on in Privacy and checked on the server;
-4. one workout question → the reply must be HTTP 200, schema-valid, labelled “AI answer”, with a workout card;
+4. one workout question → the reply must be HTTP 200, schema-valid, carry server evidence, be labelled truthfully (“AI answer”, or “Simulated AI answer” for a stand-in), with a workout card;
 5. the card is confirmed; the workout must be on Home after a reload **and** on a second browser (another device);
 6. consent is withdrawn: the app must send no further request, and a direct request must get `403 no_consent`;
 7. the synthetic account (and its allowlist entry) is deleted.
 
-**Simulated vs real** is decided only by what the gateway reports: a model named `synthetic-…` is the local stub
-(SIMULATED). Anything else is REAL, and the report heading says “REAL provider: <provider> · <model>”.
+**Verdicts.** A model name proves nothing: a stand-in can call itself `claude-…`, and a real provider can be given any
+name. So the verdict rests only on what the gateway reports from its **server-side** configuration and from the
+provider's **own response** (`scripts/e2e/live-smoke-lib.mjs`, tested in `tests/ai-verification.test.ts`):
 
-**Cost guards** (`scripts/e2e/live-smoke-lib.mjs`, tested in `tests/deploy-workflow.test.ts`):
+| Verdict | Meaning |
+| --- | --- |
+| `OFFLINE` | The gateway says AI is off or paused; the app uses its offline coach. Nothing is sent. |
+| `SIMULATED` | The function was started with `AI_SIMULATED=true` (a declared stand-in: the local stub). The app labels these answers "Simulated AI answer (test stand-in)". Can never become a live verdict. |
+| `CONFIGURED` | A real provider's address is configured. Nothing has been sent yet. |
+| `PROVIDER_RESPONSE` | The configured provider answered with its own identifiers (request id or response id) and the reply metadata matches the status. |
+| `LIVE_VERIFIED` | All of the following: a provider response from the provider's **official** address; the provider's **request id**; a reported model matching the configured one; an authorised run (`LIVE_SMOKE_CONFIRM`); and every end-to-end check passed. |
+| `UNKNOWN` | The report is missing, malformed, contradictory, from an older gateway, or from a custom address. It keeps every spending safeguard. |
+| `FAILED` | The request got an error or an invalid answer, or an end-to-end check failed. |
 
-- REAL needs `LIVE_SMOKE_CONFIRM=one-real-request`; otherwise it stops before any AI request.
-- Providers not on the free list (Anthropic, OpenRouter, any other) also need `LIVE_SMOKE_ALLOW_PAID=yes`;
-  the hosted job never sets it.
-- The browser lets at most **one** Coach request through; a second one is blocked and fails the run.
-- A ledger refuses a second REAL run within 24 hours; in GitHub the job checks the workflow's own run history.
-- The gateway's duplicate guard (migration 16) refuses a re-sent request id before the provider.
+**Server-side evidence** (`supabase/functions/_shared/endpoint.ts`, `gateway.ts`):
+
+- **Explicit simulation.** Only `AI_SIMULATED=true` declares a stand-in. A simulation pointed at an official
+  provider address is refused, so a billed request can't be reported as fake. The hosted deploy workflow can't set it.
+- **Controlled addresses.**
+  - Each provider's documented address is `official`.
+  - Ollama on this machine is `local`.
+  - Any other address must be named exactly in `AI_ENDPOINT_APPROVED`, and is then reported as `custom` (UNKNOWN).
+  - An undeclared address leaves the Coach offline and logs one line saying why. This covers a stray
+    `ANTHROPIC_BASE_URL`, a look-alike host or plain HTTP.
+  - The Anthropic client is given the resolved address explicitly, and no provider ever falls back to another.
+- **Provider identifiers.** Anthropic's request id (the SDK's `request-id` header), message id and model;
+  Groq/OpenAI-style `x-request-id`, completion id and model. Only short identifier-shaped strings are kept, and a
+  value containing the API key is dropped. They are returned in the reply's `meta.evidence`, never logged, and never
+  invented when the provider gives none.
 
 **Where it runs**
 

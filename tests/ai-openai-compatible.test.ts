@@ -90,7 +90,9 @@ describe('OpenAI-compatible adapter', () => {
     expect(sent[0]).not.toHaveProperty('max_tokens')
     expect(sent[1]).toMatchObject({ max_tokens: 1000 })
     expect(openaiCompatibleFromEnv(f, { AI_PROVIDER: 'openai-compatible' }, 'k', 'm')).toBeNull()
-    expect(openaiCompatibleFromEnv(f, { AI_PROVIDER: 'openai-compatible', AI_BASE_URL: 'https://x.test/v1' }, 'k', 'm')).not.toBeNull()
+    // A generic address must also be approved by name, so a typo or copied setting can't send the key elsewhere.
+    expect(openaiCompatibleFromEnv(f, { AI_PROVIDER: 'openai-compatible', AI_BASE_URL: 'https://x.test/v1' }, 'k', 'm')).toBeNull()
+    expect(openaiCompatibleFromEnv(f, { AI_PROVIDER: 'openai-compatible', AI_BASE_URL: 'https://x.test/v1', AI_ENDPOINT_APPROVED: 'x.test' }, 'k', 'm')).not.toBeNull()
     expect(openaiCompatibleFromEnv(f, { AI_PROVIDER: 'groq', AI_BASE_URL: 'http://evil.test/v1' }, 'k', 'm')).toBeNull()
     expect(openaiCompatibleFromEnv(f, { AI_PROVIDER: 'anthropic' }, 'k', 'm')).toBeNull()
     expect(Object.values(OPENAI_COMPATIBLE).filter(Boolean).every((u) => safeBaseUrl(u) === u)).toBe(true)
@@ -109,6 +111,6 @@ describe('OpenAI-compatible adapter', () => {
     expect(res.status).toBe(502)
     expect(await res.json()).toEqual({ error: 'invalid_response' })
     const info = await handle(new Request('http://x/coach', { headers: { authorization: 'Bearer t' } }), deps)
-    expect(await info.json()).toEqual({ configured: true, provider: 'groq', model: 'openai/gpt-oss-120b' })
+    expect(await info.json()).toEqual({ configured: true, provider: 'groq', model: 'openai/gpt-oss-120b', endpoint: 'official', simulated: false })
   })
 })

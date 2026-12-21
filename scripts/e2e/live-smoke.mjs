@@ -10,13 +10,15 @@
 //   5. the card is confirmed, and the workout is still there after a reload and on a second device
 //   6. consent is withdrawn: the app sends no further AI request, and the server refuses one with no_consent
 //
-// REAL or SIMULATED: decided only by what the gateway reports. A model whose name starts with "synthetic-"
-// is the local stub (SIMULATED). Anything else is a REAL provider, and then:
+// The verdict (OFFLINE, SIMULATED, CONFIGURED, PROVIDER_RESPONSE, LIVE_VERIFIED, UNKNOWN or FAILED; see
+// live-smoke-lib.mjs) comes only from the gateway's server-side report and the provider's own identifiers, never
+// from a model name. Only a declared simulation (AI_SIMULATED=true on the function) is exempt from these guards:
 //   * LIVE_SMOKE_CONFIRM=one-real-request is required, or the run stops before any AI request;
-//   * a provider not on the free list in live-smoke-lib.mjs (Anthropic, OpenRouter, any other) needs LIVE_SMOKE_ALLOW_PAID=yes;
+//   * anything not provably on a free tier at its official address (Anthropic, OpenRouter, custom or UNKNOWN)
+//     needs LIVE_SMOKE_ALLOW_PAID=yes;
 //   * at most ONE request may reach the Coach endpoint. A second one is blocked in the browser and fails the run;
-//   * a ledger (LIVE_SMOKE_LEDGER, default live-smoke-output/ledger.json) refuses a second REAL run within 24 hours
-//     unless LIVE_SMOKE_AGAIN=yes.
+//   * a ledger (LIVE_SMOKE_LEDGER, default live-smoke-output/ledger.json) refuses a second non-simulated run within
+//     24 hours unless LIVE_SMOKE_AGAIN=yes.
 // Synthetic data only. The output never contains a password, key, token or the account's email.
 // Output: live-smoke-output/ (results.json, summary.md, screenshots), git-ignored.
 import { randomBytes } from 'node:crypto'
@@ -24,7 +26,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
 import { chromium } from 'playwright'
-import { classify, MAX_AI_REQUESTS, realRunBlock } from './live-smoke-lib.mjs'
+import { classifyReply, classifyStatus, finalVerdict, MAX_AI_REQUESTS, requestBlock, STATES } from './live-smoke-lib.mjs'
 
 const need = (name) => {
   const v = process.env[name]
@@ -50,7 +52,6 @@ const options = { auth: { persistSession: false, autoRefreshToken: false } }
 const admin = createClient(API, SERVICE, options)
 
 async function main() {
-  let label = { mode: 'NOT CONFIGURED' }
   // 2. Synthetic account, confirmed, and allowed through the friends-only list for the length of the run.
   await admin.from('signup_allowlist').upsert({ email })
   const created = await admin.auth.admin.createUser({ email, password, email_confirm: true })
@@ -62,15 +63,17 @@ async function main() {
     if (signIn.error) throw new Error('synthetic account could not sign in')
     const token = signIn.data.session.access_token
     // 1. Gateway status. A signed-in GET is answered by the function itself and never reaches the provider.
-    label = classify(await fetch(`${API}/functions/v1/coach`, { headers: { authorization: `Bearer ${token}` } }).then((r) => r.json()).catch(() => null))
-    record('gateway reports a provider', label.mode !== 'NOT CONFIGURED', label.mode === 'NOT CONFIGURED' ? 'AI is not configured on the gateway' : `${label.mode} · ${label.provider} · ${label.model}`)
-    if (label.mode === 'NOT CONFIGURED') return label
+    verdict.status = classifyStatus(await fetch(`${API}/functions/v1/coach`, { headers: { authorization: `Bearer ${token}` } }).then((r) => r.json()).catch(() => null))
+    const sv = verdict.status
+    record('gateway status read', sv.state !== STATES.OFFLINE, `${sv.state}${sv.provider ? ` · ${sv.provider} · ${sv.model} · ${sv.endpoint}` : ''} · ${sv.reason}`)
+    if (sv.state === STATES.OFFLINE) return
 
     const ledger = existsSync(LEDGER) ? JSON.parse(readFileSync(LEDGER, 'utf8')) : { realRuns: [] }
-    if (label.mode === 'REAL') {
-      const block = realRunBlock(label, process.env, ledger)
-      if (block) { record('real request allowed', false, block); return label }
-      ledger.realRuns.push({ at: new Date().toISOString(), provider: label.provider, model: label.model })
+    const block = requestBlock(sv, process.env, ledger)
+    if (block) { record('request allowed', false, block); return }
+    if (sv.state !== STATES.SIMULATED) {
+      verdict.authorisedReal = process.env.LIVE_SMOKE_CONFIRM === 'one-real-request'
+      ledger.realRuns.push({ at: new Date().toISOString(), provider: sv.provider, model: sv.model, endpoint: sv.endpoint })
       mkdirSync(dirname(LEDGER), { recursive: true })
       writeFileSync(LEDGER, JSON.stringify(ledger, null, 2))
     }
@@ -142,9 +145,11 @@ async function main() {
       await Promise.all(coachPosts.pending)
       const served = coachPosts.responses[0]
       record('exactly one request reached the Coach endpoint', coachPosts.sent === 1 && coachPosts.blocked === 0, `sent ${coachPosts.sent}, blocked ${coachPosts.blocked}`)
-      record('the gateway answered with a validated reply', served?.status === 200 && typeof served.body?.text === 'string' && Array.isArray(served.body?.actions),
-        served ? `HTTP ${served.status}${served.body?.error ? ` · ${served.body.error}` : ''}` : 'no response')
-      record('the app labels it as an AI answer', /AI answer/.test(text), (text.match(/AI answer[^\n]*/) ?? [''])[0])
+      verdict.reply = classifyReply(sv, served)
+      record('the gateway answered with a validated reply and server evidence', [STATES.SIMULATED, STATES.PROVIDER_RESPONSE].includes(verdict.reply.state),
+        `${verdict.reply.state} · ${verdict.reply.reason}${verdict.reply.evidence ? ` · ${Object.entries(verdict.reply.evidence).map(([k, v]) => `${k} ${v}`).join(' · ')}` : ''}`)
+      const label = (text.match(/(Simulated )?AI answer[^\n]*/) ?? [''])[0]
+      record('the app labels the answer truthfully', sv.state === STATES.SIMULATED ? /^Simulated AI answer/.test(label) : /^AI answer/.test(label), label)
       const card = a.page.getByTestId('workout-card').last()
       const use = reply.getByRole('button', { name: 'Use this workout' })
       const names = (await card.locator('li p.font-semibold').allTextContents().catch(() => [])).map((t) => t.replace('↳ ', '').trim()).filter(Boolean)
@@ -195,7 +200,6 @@ async function main() {
     } finally {
       await browser.close()
     }
-    return label
   } finally {
     // The synthetic account and everything it owns is removed (account deletion cascades), and so is its allowlist entry.
     const removed = await admin.auth.admin.deleteUser(userId)
@@ -204,16 +208,18 @@ async function main() {
   }
 }
 
-let label = { mode: 'NOT RUN' }
+const verdict = { status: { state: STATES.UNKNOWN, reason: 'the run did not reach the gateway' }, reply: null, authorisedReal: false }
 try {
-  label = await main()
+  await main()
 } catch (e) {
   record('run', false, String(e.message).split('\n')[0])
 }
 const passed = results.length > 0 && results.every((r) => r.ok)
-const heading = label.mode === 'REAL' ? `REAL provider: ${label.provider} · ${label.model}` : label.mode === 'SIMULATED' ? `SIMULATED (local stub ${label.model}; no real AI)` : label.mode
-writeFileSync(join(OUT, 'results.json'), JSON.stringify({ mode: label.mode, provider: label.provider, model: label.model, at: new Date().toISOString(), passed, results }, null, 2))
-writeFileSync(join(OUT, 'summary.md'), [`# Live AI smoke test — ${heading}`, '', `Result: **${passed ? 'PASSED' : 'FAILED'}**`, '', '| Check | Result | Note |', '|---|---|---|',
+const final = finalVerdict({ statusVerdict: verdict.status, replyVerdict: verdict.reply, checksPassed: passed, authorisedReal: verdict.authorisedReal })
+const who = verdict.status.provider ? ` · ${verdict.status.provider} · ${verdict.status.model} · ${verdict.status.endpoint} address` : ''
+const heading = `${final.state}${who}${final.state === STATES.SIMULATED ? ' (declared stand-in; no AI provider involved)' : ''}`
+writeFileSync(join(OUT, 'results.json'), JSON.stringify({ state: final.state, reason: final.reason, provider: verdict.status.provider, model: verdict.status.model, endpoint: verdict.status.endpoint, evidence: final.evidence ?? verdict.reply?.evidence, at: new Date().toISOString(), passed, results }, null, 2))
+writeFileSync(join(OUT, 'summary.md'), [`# Live AI smoke test — ${heading}`, '', `Result: **${passed ? 'PASSED' : 'FAILED'}** · verdict **${final.state}**: ${final.reason}`, '', '| Check | Result | Note |', '|---|---|---|',
   ...results.map((r) => `| ${r.name} | ${r.ok ? 'pass' : '**FAIL**'} | ${String(r.note).replaceAll('|', '/')} |`), ''].join('\n'))
 console.log(`\n${heading}\nRESULT: ${passed ? 'PASSED' : 'FAILED'}`)
 if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, readFileSync(join(OUT, 'summary.md')), { flag: 'a' })

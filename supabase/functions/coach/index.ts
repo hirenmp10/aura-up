@@ -7,18 +7,27 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@1.23.0'
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0'
 import { anthropicProvider } from '../_shared/anthropic.ts'
-import { handle, readConfig, type Deps, type Provider, type Reservation } from '../_shared/gateway.ts'
-import { OPENAI_COMPATIBLE, openaiCompatibleFromEnv } from '../_shared/openai-compatible.ts'
+import { endpointProblem } from '../_shared/endpoint.ts'
+import { handle, readConfig, type Config, type Deps, type Provider, type Reservation } from '../_shared/gateway.ts'
+import { OPENAI_COMPATIBLE, openaiCompatibleProvider } from '../_shared/openai-compatible.ts'
 
 declare const Deno: { env: { toObject(): Record<string, string> }; serve(h: (r: Request) => Promise<Response>): void }
 
 const env = Deno.env.toObject()
 const config = readConfig(env)
+// AI was switched on but its address was refused: say why once, so the owner isn't left guessing. No key, no URL.
+if (env.AI_ENABLED === 'true' && !config && endpointProblem(env)) console.warn(JSON.stringify({ fn: 'coach', config: endpointProblem(env) }))
 
-/** Add a provider here to make it selectable with AI_PROVIDER. Anthropic is the default; the others are optional. */
-const providers: Record<string, (apiKey: string, model: string) => Provider | null> = {
-  anthropic: (apiKey, model) => anthropicProvider(new Anthropic({ apiKey }) as never, model),
-  ...Object.fromEntries(Object.keys(OPENAI_COMPATIBLE).map((name) => [name, (apiKey: string, model: string) => openaiCompatibleFromEnv(fetch, env, apiKey, model)])),
+/**
+ * Add a provider here to make it selectable with AI_PROVIDER. Each uses exactly the address endpoint.ts resolved:
+ * no SDK default, environment override or other provider is ever used instead.
+ */
+const providers: Record<string, (c: Config) => Provider | null> = {
+  anthropic: (c) => anthropicProvider(new Anthropic({ apiKey: c.apiKey, baseURL: c.endpoint.url }) as never, c.model),
+  ...Object.fromEntries(Object.keys(OPENAI_COMPATIBLE).map((name) => [name, (c: Config) => c.endpoint.url ? openaiCompatibleProvider(fetch, {
+    baseUrl: c.endpoint.url, apiKey: c.apiKey, model: c.model, strict: env.AI_STRICT_SCHEMA !== 'false',
+    reasoningEffort: env.AI_REASONING_EFFORT || undefined, tokenField: name === 'groq' ? 'max_completion_tokens' : 'max_tokens',
+  }) : null])),
 }
 
 // Tokens held while a request is in flight, so parallel requests can't overshoot a budget.
@@ -29,7 +38,7 @@ const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { au
 
 const deps: Deps = {
   config,
-  provider: config && providers[config.provider] ? (providers[config.provider](config.apiKey, config.model) ?? null) : null,
+  provider: config && providers[config.provider] ? (providers[config.provider](config) ?? null) : null,
   allowedOrigin: env.ALLOWED_ORIGIN ?? 'http://localhost:5173',
   // Shown under Edge Functions → coach → Logs in the Supabase dashboard. No user id, question or answer.
   log: (event) => console.warn(JSON.stringify({ fn: 'coach', ...event })),

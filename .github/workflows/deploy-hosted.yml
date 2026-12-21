@@ -215,6 +215,7 @@ jobs:
           AI_PROVIDER: ${{ vars.AI_PROVIDER }}
           AI_MODEL: ${{ vars.AI_MODEL }}
           AI_BASE_URL: ${{ vars.AI_BASE_URL }}
+          AI_ENDPOINT_APPROVED: ${{ vars.AI_ENDPOINT_APPROVED }}
           AI_STRICT_SCHEMA: ${{ vars.AI_STRICT_SCHEMA }}
           AI_REASONING_EFFORT: ${{ vars.AI_REASONING_EFFORT }}
           AI_PER_MINUTE: ${{ vars.AI_PER_MINUTE }}
@@ -229,7 +230,7 @@ jobs:
           umask 077; : > "$file"
           ALLOWED_ORIGIN="$(node -e "import('./scripts/hosted/auth-config.mjs').then(m => process.stdout.write(m.appOrigin(process.env.APP_URL))).catch(e => { console.error(e.message); process.exit(1) })")" || exit 1
           export ALLOWED_ORIGIN
-          for name in ALLOWED_ORIGIN AI_ENABLED AI_PROVIDER AI_MODEL AI_API_KEY AI_BASE_URL AI_STRICT_SCHEMA AI_REASONING_EFFORT \
+          for name in ALLOWED_ORIGIN AI_ENABLED AI_PROVIDER AI_MODEL AI_API_KEY AI_BASE_URL AI_ENDPOINT_APPROVED AI_STRICT_SCHEMA AI_REASONING_EFFORT \
                       AI_PER_MINUTE AI_PER_DAY AI_MONTHLY_TOKENS_PER_USER AI_MONTHLY_TOKENS_TOTAL AI_MAX_OUTPUT_TOKENS AI_TIMEOUT_MS AI_RETRIES; do
             value="${!name}"
             [ -n "$value" ] || continue
@@ -309,7 +310,7 @@ jobs:
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       TARGET: ${{ needs.plan.outputs.target }}
     steps:
-      - name: App, deep link, Coach gateway and friends-only sign-up
+      - name: App, deep link and Coach gateway
         run: |
           set -u
           ok=0

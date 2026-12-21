@@ -7,7 +7,7 @@ import { handle, ProviderError, readConfig, type Config, type Deps, type Provide
 import { parseAction, parseRequest, parseResponse } from '../supabase/functions/_shared/protocol'
 import { isUnsafeAnswer, screenQuestion } from '../supabase/functions/_shared/safety'
 
-const ENV = { AI_ENABLED: 'true', AI_PROVIDER: 'mock', AI_API_KEY: 'test-not-a-key', AI_MODEL: 'mock-model' }
+const ENV = { AI_ENABLED: 'true', AI_SIMULATED: 'true', AI_PROVIDER: 'mock', AI_API_KEY: 'test-not-a-key', AI_MODEL: 'mock-model' }
 const config: Config = readConfig(ENV)!
 const REQUEST = { version: 1, question: 'How should I think about my training?', history: [], context: {} }
 const GOOD = { text: 'Keep going.', actions: [], followUps: [] }
@@ -58,7 +58,8 @@ describe('gateway', () => {
   it('answers with a validated response and counts tokens', async () => {
     const { send, calls } = setup()
     // meta names the configured provider and model (not secret) so the app can show which model answered.
-    expect(await send()).toEqual({ status: 200, body: { version: 1, ...GOOD, meta: { provider: 'mock', model: 'mock-model', ms: expect.any(Number) } } })
+    // With a test double the server reports a declared simulation, so nothing can mistake it for a live provider.
+    expect(await send()).toEqual({ status: 200, body: { version: 1, ...GOOD, meta: { provider: 'mock', model: 'mock-model', ms: expect.any(Number), endpoint: 'simulated', simulated: true, evidence: {} } } })
     expect(calls).toEqual({ provider: 1, reserve: 1, tokens: 100 })
   })
 

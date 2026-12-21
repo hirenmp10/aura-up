@@ -232,7 +232,7 @@ async function main() {
     const envFile = join(work, `functions-${name}.env`)
     writeFileSync(envFile, [
       `ALLOWED_ORIGIN=http://127.0.0.1:${APP_PORT}`,
-      ...(ai ? ['AI_ENABLED=true', 'AI_PROVIDER=anthropic', 'AI_API_KEY=synthetic-placeholder-not-a-key', 'AI_MODEL=synthetic-model', 'AI_RETRIES=0', `AI_TIMEOUT_MS=${FUNCTION_DEADLINE_MS}`, `ANTHROPIC_BASE_URL=http://${stubHost()}:${STUB_PORT}`] : []),
+      ...(ai ? ['AI_ENABLED=true', 'AI_SIMULATED=true', 'AI_PROVIDER=anthropic', 'AI_API_KEY=synthetic-placeholder-not-a-key', 'AI_MODEL=synthetic-model', 'AI_RETRIES=0', `AI_TIMEOUT_MS=${FUNCTION_DEADLINE_MS}`, `ANTHROPIC_BASE_URL=http://${stubHost()}:${STUB_PORT}`] : []),
     ].join('\n'))
     functionsLog = join(logDir, `functions-${name}.log`)
     functions = background(`functions-${name}`, npxBin, ['--no-install', 'supabase', 'functions', 'serve', '--env-file', envFile, '--no-verify-jwt'])
@@ -278,8 +278,9 @@ async function main() {
     if (!timings) throw new Error('Missing Coach timing report')
   })
   await stage(STAGE_NAMES[10], async () => {
-    // The same script that checks a real provider. Here the gateway reports the stub's "synthetic-" model, so the
-    // script labels the run SIMULATED and needs no confirmation. The stub answers at once; nothing leaves the machine.
+    // The same script that checks a real provider. Here the functions were started with AI_SIMULATED=true, so the
+    // gateway reports a declared simulation and the verdict can only be SIMULATED, never a live one, whatever the
+    // model is called. It needs no confirmation. The stub answers at once; nothing leaves the machine.
     const { createProviderStub } = await import('../../integration/provider-stub.mjs')
     const stub = createProviderStub()
     stub.setMode('answer')
@@ -304,7 +305,9 @@ async function main() {
       })
       log(r.out.split('\n').slice(-30).join('\n'))
       if (!r.ok) throw new Error('live smoke test failed (see above)')
-      if (!/SIMULATED/.test(r.out)) throw new Error('the local stub run was not labelled SIMULATED')
+      const verdict = JSON.parse(readFileSync(join(logDir, 'live-smoke', 'results.json'), 'utf8'))
+      if (verdict.state !== 'SIMULATED') throw new Error(`the local stub run's verdict was ${verdict.state}, expected SIMULATED`)
+      if (verdict.evidence?.requestId !== 'req_stub_synthetic') throw new Error('the stub\'s request id did not reach the verdict')
       if (stub.count.answered !== 1) throw new Error(`expected exactly one provider call, saw ${stub.count.answered}`)
     } finally {
       await stub.close()

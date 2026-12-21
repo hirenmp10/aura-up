@@ -4,6 +4,7 @@
  */
 import { CONSENT_VERSION, MAX_BODY_BYTES, parseCancel, parseRequest, parseResponse, type CoachRequest, type CoachResponse } from './protocol.ts'
 import { isUnsafeAnswer, screenQuestion } from './safety.ts'
+import { resolveEndpoint, type Endpoint } from './endpoint.ts'
 
 export interface ProviderResult {
   /** the model's parsed JSON, not yet trusted */
@@ -11,6 +12,32 @@ export interface ProviderResult {
   tokens: number
   /** the provider declined on safety or policy grounds */
   refused?: boolean
+  /**
+   * What the provider itself said about this response: its request id (from a response header), its response or
+   * message id and the model it reports. Identifiers only, never content or credentials. Missing when unavailable.
+   */
+  evidence?: ProviderEvidence
+}
+
+export interface ProviderEvidence { requestId?: string; responseId?: string; responseModel?: string }
+
+/** { evidence } with only the identifiers the provider gave, or {} when it gave none: absence stays visible. */
+export function withEvidence(e: { requestId?: string | null; responseId?: string | null; responseModel?: string | null }): { evidence?: ProviderEvidence } {
+  const out = Object.fromEntries(Object.entries(e).filter(([, v]) => typeof v === 'string' && v.length > 0)) as ProviderEvidence
+  return Object.keys(out).length ? { evidence: out } : {}
+}
+
+/** Keeps an identifier only if it looks like one: short, no spaces, no markup. */
+const ident = (v: unknown) => (typeof v === 'string' && /^[\w.:/@-]{1,120}$/.test(v) ? v : undefined)
+export function cleanEvidence(e: ProviderEvidence | undefined, secret = ''): ProviderEvidence {
+  const out: ProviderEvidence = {}
+  // Belt and braces: a provider (or stand-in) echoing the key never gets it into a reply.
+  const safe = (v: unknown) => { const x = ident(v); return x && !(secret.length >= 8 && x.includes(secret)) ? x : undefined }
+  const requestId = safe(e?.requestId), responseId = safe(e?.responseId), responseModel = safe(e?.responseModel)
+  if (requestId) out.requestId = requestId
+  if (responseId) out.responseId = responseId
+  if (responseModel) out.responseModel = responseModel
+  return out
 }
 
 export interface Provider {
@@ -38,18 +65,29 @@ export interface Limits {
   cancelPollMs: number
 }
 
-export interface Config { provider: string; apiKey: string; model: string; limits: Limits }
+export interface Config {
+  provider: string
+  apiKey: string
+  model: string
+  /** where requests go; see endpoint.ts */
+  endpoint: Endpoint
+  /** true only when AI_SIMULATED=true declared a stand-in provider */
+  simulated: boolean
+  limits: Limits
+}
 
 /** null when credentials are missing or AI is switched off: the app then stays offline. */
 export function readConfig(env: Record<string, string | undefined>): Config | null {
   const { AI_PROVIDER: provider, AI_API_KEY: apiKey, AI_MODEL: model } = env
   if (env.AI_ENABLED !== 'true' || !provider || !apiKey || !model) return null
+  const endpoint = resolveEndpoint(env)
+  if (!endpoint) return null
   const n = (key: string, fallback: number, max: number) => {
     const v = Number(env[key])
     return Number.isFinite(v) && v >= 0 && env[key] !== '' && env[key] !== undefined ? Math.min(v, max) : fallback
   }
   return {
-    provider, apiKey, model,
+    provider, apiKey, model, endpoint, simulated: endpoint.kind === 'simulated',
     limits: {
       perMinute: n('AI_PER_MINUTE', 5, 60),
       perDay: n('AI_PER_DAY', 30, 500),
@@ -145,7 +183,7 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
     // Emergency switch: while paused the app answers offline and nothing reaches the provider.
     const paused = config && provider && deps.aiPaused ? await deps.aiPaused().catch(() => true) : false
     // Provider and model names are not secret; they let the app say which model answered.
-    if (request.method === 'GET') return send(200, { configured: !!(config && provider) && !paused, ...(paused && { paused: true }), ...(config && provider && { provider: config.provider, model: config.model }) })
+    if (request.method === 'GET') return send(200, { configured: !!(config && provider) && !paused, ...(paused && { paused: true }), ...(config && provider && { provider: config.provider, model: config.model, endpoint: config.endpoint.kind, simulated: config.simulated }) })
     if (!config || !provider) return fail(503, 'not_configured')
     if (paused) return fail(503, 'paused')
 
@@ -219,7 +257,17 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
     if (!answer) return fail(502, 'invalid_response')
     const said = [answer.text, ...answer.followUps, ...answer.actions.map((a) => (a.type === 'remember' ? a.text : ''))]
     if (said.some(isUnsafeAnswer)) return fail(502, 'unsafe_response')
-    return send(200, { ...answer, meta: { provider: config.provider, model: config.model, ms: Date.now() - started } })
+    // Server-side evidence for whoever checks this reply: where it went, whether that was declared a simulation,
+    // and the provider's own identifiers. The host is named only for a provider's official address.
+    return send(200, {
+      ...answer,
+      meta: {
+        provider: config.provider, model: config.model, ms: Date.now() - started,
+        endpoint: config.endpoint.kind, simulated: config.simulated,
+        ...(config.endpoint.kind === 'official' && { host: config.endpoint.host }),
+        evidence: cleanEvidence(result.evidence, config.apiKey),
+      },
+    })
   } catch (e) {
     detail = e instanceof Error ? e.name.slice(0, 40) : 'unknown'
     return fail(500, 'server_error')

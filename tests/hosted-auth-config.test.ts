@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HOOK_URI, appOrigin, planAuthConfig } from '../scripts/hosted/auth-config.mjs'
+import { HOOK_URI, appOrigin, friendsOnlyProblem, planAuthConfig } from '../scripts/hosted/auth-config.mjs'
 
 const APP = 'https://aura-up.pages.dev'
 const SMTP = { SMTP_HOST: 'smtp.example.test', SMTP_PORT: '587', SMTP_USER: 'user', SMTP_PASS: 'synthetic-pass', SMTP_ADMIN_EMAIL: 'no-reply@example.test' }
@@ -53,5 +53,15 @@ describe('hosted auth settings plan', () => {
     for (const bad of ['http://aura-up.pages.dev', 'https://aura-up.pages.dev/app', 'https://u:p@aura-up.pages.dev', 'https://aura-up.pages.dev/?x=1', '', 'aura-up.pages.dev']) {
       expect(() => appOrigin(bad)).toThrow(/APP_URL/)
     }
+  })
+
+  it('fails the deploy when the hook does not read back as on after applying', () => {
+    const env = { APP_URL: 'https://aura-up.pages.dev' }
+    expect(friendsOnlyProblem({ hook_before_user_created_enabled: true, hook_before_user_created_uri: HOOK_URI }, env)).toBe('')
+    expect(friendsOnlyProblem({ hook_before_user_created_enabled: false, hook_before_user_created_uri: HOOK_URI }, env)).toMatch(/not switched on/)
+    expect(friendsOnlyProblem({}, env)).toMatch(/not switched on/)
+    expect(friendsOnlyProblem({ hook_before_user_created_enabled: true, hook_before_user_created_uri: 'pg-functions://postgres/public/other' }, env)).toMatch(/points at/)
+    expect(friendsOnlyProblem(null, env)).toMatch(/not switched on/)
+    expect(friendsOnlyProblem({}, { ...env, FRIENDS_ONLY: 'false' })).toBe('')
   })
 })

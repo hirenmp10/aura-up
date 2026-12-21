@@ -22,13 +22,15 @@ The gateway rejects any reply that does not fit the action schema with `502 inva
 | `gemini` | same | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` |
 | `openrouter` | same | `https://openrouter.ai/api/v1/chat/completions` |
 | `ollama` | same | `http://host.docker.internal:11434/v1/chat/completions` (local only) |
-| `openai-compatible` | same | `AI_BASE_URL` (required) |
+| `openai-compatible` | same | `AI_BASE_URL` (required), and its host named exactly in `AI_ENDPOINT_APPROVED` |
 
 The OpenAI-compatible adapter behaves as follows:
 
 - It sends `response_format: {type: "json_schema", json_schema: {name: "coach_reply", strict: true, schema}}` with the same schema and system prompt as Anthropic.
 - The key goes only in the `Authorization` header.
 - `AI_BASE_URL` must use https. Plain http is accepted only for this machine (localhost or `host.docker.internal`).
+- Since Sprint 07, an address other than the provider's documented one also needs `AI_ENDPOINT_APPROVED=<exact host>`
+  (or, for a test stand-in, `AI_SIMULATED=true`). Otherwise the Coach stays offline. See `docs/sprint-07/LIVE-AI-READINESS.md`.
 - A URL that contains credentials, a query or a fragment is refused.
 - Statuses 408, 429 and 5xx are retried, within `AI_RETRIES`.
 - A refusal or a `content_filter` finish is treated as a refusal.

@@ -16,7 +16,7 @@ describe('consent enforcement in the real Coach function', () => {
   })
 
   it('reports a configured provider', async () => {
-    expect((await callFunction('coach', { token: a.token, method: 'GET' })).body).toEqual({ configured: true, provider: 'anthropic', model: 'synthetic-model' })
+    expect((await callFunction('coach', { token: a.token, method: 'GET' })).body).toEqual({ configured: true, provider: 'anthropic', model: 'synthetic-model', endpoint: 'simulated', simulated: true })
   })
 
   it('refuses a request without consent, before any provider call', async () => {
@@ -51,7 +51,7 @@ describe('consent enforcement in the real Coach function', () => {
     const off = await admin.from('ai_settings').update({ enabled: false, reason: 'integration test' }).eq('id', true)
     expect(off.error).toBeNull()
     try {
-      expect((await callFunction('coach', { token: a.token, method: 'GET' })).body).toEqual({ configured: false, paused: true, provider: 'anthropic', model: 'synthetic-model' })
+      expect((await callFunction('coach', { token: a.token, method: 'GET' })).body).toEqual({ configured: false, paused: true, provider: 'anthropic', model: 'synthetic-model', endpoint: 'simulated', simulated: true })
       const r = await callFunction('coach', { token: a.token, body: coachRequest() })
       expect([r.status, r.body.error]).toEqual([503, 'paused'])
     } finally {

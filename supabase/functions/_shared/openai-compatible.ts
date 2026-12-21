@@ -4,19 +4,13 @@
  * It uses the same system prompt, user message and output schema as anthropic.ts, so the gateway validates every answer
  * the same way. No SDK: `fetch` is passed in, which keeps the file dependency-free and testable.
  */
-import { ProviderError, type Provider } from './gateway.ts'
+import { ProviderError, withEvidence, type Provider } from './gateway.ts'
 import { OUTPUT_SCHEMA, SYSTEM_PROMPT, userMessage } from './anthropic.ts'
+import { PROVIDER_URLS, resolveEndpoint, safeBaseUrl } from './endpoint.ts'
 
-/** AI_PROVIDER values this adapter serves, with their documented base URLs. AI_BASE_URL overrides them. */
-export const OPENAI_COMPATIBLE: Record<string, string> = {
-  groq: 'https://api.groq.com/openai/v1',
-  gemini: 'https://generativelanguage.googleapis.com/v1beta/openai',
-  openrouter: 'https://openrouter.ai/api/v1',
-  // The Edge Functions run in Docker; this name reaches Ollama on the host machine (Docker Desktop).
-  ollama: 'http://host.docker.internal:11434/v1',
-  // Any other compatible service: AI_BASE_URL is required.
-  'openai-compatible': '',
-}
+/** AI_PROVIDER values this adapter serves, with their documented base URLs (endpoint.ts decides which address is used). */
+export const OPENAI_COMPATIBLE: Record<string, string> = Object.fromEntries(Object.entries(PROVIDER_URLS).filter(([name]) => name !== 'anthropic'))
+export { safeBaseUrl }
 
 export interface OpenAICompatibleOptions {
   baseUrl: string
@@ -36,25 +30,9 @@ export interface OpenAICompatibleOptions {
 /** Temporary technical failures. Anything else (bad request, bad key, unsupported schema) is never retried. */
 const TRANSIENT = new Set([408, 429, 500, 502, 503, 504])
 
-/**
- * The key may only travel over HTTPS. Plain HTTP is allowed solely for a model on this machine (Ollama).
- * Returns the normalised base URL, or null when it is missing or unsafe.
- */
-export function safeBaseUrl(raw: string | undefined): string | null {
-  if (!raw) return null
-  let url: URL
-  try {
-    url = new URL(raw)
-  } catch {
-    return null
-  }
-  const local = ['localhost', '127.0.0.1', '[::1]', 'host.docker.internal'].includes(url.hostname)
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) return null
-  if (url.username || url.password || url.search || url.hash) return null
-  return url.href.replace(/\/+$/, '')
-}
-
 interface Completion {
+  id?: string
+  model?: string
   choices?: { finish_reason?: string | null; message?: { content?: string | null; refusal?: string | null } }[]
   usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number }
 }
@@ -95,17 +73,19 @@ export function openaiCompatibleProvider(fetchFn: typeof fetch, options: OpenAIC
       } catch {
         return { output: null, tokens: 0 }
       }
+      // The provider's own identifiers, for verification: header first (Groq, OpenAI-style), then the body.
+      const found = withEvidence({ requestId: response.headers.get('x-request-id') ?? undefined, responseId: data.id, responseModel: data.model })
       const u = data.usage ?? {}
       const tokens = u.total_tokens ?? (u.prompt_tokens ?? 0) + (u.completion_tokens ?? 0)
       const choice = data.choices?.[0]
       // A refusal is final: reported as such, never rephrased, retried or sent elsewhere.
-      if (choice?.message?.refusal || choice?.finish_reason === 'content_filter') return { output: null, tokens, refused: true }
+      if (choice?.message?.refusal || choice?.finish_reason === 'content_filter') return { output: null, tokens, refused: true, ...found }
       // A cut-off answer is invalid output, with its cost.
-      if (choice?.finish_reason !== 'stop') return { output: null, tokens }
+      if (choice?.finish_reason !== 'stop') return { output: null, tokens, ...found }
       try {
-        return { output: JSON.parse(choice.message?.content ?? ''), tokens }
+        return { output: JSON.parse(choice.message?.content ?? ''), tokens, ...found }
       } catch {
-        return { output: null, tokens }
+        return { output: null, tokens, ...found }
       }
     },
   }
@@ -115,10 +95,11 @@ export function openaiCompatibleProvider(fetchFn: typeof fetch, options: OpenAIC
 export function openaiCompatibleFromEnv(fetchFn: typeof fetch, env: Record<string, string | undefined>, apiKey: string, model: string): Provider | null {
   const name = env.AI_PROVIDER ?? ''
   if (!(name in OPENAI_COMPATIBLE)) return null
-  const baseUrl = safeBaseUrl(env.AI_BASE_URL || OPENAI_COMPATIBLE[name])
-  if (!baseUrl) return null
+  // The same decision the gateway reports: an undeclared address gives no provider at all.
+  const endpoint = resolveEndpoint(env)
+  if (!endpoint || !endpoint.url) return null
   return openaiCompatibleProvider(fetchFn, {
-    baseUrl, apiKey, model, strict: env.AI_STRICT_SCHEMA !== 'false', reasoningEffort: env.AI_REASONING_EFFORT || undefined,
+    baseUrl: endpoint.url, apiKey, model, strict: env.AI_STRICT_SCHEMA !== 'false', reasoningEffort: env.AI_REASONING_EFFORT || undefined,
     tokenField: name === 'groq' ? 'max_completion_tokens' : 'max_tokens',
   })
 }

@@ -10,7 +10,7 @@ import { handle, readConfig, type Deps } from '../supabase/functions/_shared/gat
 const ID = '33333333-3333-4333-8333-333333333333'
 const REQUEST = { version: 1, question: 'How should I think about my training?', history: [], context: {} }
 const GOOD = { text: 'Keep going.', actions: [], followUps: [] }
-const config = readConfig({ AI_ENABLED: 'true', AI_PROVIDER: 'mock', AI_API_KEY: 'test-not-a-key', AI_MODEL: 'mock-model' })!
+const config = readConfig({ AI_ENABLED: 'true', AI_SIMULATED: 'true', AI_PROVIDER: 'mock', AI_API_KEY: 'test-not-a-key', AI_MODEL: 'mock-model' })!
 
 function setup(over: Partial<Deps> = {}) {
   const calls = { provider: 0, reserve: 0, tokens: [] as number[] }
@@ -48,7 +48,7 @@ describe('emergency AI switch', () => {
   })
   it('switched on, answers as before', async () => {
     const { calls, call } = setup()
-    expect((await call('GET')).body).toEqual({ configured: true, provider: 'mock', model: 'mock-model' })
+    expect((await call('GET')).body).toEqual({ configured: true, provider: 'mock', model: 'mock-model', endpoint: 'simulated', simulated: true })
     expect((await call('POST', REQUEST)).status).toBe(200)
     expect(calls.provider).toBe(1)
   })

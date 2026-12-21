@@ -108,7 +108,7 @@ export default function Coach() {
       if (controller.signal.aborted) throw new DOMException('Stopped', 'AbortError')
       if (import.meta.env.DEV) setDiagnostic([
         reply.safety ? 'safety rule (nothing sent)' : reply.notice ? `provider failure → offline answer (${reply.notice})` : reply.source === 'ai'
-          ? (reply.meta?.model ? `gateway reply · model ${reply.meta.model} · provider ${reply.meta.ms} ms` : 'gateway reply without model metadata (simulated or older gateway)')
+          ? (reply.meta?.model ? `gateway reply${reply.meta.simulated ? ' (declared simulation)' : ''} · model ${reply.meta.model} · provider ${reply.meta.ms} ms` : 'gateway reply without model metadata (older gateway)')
           : 'offline rules',
         reply.planned ? `app-built plan: ${reply.planned}` : '',
         `${Math.round(performance.now()-started)} ms total`,
@@ -116,7 +116,7 @@ export default function Coach() {
       // The conversation may have been deleted while waiting.
       if (useStore.getState().coach.conversations.some((c) => c.id === conversationId)) {
         post(conversationId, {
-          role: 'coach', text: reply.text, source: reply.source, notice: reply.notice, actions: reply.actions, ...(reply.meta?.model && { model: reply.meta.model }),
+          role: 'coach', text: reply.text, source: reply.source, notice: reply.notice, actions: reply.actions, ...(reply.meta?.model && { model: reply.meta.model }), ...(reply.meta?.simulated && { simulated: true }),
           proposals: reply.proposals.map((action) => ({
             action, ...(stated.tube && { stated }),
             ...(PREVIEWED.includes(action.type) && { preview: previewKey(propose(action, s, todayKey(), stated)) }),
@@ -207,7 +207,7 @@ export default function Coach() {
             <div className={cx('max-w-[88%] rounded-3xl px-4 py-3 text-sm', m.role === 'user' ? 'bg-lime font-bold text-ink' : 'border border-line bg-panel')}>
               <p className="whitespace-pre-line [overflow-wrap:anywhere]">{m.text}</p>
               {m.source === 'rules' && <p className="mt-1 text-xs text-fog">Local answer</p>}
-              {m.source === 'ai' && <p className="mt-1 text-xs text-fog">AI answer{m.model ? ` · ${m.model}` : ''}</p>}
+              {m.source === 'ai' && <p className="mt-1 text-xs text-fog">{m.simulated ? 'Simulated AI answer (test stand-in)' : 'AI answer'}{m.model ? ` · ${m.model}` : ''}</p>}
               {m.notice && <p className="mt-1 text-xs text-ember">{m.notice}</p>}
               {m.proposals?.map((_, i) => <ProposalCard key={i} conversationId={activeId} message={m} index={i} />)}
               {!!m.actions?.length && m.date === today && (

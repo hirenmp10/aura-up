@@ -2,7 +2,7 @@
  * Adapter for Anthropic's Messages API. The SDK client is passed in, so this file has no
  * dependencies. To support another provider, write the same `Provider` interface.
  */
-import { ProviderError, type Provider } from './gateway.ts'
+import { ProviderError, withEvidence, type Provider } from './gateway.ts'
 import { ACTION_TYPES, FOCUSES, MODES, SLOTS, TUBE_RATINGS, VENUES, type CoachRequest } from './protocol.ts'
 
 export const SYSTEM_PROMPT = `You are the coach inside a fitness app. You help with training, food logging and recovery.
@@ -74,6 +74,10 @@ export function userMessage(r: CoachRequest) {
 }
 
 interface MessageLike {
+  id?: string
+  model?: string
+  /** set by the official SDK from the `request-id` response header (not enumerable) */
+  _request_id?: string | null
   stop_reason: string | null
   content: { type: string; text?: string }[]
   usage: { input_tokens: number; output_tokens: number }
@@ -109,15 +113,16 @@ export function anthropicProvider(client: AnthropicClient, model: string): Provi
         // No status means the connection failed; a deliberate cancellation is not retried.
         throw new ProviderError(`provider request failed (${status ?? 'network'})`, !signal.aborted && (status === undefined || TRANSIENT.has(status)))
       }
+      const found = withEvidence({ requestId: message._request_id ?? undefined, responseId: message.id, responseModel: message.model })
       const tokens = message.usage.input_tokens + message.usage.output_tokens
       // A refusal is final: reported as such, never rephrased, retried or sent elsewhere.
-      if (message.stop_reason === 'refusal') return { output: null, tokens, refused: true }
+      if (message.stop_reason === 'refusal') return { output: null, tokens, refused: true, ...found }
       // A cut-off answer is invalid output, with its cost.
-      if (message.stop_reason !== 'end_turn') return { output: null, tokens }
+      if (message.stop_reason !== 'end_turn') return { output: null, tokens, ...found }
       try {
-        return { output: JSON.parse(message.content.find((b) => b.type === 'text')?.text ?? ''), tokens }
+        return { output: JSON.parse(message.content.find((b) => b.type === 'text')?.text ?? ''), tokens, ...found }
       } catch {
-        return { output: null, tokens }
+        return { output: null, tokens, ...found }
       }
     },
   }
