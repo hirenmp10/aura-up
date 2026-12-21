@@ -3,21 +3,36 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button, Card, Chip, PageHeader, cx } from '../components/ui'
 import { exerciseById } from '../data/exercises'
-import { completedDays, DAYS, nextDay, programById, programDay, programSession, PROGRAM_LEVELS, PROGRAMS, type ProgramLevel } from '../data/programs'
+import { combineProgram, COMBO_ID, COMBO_ORDER, completedDays, DAYS, nextDay, programById, programDay, programSession, PROGRAM_LEVELS, PROGRAMS, type ProgramLevel } from '../data/programs'
 import { uid, useStore } from '../store/useStore'
 
 const measureOf = (id: string) => exerciseById(id).measure
 const amountLabel = (id: string, n: number) => {
   const m = measureOf(id)
-  return m === 'reps' ? `× ${n}` : m === 'sec' ? `${n} s` : `${n} min`
+  return m === 'reps' ? `${n} reps` : m === 'sec' ? `${n} s` : `${n} min`
 }
 const LEVEL_KEY = (id: string) => `fitnessapp:program-level:${id}`
+const PARTS_KEY = 'fitnessapp:combo-parts'
+
+function savedParts(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(PARTS_KEY) ?? 'null')
+    const ok = Array.isArray(v) ? COMBO_ORDER.filter((id) => v.includes(id)) : []
+    return ok.length ? ok : [...COMBO_ORDER]
+  } catch { return [...COMBO_ORDER] }
+}
 
 /** Cards for the 30-day programmes, shown on the Workouts page. */
 export function ProgramList() {
   const workouts = useStore((s) => s.workouts)
   return (
     <div className="grid gap-4 md:grid-cols-2" data-testid="program-list">
+      <Link to={`/programs/${COMBO_ID}`} data-testid="combo-card" className="rounded-3xl border border-lime/60 bg-lime/10 p-5 hover:border-lime md:col-span-2">
+        <p className="text-xs font-extrabold uppercase tracking-widest text-lime">Mix and match</p>
+        <h2 className="display text-3xl italic">My Combined 30</h2>
+        <p className="mt-1 text-sm text-fog">Pick any of fat burn, arms, abs and face, and do them as one daily session.</p>
+        <p className="mt-1 text-xs font-bold text-fog">{(() => { const n = Math.max(...PROGRAM_LEVELS.map((l) => completedDays(workouts, COMBO_ID, l).size)); return n ? `${n} days done` : '30 days · 3 levels · timed' })()}</p>
+      </Link>
       {PROGRAMS.map((p) => {
         const best = Math.max(...PROGRAM_LEVELS.map((l) => completedDays(workouts, p.id, l).size))
         return (
@@ -35,7 +50,9 @@ export function ProgramList() {
 
 export default function Program() {
   const { id } = useParams()
-  const program = programById(id ?? '')
+  const isCombo = id === COMBO_ID
+  const [parts, setPartsState] = useState<string[]>(() => (typeof localStorage !== 'undefined' ? savedParts() : [...COMBO_ORDER]))
+  const program = isCombo ? combineProgram(parts) : programById(id ?? '')
   const { workouts, session, update, stopRest } = useStore()
   const navigate = useNavigate()
   const [level, setLevelState] = useState<ProgramLevel>(() => {
@@ -46,6 +63,12 @@ export default function Program() {
   const [picked, setPicked] = useState<number | null>(null)
   if (!program) return <p className="py-20 text-center text-fog">That programme doesn’t exist. <Link to="/workouts?tab=30-day" className="underline">See all</Link></p>
 
+  const togglePart = (pid: string) => {
+    const nextParts = parts.includes(pid) ? parts.filter((x) => x !== pid) : COMBO_ORDER.filter((x) => x === pid || parts.includes(x))
+    if (!nextParts.length) return
+    setPartsState(nextParts); setPicked(null)
+    try { localStorage.setItem(PARTS_KEY, JSON.stringify(nextParts)) } catch { /* storage off */ }
+  }
   const setLevel = (l: ProgramLevel) => { setLevelState(l); setPicked(null); try { localStorage.setItem(LEVEL_KEY(program.id), l) } catch { /* storage off */ } }
   const next = nextDay(program, done)
   const dayNo = picked ?? next
@@ -65,9 +88,18 @@ export default function Program() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader eyebrow="30-day programme" title={program.name} />
+      <PageHeader eyebrow={isCombo ? '30-day combined plan' : '30-day programme'} title={program.name} />
       <p className="text-fog">{program.tagline}</p>
       <p className="mt-2 rounded-2xl border border-line p-3 text-sm text-fog" data-testid="program-note">{program.note}</p>
+
+      {isCombo && (
+        <div className="mt-4" data-testid="combo-parts">
+          <p className="text-sm font-bold">Include</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {COMBO_ORDER.map((pid) => <Chip key={pid} active={parts.includes(pid)} onClick={() => togglePart(pid)}>{programById(pid)!.name.replace(/ 30$/, '')}</Chip>)}
+          </div>
+        </div>
+      )}
 
       <div className="mt-4 flex flex-wrap gap-2">
         {PROGRAM_LEVELS.map((l) => <Chip key={l} active={l === level} onClick={() => setLevel(l)}><span className="capitalize">{l}</span></Chip>)}

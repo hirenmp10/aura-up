@@ -51,7 +51,7 @@ export default function Coach() {
   /** why the last question has no answer */
   const [failed, setFailed] = useState('')
   const [status, setStatus] = useState<GatewayStatus>('offline')
-  const [sheet, setSheet] = useState<'history' | 'privacy' | null>(null)
+  const [sheet, setSheet] = useState<'history' | 'privacy' | null>(() => (params.get('settings') === 'privacy' ? 'privacy' : null))
   const navigate = useNavigate()
   const end = useRef<HTMLDivElement>(null)
 
