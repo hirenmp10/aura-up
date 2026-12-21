@@ -72,6 +72,27 @@ describe('deploy workflow: the plan step', () => {
     expect(push('x [deploy frontend]')).toMatchObject({ dry_run: 'false', target: 'frontend' })
     expect(push('x [deploy guest]')).toMatchObject({ dry_run: 'false', target: 'guest' })
   })
+  it('[dry-run <target>] rehearses that target and never deploys', () => {
+    expect(push('Rehearse [dry-run guest]')).toMatchObject({ dry_run: 'true', target: 'guest' })
+    expect(push('x [dry-run frontend]')).toMatchObject({ dry_run: 'true', target: 'frontend' })
+    expect(push('x [dry-run backend]')).toMatchObject({ dry_run: 'true', target: 'backend' })
+    expect(push('x [dry-run]')).toMatchObject({ dry_run: 'true', target: 'everything' })
+    expect(push('x [dry run guest]')).toMatchObject({ dry_run: 'true', target: 'everything' })
+    expect(push('x [dry-run guest] [deploy guest]')).toHaveProperty('error')
+    expect(push('x [dry-run guest] [live-smoke]')).toHaveProperty('error')
+  })
+  it('the Pages job checks Cloudflare read-only before anything else, in dry runs too', () => {
+    const job = yml.slice(yml.indexOf('\n  frontend:'), yml.indexOf('\n  smoke:'))
+    const check = job.indexOf('run: node scripts/hosted/cloudflare-check.mjs')
+    expect(check).toBeGreaterThan(0)
+    expect(check).toBeLessThan(job.indexOf('wrangler'))
+    expect(job.slice(job.lastIndexOf('- name:', check), check)).not.toMatch(/\bif:/)
+    expect(stepScript('Create the Pages project if it does not exist')).toContain('if [ "$EXISTS" = true ]; then')
+    expect(stepScript('Create the Pages project if it does not exist')).not.toContain('2>/dev/null')
+  })
+  it('the smoke test checks the address Cloudflare actually gave the project', () => {
+    expect(yml).toContain("APP_URL: ${{ vars.APP_URL || needs.frontend.outputs.app_url || format(")
+  })
   it('the live AI test needs its own marker and does not turn a dry run into a deploy', () => {
     expect(push('Check AI [live-smoke]')).toMatchObject({ dry_run: 'true', live_smoke: 'true' })
     expect(push('Ship [deploy]')).toMatchObject({ live_smoke: 'false' })

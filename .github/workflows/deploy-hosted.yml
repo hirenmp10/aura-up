@@ -7,7 +7,9 @@
 #   * the Actions tab "Run workflow" button, once this file has reached main through a reviewed PR.
 # Every run is a dry run unless asked otherwise: it builds, tests and reports what would
 # change, and writes nothing. A push deploys for real only when the newest commit message
-# holds [deploy], [deploy backend], [deploy frontend] or [deploy guest]. [deploy guest] publishes
+# holds [deploy], [deploy backend], [deploy frontend] or [deploy guest]. A push whose newest commit message
+# holds [dry-run guest] (or [dry-run backend|frontend|everything]) is a dry run of that target; with neither
+# marker a push is a dry run of everything. [deploy guest] publishes
 # the app with no backend at all: no accounts, no AI, every device keeps its own data (only the
 # Cloudflare settings are needed). Set required reviewers on the
 # "hosted" environment and each run also waits for a click on "Approve and deploy".
@@ -73,10 +75,11 @@ jobs:
             # [live-smoke] in the newest commit message is the explicit go-ahead for one real AI request.
             printf '%s' "$HEAD_MESSAGE" | grep -qF '[live-smoke]' && live_smoke=true
             marker="$(printf '%s' "$HEAD_MESSAGE" | grep -oE '\[deploy( (everything|backend|frontend|guest))?\]' | head -n1 || true)"
-            if [ -n "$marker" ]; then
-              dry_run=false
-              case "$marker" in *backend*) target=backend ;; *frontend*) target=frontend ;; *guest*) target=guest ;; esac
-            fi
+            # [dry-run <target>] picks what to rehearse without deploying (the Run workflow form needs this file on main).
+            rehearse="$(printf '%s' "$HEAD_MESSAGE" | grep -oE '\[dry-run( (everything|backend|frontend|guest))?\]' | head -n1 || true)"
+            if [ -n "$marker" ] && [ -n "$rehearse" ]; then echo "::error::The commit message asks for both a deploy and a dry run; keep one"; exit 1; fi
+            if [ -n "$marker" ]; then dry_run=false; fi
+            case "$marker$rehearse" in *backend*) target=backend ;; *frontend*) target=frontend ;; *guest*) target=guest ;; esac
           fi
           case "$target" in everything|backend|frontend|guest) ;; *) echo "::error::Unknown target"; exit 1 ;; esac
           # A guest app has no accounts and no AI gateway, so there is nothing for the live AI test to reach.
@@ -293,27 +296,46 @@ jobs:
     runs-on: ubuntu-24.04
     environment:
       name: hosted
-      url: ${{ vars.APP_URL || format('https://{0}.pages.dev', vars.CLOUDFLARE_PROJECT_NAME || 'aura-up') }}
+      url: ${{ vars.APP_URL || steps.after.outputs.app_url || steps.cloudflare.outputs.app_url || format('https://{0}.pages.dev', vars.CLOUDFLARE_PROJECT_NAME || 'aura-up') }}
     timeout-minutes: 10
+    outputs:
+      app_url: ${{ steps.after.outputs.app_url || steps.cloudflare.outputs.app_url }}
     env:
       DRY_RUN: ${{ needs.plan.outputs.dry_run }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_PROJECT_NAME: ${{ vars.CLOUDFLARE_PROJECT_NAME || 'aura-up' }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/hosted
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # Read-only, in dry runs too: a bad token, a wrong account ID or a missing Pages permission fails here
+      # instead of looking like "the project doesn't exist yet".
+      - name: Check the Cloudflare token, account and Pages project (read-only)
+        id: cloudflare
+        run: node scripts/hosted/cloudflare-check.mjs
       - uses: actions/download-artifact@v4
         with:
           name: dist
           path: dist
       - name: Create the Pages project if it does not exist
+        env:
+          EXISTS: ${{ steps.cloudflare.outputs.exists }}
         run: |
-          if npx --yes wrangler@4 pages project list 2>/dev/null | grep -qw "$CLOUDFLARE_PROJECT_NAME"; then
+          if [ "$EXISTS" = true ]; then
             echo "Pages project $CLOUDFLARE_PROJECT_NAME exists."
           elif [ "$DRY_RUN" = false ]; then
             npx --yes wrangler@4 pages project create "$CLOUDFLARE_PROJECT_NAME" --production-branch=main
           else
             echo "Dry run: would create Pages project $CLOUDFLARE_PROJECT_NAME."
           fi
+      - name: Read the project's address
+        id: after
+        if: needs.plan.outputs.dry_run == 'false' && steps.cloudflare.outputs.exists != 'true'
+        run: node scripts/hosted/cloudflare-check.mjs
       - name: Upload the app
         run: |
           if [ "$DRY_RUN" = false ]; then
@@ -330,7 +352,9 @@ jobs:
     environment: hosted
     timeout-minutes: 5
     env:
-      APP_URL: ${{ vars.APP_URL || format('https://{0}.pages.dev', vars.CLOUDFLARE_PROJECT_NAME || 'aura-up') }}
+      # A custom domain (vars.APP_URL) first, then the address Cloudflare gave the project, which has a suffix
+      # when the plain <name>.pages.dev was already taken.
+      APP_URL: ${{ vars.APP_URL || needs.frontend.outputs.app_url || format('https://{0}.pages.dev', vars.CLOUDFLARE_PROJECT_NAME || 'aura-up') }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       TARGET: ${{ needs.plan.outputs.target }}
     steps:

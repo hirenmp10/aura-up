@@ -92,17 +92,27 @@ Build size against Pages' free limits:
 
 ## What a real guest deploy does (not run)
 
-`.github/workflows/deploy-hosted.yml` with target **guest** (dispatch form, or a commit message on `deploy/hosted` containing `[deploy guest]`):
+`.github/workflows/deploy-hosted.yml` runs on a push to `deploy/hosted`. The workflow isn't on `main`, so GitHub's "Run workflow" form isn't offered; the newest commit message chooses what the run does:
 
-1. Checks the Cloudflare secrets. No Supabase settings are needed.
+- `[dry-run guest]`: a rehearsal of the guest target. It writes nothing.
+- `[deploy guest]`: the real guest deploy.
+- neither: a dry run of everything, which needs the Supabase settings.
+
+Steps for the guest target:
+
+1. Checks the Cloudflare secrets are present. No Supabase settings are needed.
 2. Runs the unit tests.
 3. Builds with empty `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY`.
 4. Scans the bundle for secrets.
 5. Checks the Pages limits and `_headers`.
-6. Creates the Pages project if it is missing, then uploads `dist/`.
-7. Checks that the live URL serves the app, a deep link opens and the security headers arrive.
+6. **Checks Cloudflare, read-only** (`scripts/hosted/cloudflare-check.mjs`, in dry runs too):
+   - the token is active and not about to expire;
+   - it can read Cloudflare Pages in the given account;
+   - whether the project exists, its real address, and that its production branch is `main`.
+7. Only in a real deploy: creates the Pages project if it is missing, then uploads `dist/`.
+8. Only in a real deploy: checks that the live URL serves the app, a deep link opens and the security headers arrive. It uses the address Cloudflare actually assigned, which has a suffix if `aura-up.pages.dev` was taken.
 
-Without `dry_run: false` or the `[deploy ...]` marker, it only builds and reports what it would upload.
+A dry run can prove the token reads Pages. It can't prove the token may *write* without writing. The token's **Edit** permission is therefore first exercised by the real deploy.
 
 ## What is needed from you (only when you approve a deploy)
 
