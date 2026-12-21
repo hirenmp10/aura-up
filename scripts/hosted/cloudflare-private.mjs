@@ -1,23 +1,24 @@
-// The friends-only Cloudflare deployment: Cloudflare Access (email one-time codes for the invited emails only), the
-// D1 database for the AI gateway, the Pages configuration, a "protected before published" gate and rollback.
+// The friends-only Cloudflare deployment: the D1 database for the AI gateway and its sign-in sessions, the Pages
+// configuration (Sign in with Google is built into the site's own functions), "fail closed" when the free daily
+// request allowance runs out, a gate that checks the published site really asks for sign-in, and rollback.
 //
 //   node scripts/hosted/cloudflare-private.mjs check      read-only: what exists and what is missing
-//   node scripts/hosted/cloudflare-private.mjs setup      creates what is missing (only with DRY_RUN=false)
-//   node scripts/hosted/cloudflare-private.mjs config     writes cloudflare/wrangler.toml and the secrets file
-//   node scripts/hosted/cloudflare-private.mjs gate URL…  fails unless every URL sends a visitor to the Access login
+//   node scripts/hosted/cloudflare-private.mjs setup      creates or fixes what is missing (only with DRY_RUN=false)
+//   node scripts/hosted/cloudflare-private.mjs config     writes cloudflare/wrangler.toml, dist/_routes.json and the secrets file
+//   node scripts/hosted/cloudflare-private.mjs gate URL…  fails unless every URL asks a visitor to sign in
 //   node scripts/hosted/cloudflare-private.mjs rollback   puts the previous production deployment back (DRY_RUN=false)
 //   node scripts/hosted/cloudflare-private.mjs evidence   read-only: Cloudflare's own log of recent Workers AI calls
 //
 // Settings come from the environment (the GitHub "hosted" environment in the deploy workflow):
 //   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_PROJECT_NAME, APP_URL (https://<project>.pages.dev),
+//   GOOGLE_CLIENT_ID (a variable: the Web client ID from Google Cloud; it is public, not a secret),
 //   BETA_EMAILS and OWNER_EMAILS (comma-separated; never printed), optional AI_* limits.
-// The token goes only to api.cloudflare.com in a header. Emails go only to Cloudflare (the Access policy) and to the
-// Pages secrets; the log shows how many there are, never which.
+// The token goes only to api.cloudflare.com in a header. Emails go only to the Pages secrets; the log shows how many
+// there are, never which. No Cloudflare Access / Zero Trust feature is used (Sprint 10).
 import { appendFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 export const API = 'https://api.cloudflare.com/client/v4'
-export const APP_NAME = 'Aura-Up (friends only)'
 export const D1_NAME = 'aura-up-coach'
 export const COMPATIBILITY_DATE = '2025-09-01'
 
@@ -45,7 +46,7 @@ function client({ token, accountId, fetch = globalThis.fetch }) {
     try { json = await res.json() } catch { /* not JSON */ }
     return { status: res.status, body: json }
   }
-  return { get: (p) => call('GET', p), post: (p, b) => call('POST', p, b), put: (p, b) => call('PUT', p, b) }
+  return { get: (p) => call('GET', p), post: (p, b) => call('POST', p, b), put: (p, b) => call('PUT', p, b), patch: (p, b) => call('PATCH', p, b) }
 }
 
 const denied = (r) => r.status === 401 || r.status === 403 || (r.body?.errors ?? []).some((e) => e.code === 10000 || e.code === 9109)
@@ -57,44 +58,14 @@ const said = (r) => {
 }
 const hostOf = (url) => { try { return new URL(url).host } catch { return '' } }
 
-/** Does an Access application protect this host and every subdomain (preview deployments)? */
-export function coversHost(app, host) {
-  const uris = [app.domain, ...(app.self_hosted_domains ?? []), ...(app.destinations ?? []).filter((d) => d.type === 'public').map((d) => d.uri)]
-    .filter(Boolean).map((u) => String(u).replace(/\/\*?$/, '').toLowerCase())
-  return { root: uris.includes(host), previews: uris.includes(`*.${host}`) }
-}
-
-/** The Access application this deploy manages: ours by name, or one that already protects the host. */
-const findApp = (apps, host) => apps.find((a) => a.name === APP_NAME) ?? apps.find((a) => a.type === 'self_hosted' && coversHost(a, host).root)
-
-/** What the Access application should look like: the site and its previews, email codes only, invited emails only. */
-export function appBody({ host, otpId, emails, existing }) {
-  return {
-    name: APP_NAME,
-    type: 'self_hosted',
-    domain: host,
-    destinations: [{ type: 'public', uri: host }, { type: 'public', uri: `*.${host}` }],
-    allowed_idps: [otpId],
-    auto_redirect_to_identity: true,
-    app_launcher_visible: false,
-    session_duration: '168h',
-    http_only_cookie_attribute: true,
-    same_site_cookie_attribute: 'lax',
-    policies: [{
-      ...(existing?.policies?.[0]?.id && { id: existing.policies[0].id }),
-      name: 'Invited friends',
-      decision: 'allow',
-      include: emails.map((email) => ({ email: { email } })),
-      precedence: 1,
-    }],
-  }
-}
+export const GOOGLE_CLIENT = /^[0-9]{6,30}-[a-z0-9]{10,64}\.apps\.googleusercontent\.com$/
+const PROJECT = /^[a-z0-9][a-z0-9-]{0,57}$/
 
 /**
  * Reads what exists. Returns { ok, lines, outputs, state } and never changes anything. `ok` is false only for
- * problems a setup run can't fix by itself (no Zero Trust organisation, missing token permissions, no emails).
+ * problems a setup run can't fix by itself (missing token permissions, no Google client ID, no emails).
  */
-export async function checkPrivate({ token, accountId, appUrl, beta, owners, fetch }) {
+export async function checkPrivate({ token, accountId, appUrl, project = 'aura-up', clientId, beta, owners, fetch }) {
   const lines = []
   const ok = (m) => lines.push(`ok  ${m}`)
   const todo = (m) => lines.push(`--  ${m}`)
@@ -104,51 +75,37 @@ export async function checkPrivate({ token, accountId, appUrl, beta, owners, fet
   const api = client({ token, accountId, fetch })
   const host = hostOf(appUrl)
   const emails = emailsFrom(beta, owners)
-  const state = { host, emails, teamDomain: null, otpId: null, app: null, d1: null }
+  const state = { host, emails, project, d1: null, pages: null, failOpen: null }
 
   if (!/^[0-9a-f]{32}$/.test(accountId ?? '')) fail('CLOUDFLARE_ACCOUNT_ID should be the 32-character account ID')
   if (!host.endsWith('.pages.dev')) fail(`APP_URL must be the project's https://<name>.pages.dev address (got "${host || appUrl}")`)
+  if (!PROJECT.test(project ?? '')) fail('CLOUDFLARE_PROJECT_NAME should be a Pages project name (lower-case letters, digits and dashes)')
   if (errors.length) return { ok: false, lines, outputs: {}, state }
-  // An empty invite list is reported, but the account is still checked so one dry run lists everything missing.
+  // Each problem is reported and the account is still checked, so one dry run lists everything missing.
   if (emails.length === 0) fail('BETA_EMAILS is empty: add the invited emails (comma-separated) as a secret in the hosted environment')
   else ok(`${emails.length} invited email(s), ${emailsFrom(owners).length} owner(s)`)
+  if (!clientId) fail('GOOGLE_CLIENT_ID is missing: create a Web OAuth client in Google Cloud (Authorized JavaScript origin: ' + `https://${host}` + ') and add its client ID as a variable in the hosted environment')
+  else if (!GOOGLE_CLIENT.test(clientId)) fail('GOOGLE_CLIENT_ID doesn\'t look like a Google Web client ID (…-….apps.googleusercontent.com)')
+  else ok('Google client ID is set')
 
-  const org = await api.get('/access/organizations')
-  // Without Zero Trust, Cloudflare answers 403 "access.api.error.not_enabled" (code 9999): not a missing permission.
-  const notEnabled = (org.body?.errors ?? []).some((e) => /not_enabled/.test(String(e.message)))
-  if (notEnabled) fail('Cloudflare Zero Trust isn\'t set up for this account yet. Open Zero Trust in the Cloudflare dashboard once, pick a team name and the Free plan (Cloudflare asks for payment details even for Free; it isn\'t charged)' + said(org))
-  else if (denied(org)) fail('The token can\'t read Cloudflare Access. Add "Access: Organizations, Identity Providers, and Groups · Edit" and "Access: Apps and Policies · Edit" to CLOUDFLARE_API_TOKEN' + said(org))
-  else if (!org.body?.success || !org.body.result?.auth_domain) fail('Cloudflare Zero Trust isn\'t set up for this account yet. Open Zero Trust in the Cloudflare dashboard once, pick a team name and the Free plan (Cloudflare asks for payment details even for Free; it isn\'t charged)')
-  else {
-    state.teamDomain = `https://${org.body.result.auth_domain}`
-    ok(`Zero Trust team: ${state.teamDomain}`)
-    const idps = await api.get('/access/identity_providers')
-    if (denied(idps)) fail('The token can\'t read Access login methods. Add "Access: Organizations, Identity Providers, and Groups · Edit" to CLOUDFLARE_API_TOKEN' + said(idps))
-    else {
-      state.otpId = (idps.body?.result ?? []).find((p) => p.type === 'onetimepin')?.id ?? null
-      state.otpId ? ok('email one-time codes are on') : todo('will switch on email one-time codes (One-time PIN)')
-    }
-    const apps = await api.get('/access/apps?per_page=100')
-    if (denied(apps)) fail('The token can\'t read Access applications. Add "Access: Apps and Policies · Edit" to CLOUDFLARE_API_TOKEN' + said(apps))
-    else {
-      state.app = findApp(apps.body?.result ?? [], host) ?? null
-      if (!state.app) todo(`will create the Access application for ${host} and its previews`)
-      else {
-        const cover = coversHost(state.app, host)
-        const invited = new Set((state.app.policies ?? []).flatMap((p) => (p.decision === 'allow' ? p.include ?? [] : [])).map((r) => r.email?.email?.toLowerCase()).filter(Boolean))
-        const same = invited.size === emails.length && emails.every((e) => invited.has(e))
-        ok(`Access application "${state.app.name}" exists`)
-        if (!cover.root || !cover.previews) todo(`will make it protect ${host} and *.${host}`)
-        if (!same) todo('will update its invite list to match BETA_EMAILS and OWNER_EMAILS')
-      }
-    }
-  }
   const d1 = await api.get(`/d1/database?name=${D1_NAME}`)
   if (denied(d1)) fail('The token can\'t read D1. Add "D1 · Edit" to CLOUDFLARE_API_TOKEN' + said(d1))
   else {
     state.d1 = (d1.body?.result ?? []).find((d) => d.name === D1_NAME) ?? null
     state.d1 ? ok(`D1 database ${D1_NAME} exists`) : todo(`will create the D1 database ${D1_NAME} (free plan: up to 10 databases, 5 GB)`)
   }
+
+  // Fail closed: on Workers Free, when the daily request allowance runs out, "fail open" would serve the static app
+  // without running the sign-in gate. It must be off for production and previews.
+  const pages = await api.get(`/pages/projects/${project}`)
+  if (denied(pages)) fail('The token can\'t read Pages. Add "Cloudflare Pages · Edit" to CLOUDFLARE_API_TOKEN' + said(pages))
+  else if (pages.body?.success) {
+    state.pages = pages.body.result
+    const configs = state.pages.deployment_configs ?? {}
+    state.failOpen = ['production', 'preview'].filter((e) => configs[e]?.fail_open !== false)
+    state.failOpen.length ? todo(`will set ${state.failOpen.join(' and ')} to fail closed when the free daily request allowance runs out`) : ok('production and previews fail closed when the free daily request allowance runs out')
+  } else todo(`will set the new project ${project} to fail closed when the free daily request allowance runs out`)
+
   // Only the live-evidence check reads AI Gateway; a deploy works without it, so a missing permission is a warning.
   const gateways = await api.get('/ai-gateway/gateways?per_page=50')
   if (denied(gateways)) warn('The token can\'t read AI Gateway. Add "AI Gateway · Read" to CLOUDFLARE_API_TOKEN for the live-evidence check (a deploy works without it)' + said(gateways))
@@ -156,15 +113,26 @@ export async function checkPrivate({ token, accountId, appUrl, beta, owners, fet
     const found = (gateways.body.result ?? []).some((g) => g.id === 'default')
     ok(`the token can read AI Gateway (${found ? 'gateway "default" exists' : 'Cloudflare creates gateway "default" on the first AI request'})`)
   }
+
+  // Access is no longer used. A token that can still read it has permissions left over from Sprint 09: say so, once.
+  const access = await api.get('/access/apps?per_page=1')
+  if (access.body?.success) warn('CLOUDFLARE_API_TOKEN still has Cloudflare Access permissions, which nothing uses any more. Remove "Access: Apps and Policies · Edit" and "Access: Organizations, Identity Providers, and Groups · Edit" from the token')
   return {
     ok: errors.length === 0,
     lines,
     state,
-    outputs: { team_domain: state.teamDomain ?? '', aud: state.app?.aud ?? '', d1_id: state.d1?.uuid ?? '' },
+    outputs: { d1_id: state.d1?.uuid ?? '' },
   }
 }
 
-/** Creates or updates what checkPrivate found missing. Only with apply=true; otherwise it reports the plan. */
+/** Sets production and previews to fail closed (Pages "fail_open": false). */
+async function failClosed(api, project) {
+  const r = await api.patch(`/pages/projects/${project}`, { deployment_configs: { production: { fail_open: false }, preview: { fail_open: false } } })
+  const configs = r.body?.result?.deployment_configs ?? {}
+  return r.body?.success === true && configs.production?.fail_open === false && configs.preview?.fail_open === false
+}
+
+/** Creates or fixes what checkPrivate found missing. Only with apply=true; otherwise it reports the plan. */
 export async function setupPrivate(options) {
   const checked = await checkPrivate(options)
   if (!checked.ok || !options.apply) return checked
@@ -172,25 +140,18 @@ export async function setupPrivate(options) {
   const api = client(options)
   const fail = (m) => { lines.push(`::error::${m}`); return { ok: false, lines, state, outputs: {} } }
 
-  if (!state.otpId) {
-    const r = await api.post('/access/identity_providers', { name: 'Email code', type: 'onetimepin', config: {} })
-    if (!r.body?.success) return fail(`Couldn't switch on email one-time codes (${describe(r.body)})`)
-    state.otpId = r.body.result.id
-    lines.push('ok  switched on email one-time codes')
-  }
-  const body = appBody({ host: state.host, otpId: state.otpId, emails: state.emails, existing: state.app })
-  const r = state.app ? await api.put(`/access/apps/${state.app.id}`, body) : await api.post('/access/apps', body)
-  if (!r.body?.success) return fail(`Couldn't ${state.app ? 'update' : 'create'} the Access application (${describe(r.body)})`)
-  state.app = r.body.result
-  lines.push(`ok  Access application protects ${state.host} and *.${state.host} for ${state.emails.length} invited email(s)`)
-
   if (!state.d1) {
     const d = await api.post('/d1/database', { name: D1_NAME })
     if (!d.body?.success) return fail(`Couldn't create the D1 database (${describe(d.body)})`)
     state.d1 = d.body.result
     lines.push(`ok  created the D1 database ${D1_NAME}`)
   }
-  return { ok: true, lines, state, outputs: { team_domain: state.teamDomain, aud: state.app.aud ?? '', d1_id: state.d1.uuid ?? '' } }
+  if (!state.pages) return fail(`The Pages project ${state.project} doesn't exist yet; create it before setup`)
+  if (state.failOpen.length) {
+    if (!(await failClosed(api, state.project))) return fail('Couldn\'t set the Pages project to fail closed; nothing was published')
+    lines.push('ok  production and previews now fail closed when the free daily request allowance runs out')
+  }
+  return { ok: true, lines, state, outputs: { d1_id: state.d1.uuid ?? '' } }
 }
 
 const LIMIT_VARS = ['AI_PER_MINUTE', 'AI_PER_DAY', 'AI_PER_DAY_TOTAL', 'AI_MONTHLY_TOKENS_PER_USER', 'AI_MONTHLY_TOKENS_TOTAL', 'AI_MAX_OUTPUT_TOKENS', 'AI_TIMEOUT_MS', 'AI_RETRIES']
@@ -200,15 +161,15 @@ const tomlString = (v) => JSON.stringify(String(v))
  * The Pages configuration for the deploy (cloudflare/wrangler.toml): the D1 and Workers AI bindings and the
  * non-secret settings. It becomes the source of truth for those in the Pages project. Secrets are separate.
  */
-export function wranglerToml({ project, appUrl, teamDomain, aud, d1Id, env = {} }) {
-  if (!/^[a-z0-9][a-z0-9-]{0,57}$/.test(project)) throw new Error('bad project name')
-  if (!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(teamDomain ?? '')) throw new Error('the Zero Trust team domain is missing')
-  if (!/^[a-f0-9]{64}$/.test(aud ?? '')) throw new Error('the Access application audience tag is missing')
+export function wranglerToml({ project, appUrl, clientId, d1Id, env = {} }) {
+  if (!PROJECT.test(project ?? '')) throw new Error('bad project name')
+  if (!GOOGLE_CLIENT.test(clientId ?? '')) throw new Error('the Google client ID is missing')
   if (!/^[0-9a-f-]{36}$/.test(d1Id ?? '')) throw new Error('the D1 database id is missing')
   const vars = {
     APP_ORIGIN: new URL(appUrl).origin,
-    ACCESS_TEAM_DOMAIN: teamDomain,
-    ACCESS_AUD: aud,
+    GOOGLE_CLIENT_ID: clientId,
+    ...(/^\d{1,2}$/.test(env.SESSION_DAYS ?? '') && { SESSION_DAYS: env.SESSION_DAYS }),
+    ...(/^\d{1,3}$/.test(env.SESSION_IDLE_HOURS ?? '') && { SESSION_IDLE_HOURS: env.SESSION_IDLE_HOURS }),
     AI_ENABLED: env.AI_ENABLED === 'false' ? 'false' : 'true',
     AI_PROVIDER: env.AI_PROVIDER || 'workers-ai',
     AI_GATEWAY_ID: env.AI_GATEWAY_ID ?? 'default',
@@ -236,6 +197,12 @@ export function wranglerToml({ project, appUrl, teamDomain, aud, d1Id, env = {} 
   ].join('\n')
 }
 
+/**
+ * dist/_routes.json: every request runs the functions, so the sign-in gate sees every page, file and preview.
+ * (Without Functions in the path a static file would be served without a session check.)
+ */
+export const ROUTES = { version: 1, include: ['/*'], exclude: [] }
+
 /** The Pages secrets: the invite list, the owners and, for a key-based provider, its key. */
 export function secrets(env) {
   const out = { BETA_EMAILS: emailsFrom(env.BETA_EMAILS, env.OWNER_EMAILS).join(','), OWNER_EMAILS: emailsFrom(env.OWNER_EMAILS).join(',') }
@@ -244,28 +211,39 @@ export function secrets(env) {
 }
 
 /**
- * The gate: every URL must send a visitor who isn't signed in to the Access login of this team. A page, an API
- * answer or a redirect anywhere else means the site would be public, so nothing is published.
+ * The gate: every URL must ask a visitor who isn't signed in to sign in, and show nothing else. Pages get the Google
+ * sign-in page (the app's own address) or "This address is private" (any other address of the project), the API
+ * answers 401 JSON and a built file a bare 401. A 200, a redirect or a "not set up" page means it isn't safe.
  */
-export async function checkProtected({ urls, teamDomain, fetch = globalThis.fetch }) {
+export async function checkProtected({ urls, fetch = globalThis.fetch }) {
   const lines = []
   let ok = true
-  const team = hostOf(teamDomain)
   for (const url of urls) {
     let res
+    let path = ''
+    try { path = new URL(url).pathname } catch { /* checked below */ }
+    const api = path.startsWith('/api/')
     try {
-      res = await fetch(url, { redirect: 'manual', headers: { accept: 'text/html' } })
+      res = await fetch(url, { redirect: 'manual', headers: { accept: api ? 'application/json' : 'text/html' }, cache: 'no-store' })
     } catch (e) {
       ok = false
       lines.push(`::error::${url} could not be reached (${e?.message ?? e})`)
       continue
     }
-    const location = res.headers.get('location') ?? ''
-    let target = ''
-    try { target = new URL(location, url).host } catch { /* none */ }
-    const toLogin = [301, 302, 303, 307, 308].includes(res.status) && (target === team || (target === hostOf(url) && location.includes('/cdn-cgi/access/login')))
-    if (toLogin) lines.push(`ok  ${url} asks for the Access login`)
-    else { ok = false; lines.push(`::error::${url} is NOT protected: answered ${res.status}${location ? ` → ${target}` : ''} instead of the Access login`) }
+    const text = await res.text().catch(() => '')
+    const what = api ? (res.status === 401 && /"error":\s*"signed_out"/.test(text) ? 'refuses without a session' : '')
+      : res.status !== 401 ? ''
+      : text.includes('data-aura-signin="google"') ? 'shows the Google sign-in page'
+      : text.includes('This address is private') ? 'is locked (only the app\'s own address can sign in)'
+      : text.trim() === 'Sign in required' ? 'refuses without a session'
+      : ''
+    const store = res.headers.get('cache-control') ?? ''
+    if (what && /no-store/.test(store)) lines.push(`ok  ${url} ${what}`)
+    else {
+      ok = false
+      const why = res.status === 503 ? ' (the site says it isn\'t set up: check GOOGLE_CLIENT_ID, the invite list and the D1 binding)' : ''
+      lines.push(`::error::${url} is NOT protected: answered ${res.status}${res.headers.get('location') ? ' with a redirect' : ''}${what ? ' without no-store' : ''} instead of asking to sign in${why}`)
+    }
   }
   return { ok, lines }
 }
@@ -331,18 +309,19 @@ function output(values) {
 async function main() {
   const [command, ...rest] = process.argv.slice(2)
   const env = process.env
-  const base = { token: env.CLOUDFLARE_API_TOKEN, accountId: env.CLOUDFLARE_ACCOUNT_ID, appUrl: env.APP_URL, beta: env.BETA_EMAILS, owners: env.OWNER_EMAILS }
+  const base = { token: env.CLOUDFLARE_API_TOKEN, accountId: env.CLOUDFLARE_ACCOUNT_ID, appUrl: env.APP_URL, project: env.CLOUDFLARE_PROJECT_NAME || 'aura-up', clientId: env.GOOGLE_CLIENT_ID, beta: env.BETA_EMAILS, owners: env.OWNER_EMAILS }
   let result
   if (command === 'check') result = await checkPrivate(base)
   else if (command === 'setup') result = await setupPrivate({ ...base, apply: env.DRY_RUN === 'false' })
   else if (command === 'config') {
-    writeFileSync('cloudflare/wrangler.toml', wranglerToml({ project: env.CLOUDFLARE_PROJECT_NAME, appUrl: env.APP_URL, teamDomain: env.ACCESS_TEAM_DOMAIN, aud: env.ACCESS_AUD, d1Id: env.D1_ID, env }))
+    writeFileSync('cloudflare/wrangler.toml', wranglerToml({ project: env.CLOUDFLARE_PROJECT_NAME, appUrl: env.APP_URL, clientId: env.GOOGLE_CLIENT_ID, d1Id: env.D1_ID, env }))
+    writeFileSync('dist/_routes.json', JSON.stringify(ROUTES))
     writeFileSync(rest[0] ?? `${env.RUNNER_TEMP ?? '.'}/pages-secrets.json`, JSON.stringify(secrets(env)), { mode: 0o600 })
-    result = { ok: true, lines: ['ok  wrote cloudflare/wrangler.toml and the secrets file'] }
+    result = { ok: true, lines: ['ok  wrote cloudflare/wrangler.toml, dist/_routes.json and the secrets file'] }
   } else if (command === 'gate') {
-    // Access changes can take a little while to reach every Cloudflare location, so try for up to a minute.
+    // A new deployment can take a little while to reach every Cloudflare location, so try for up to a minute.
     for (let i = 0; i < 6; i++) {
-      result = await checkProtected({ urls: rest, teamDomain: env.ACCESS_TEAM_DOMAIN })
+      result = await checkProtected({ urls: rest })
       if (result.ok) break
       await new Promise((r) => setTimeout(r, 10_000))
     }

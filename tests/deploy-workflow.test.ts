@@ -198,7 +198,7 @@ describe('live AI smoke test guards (verdicts are tested in ai-verification.test
   })
 })
 
-describe('deploy workflow: friends-only site (Cloudflare Access, D1, Workers AI)', () => {
+describe('deploy workflow: friends-only site (Google sign-in, D1, Workers AI)', () => {
   const push = (message: string) => plan({ EVENT: 'push', HEAD_MESSAGE: message })
   const job = (name: string) => {
     const start = yml.indexOf(`\n  ${name}:\n`)
@@ -245,24 +245,37 @@ describe('deploy workflow: friends-only site (Cloudflare Access, D1, Workers AI)
     const all = steps(job('private'))
     for (const write of writes) {
       const found = all.filter((s) => write.test(s.text))
-      expect(found.length, String(write)).toBe(1)
-      expect(found[0].if, String(write)).toBe("needs.plan.outputs.dry_run == 'false'")
+      expect(found.length, String(write)).toBeGreaterThan(0)
+      for (const step of found) expect(step.if, String(write)).toBe("needs.plan.outputs.dry_run == 'false'")
     }
     expect(stepScript('Create the Pages project if it does not exist')).toContain('elif [ "$DRY_RUN" = false ]; then')
     expect(job('private')).toMatch(/elif \[ "\$DRY_RUN" = false \]; then\n\s+# [^\n]*\n\s+npx --yes "\$WRANGLER" pages project create/)
-    // Access and D1 are created by the helper only when DRY_RUN is false (tested in cloudflare-private.test.ts).
+    // D1 and the fail-closed setting are changed by the helper only when DRY_RUN is false (tested in cloudflare-private.test.ts).
     expect(job('private')).toContain('DRY_RUN: ${{ needs.plan.outputs.dry_run }}')
   })
-  it('nothing is uploaded until the site, a preview address and the API are shown to ask for the Access login', () => {
+  it('no Cloudflare Access: nothing reads or writes Access, and the build is checked in workerd before any upload', () => {
+    expect(job('private')).not.toMatch(/ACCESS_|team_domain|cloudflareaccess|\[access\]/i)
+    // The runtime check (preflight, which the private job needs) runs the exact bundle and shows it asks for sign-in.
+    expect(job('preflight')).toContain('node scripts/cloudflare/runtime-check.mjs')
+    expect(job('private')).toMatch(/needs: \[plan, preflight\]/)
+    expect(readFileSync('scripts/cloudflare/runtime-check.mjs', 'utf8')).toContain('a signed-out visitor gets the Google sign-in page, never the app')
+  })
+  it('fail closed, routes and secrets are in place before the upload; afterwards every address must ask for sign-in', () => {
     const text = job('private')
-    const gate = text.indexOf('cloudflare-private.mjs gate "https://$HOST/" "https://$(openssl rand -hex 4).$HOST/" "https://$HOST/api/me"')
-    expect(gate).toBeGreaterThan(0)
-    expect(gate).toBeLessThan(text.indexOf('pages secret bulk'))
-    expect(gate).toBeLessThan(text.indexOf('pages deploy'))
-    expect(text.indexOf('d1 migrations apply')).toBeLessThan(text.indexOf('pages deploy'))
-    // After publishing: the same check on the new deployment, with a rollback when it fails.
-    const after = text.slice(text.indexOf('pages deploy'))
-    expect(after).toMatch(/if ! node scripts\/hosted\/cloudflare-private\.mjs gate[^\n]*\n[\s\S]*?cloudflare-private\.mjs rollback[\s\S]*?exit 1/)
+    const deploy = text.indexOf('pages deploy --project-name')
+    for (const before of ['cloudflare-private.mjs setup', 'cloudflare-private.mjs config', 'd1 migrations apply', 'pages secret bulk']) {
+      expect(text.indexOf(before), before).toBeGreaterThan(0)
+      expect(text.indexOf(before), before).toBeLessThan(deploy)
+    }
+    expect(readFileSync('scripts/hosted/cloudflare-private.mjs', 'utf8')).toContain("writeFileSync('dist/_routes.json', JSON.stringify(ROUTES))")
+    const after = text.slice(deploy)
+    expect(after).toContain('urls=("https://$HOST/" "https://$HOST/$asset" "https://$HOST/api/me")')
+    expect(after).toContain('urls+=("$DEPLOYMENT_URL/" "$DEPLOYMENT_URL/$asset")')
+    // A failed check rolls back; with nothing to go back to, a closed page (no app) replaces the deployment.
+    expect(after).toMatch(/if ! node scripts\/hosted\/cloudflare-private\.mjs gate[^\n]*\n[\s\S]*?cloudflare-private\.mjs rollback[\s\S]*?This site is closed[\s\S]*?exit 1/)
+    const closed = after.slice(after.indexOf('This site is closed'), after.indexOf('exit 1'))
+    expect(closed).toContain('cd "$RUNNER_TEMP/closed"')
+    expect(closed).not.toContain('dist')
   })
   it('the secrets file and generated configuration are private and always removed', () => {
     const text = job('private')
@@ -275,12 +288,15 @@ describe('deploy workflow: friends-only site (Cloudflare Access, D1, Workers AI)
   })
   it('a missing invite list stops a real deploy, but a dry run reports it and goes on checking', () => {
     const check = stepScript('Check the hosted settings (names only)')
-    const run = (DRY_RUN: string, HAS_BETA_EMAILS: string) => spawnSync('bash', ['-e', '-c', check.slice(0, check.indexOf('[ "$fail" = 0 ]')) + '\necho "fail=$fail"'], {
-      env: { PATH: process.env.PATH, TARGET: 'private', DRY_RUN, HAS_BETA_EMAILS, HAS_CLOUDFLARE: 'true', APP_URL: 'https://aura-up.pages.dev', CLOUDFLARE_PROJECT_NAME: 'aura-up' }, encoding: 'utf8',
+    const run = (DRY_RUN: string, HAS_BETA_EMAILS: string, GOOGLE_CLIENT_ID = 'x.apps.googleusercontent.com') => spawnSync('bash', ['-e', '-c', check.slice(0, check.indexOf('[ "$fail" = 0 ]')) + '\necho "fail=$fail"'], {
+      env: { PATH: process.env.PATH, TARGET: 'private', DRY_RUN, HAS_BETA_EMAILS, GOOGLE_CLIENT_ID, HAS_CLOUDFLARE: 'true', APP_URL: 'https://aura-up.pages.dev', CLOUDFLARE_PROJECT_NAME: 'aura-up' }, encoding: 'utf8',
     }).stdout
     expect(run('false', 'false')).toMatch(/::error::Missing secrets\.BETA_EMAILS[\s\S]*fail=1/)
     expect(run('true', 'false')).toMatch(/::warning::Missing secrets\.BETA_EMAILS[\s\S]*fail=0/)
-    expect(run('false', 'true')).toMatch(/ok  secrets\.BETA_EMAILS[\s\S]*fail=0/)
+    expect(run('false', 'true')).toMatch(/ok  secrets\.BETA_EMAILS[\s\S]*ok  vars\.GOOGLE_CLIENT_ID[\s\S]*fail=0/)
+    // The Google client ID too: a real deploy stops without it, a dry run reports it and goes on.
+    expect(run('false', 'true', '')).toMatch(/::error::Missing vars\.GOOGLE_CLIENT_ID[\s\S]*fail=1/)
+    expect(run('true', 'true', '')).toMatch(/::warning::Missing vars\.GOOGLE_CLIENT_ID[\s\S]*fail=0/)
     // Saved as a plain variable instead of a secret: named plainly, value never read, and it stops even a dry run.
     const mixed = spawnSync('bash', ['-e', '-c', check.slice(0, check.indexOf('[ "$fail" = 0 ]')) + '\necho "fail=$fail"'], {
       env: { PATH: process.env.PATH, TARGET: 'private', DRY_RUN: 'true', HAS_BETA_EMAILS: 'false', BETA_EMAILS_IS_VARIABLE: 'true', OWNER_EMAILS_IS_VARIABLE: 'false', HAS_CLOUDFLARE: 'true', APP_URL: 'https://aura-up.pages.dev', CLOUDFLARE_PROJECT_NAME: 'aura-up' }, encoding: 'utf8',
@@ -291,6 +307,7 @@ describe('deploy workflow: friends-only site (Cloudflare Access, D1, Workers AI)
     const top = job('preflight')
     expect(top).toContain("BETA_EMAILS_IS_VARIABLE: ${{ vars.BETA_EMAILS != '' }}")
     expect(top).not.toMatch(/\$\{\{ vars\.(BETA|OWNER)_EMAILS \}\}/)
+    expect(top).toContain('GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}')
   }, 30_000)
   it('pins one Wrangler version and turns its telemetry off', () => {
     const top = yml.slice(0, yml.indexOf('\njobs:'))
