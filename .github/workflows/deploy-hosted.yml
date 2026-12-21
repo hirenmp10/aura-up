@@ -142,6 +142,10 @@ jobs:
       HAS_SUPABASE_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN != '' }}
       HAS_CLOUDFLARE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
       HAS_BETA_EMAILS: ${{ secrets.BETA_EMAILS != '' }}
+      HAS_OWNER_EMAILS: ${{ secrets.OWNER_EMAILS != '' }}
+      # Only whether they exist as plain variables (a common mix-up): their values are never read here.
+      BETA_EMAILS_IS_VARIABLE: ${{ vars.BETA_EMAILS != '' }}
+      OWNER_EMAILS_IS_VARIABLE: ${{ vars.OWNER_EMAILS != '' }}
       TARGET: ${{ needs.plan.outputs.target }}
       DRY_RUN: ${{ needs.plan.outputs.dry_run }}
     steps:
@@ -161,6 +165,14 @@ jobs:
             if [ "$HAS_BETA_EMAILS" = true ]; then echo "ok  secrets.BETA_EMAILS"
             elif [ "$DRY_RUN" = true ]; then echo "::warning::Missing secrets.BETA_EMAILS (the invited emails, comma-separated); a real deploy stops here"
             else echo "::error::Missing secrets.BETA_EMAILS (the invited emails, comma-separated)"; fail=1; fi
+            for name in BETA_EMAILS OWNER_EMAILS; do
+              is_var="${name}_IS_VARIABLE"
+              if [ "${!is_var}" = true ]; then
+                echo "::error::$name is saved as a variable. Save it as a secret instead: Settings → Environments → hosted → Environment secrets (then delete the variable)"; fail=1
+              fi
+            done
+            if [ "$HAS_OWNER_EMAILS" = true ]; then echo "ok  secrets.OWNER_EMAILS"
+            else echo "::warning::No secrets.OWNER_EMAILS: nobody will see the 'AI Coach for everyone' switch (the AI_ENABLED variable still works)"; fi
           fi
           [ "$TARGET" = guest ] || [ "$TARGET" = private ] || need vars.SUPABASE_PROJECT_REF "$SUPABASE_PROJECT_REF"
           need "APP_URL (variable, or https://<Pages project>.pages.dev)" "$APP_URL"
