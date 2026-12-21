@@ -82,22 +82,24 @@ export function readConfig(env: Record<string, string | undefined>): Config | nu
   if (env.AI_ENABLED !== 'true' || !provider || !apiKey || !model) return null
   const endpoint = resolveEndpoint(env)
   if (!endpoint) return null
+  return { provider, apiKey, model, endpoint, simulated: endpoint.kind === 'simulated', limits: readLimits(env) }
+}
+
+/** The limits from the environment, each capped; also used by the Cloudflare gateway, whose provider has no key. */
+export function readLimits(env: Record<string, string | undefined>): Limits {
   const n = (key: string, fallback: number, max: number) => {
     const v = Number(env[key])
     return Number.isFinite(v) && v >= 0 && env[key] !== '' && env[key] !== undefined ? Math.min(v, max) : fallback
   }
   return {
-    provider, apiKey, model, endpoint, simulated: endpoint.kind === 'simulated',
-    limits: {
-      perMinute: n('AI_PER_MINUTE', 5, 60),
-      perDay: n('AI_PER_DAY', 30, 500),
-      monthlyTokensPerUser: n('AI_MONTHLY_TOKENS_PER_USER', 200_000, 10_000_000),
-      monthlyTokensTotal: n('AI_MONTHLY_TOKENS_TOTAL', 2_000_000, 1_000_000_000),
-      maxOutputTokens: n('AI_MAX_OUTPUT_TOKENS', 4000, 16_000),
-      timeoutMs: n('AI_TIMEOUT_MS', 30_000, 60_000),
-      retries: n('AI_RETRIES', 1, 2),
-      cancelPollMs: Math.max(100, n('AI_CANCEL_POLL_MS', 1000, 10_000)),
-    },
+    perMinute: n('AI_PER_MINUTE', 5, 60),
+    perDay: n('AI_PER_DAY', 30, 500),
+    monthlyTokensPerUser: n('AI_MONTHLY_TOKENS_PER_USER', 200_000, 10_000_000),
+    monthlyTokensTotal: n('AI_MONTHLY_TOKENS_TOTAL', 2_000_000, 1_000_000_000),
+    maxOutputTokens: n('AI_MAX_OUTPUT_TOKENS', 4000, 16_000),
+    timeoutMs: n('AI_TIMEOUT_MS', 30_000, 60_000),
+    retries: n('AI_RETRIES', 1, 2),
+    cancelPollMs: Math.max(100, n('AI_CANCEL_POLL_MS', 1000, 10_000)),
   }
 }
 

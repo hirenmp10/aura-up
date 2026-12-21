@@ -1,6 +1,6 @@
 # Independent live AI through a Cloudflare Worker: feasibility report
 
-Status: **report only. No code for this design has been written, nothing is deployed, and no provider was called.** This report needs your approval before any architectural change.
+Status: **the gateway core is built and tested on this machine only** (see "Built so far"). Nothing is deployed, no Cloudflare resource was created, and no AI provider was called. Turning it on still needs your approval and the Access decision below.
 
 Goal: real AI coaching without a Supabase project. Workout history stays on the phone. Only context the user agrees to share is sent. Provider keys stay on the server. Access is limited to invited beta users, with hard rate and spending limits. The Supabase path stays in the code for later.
 
@@ -83,6 +83,48 @@ Today a live-AI user must have a **verified email** (Supabase Auth). The Worker 
 | Limits | 50 users free. PIN emails come from Cloudflare | Per-code quotas and revocation limit misuse |
 
 **Recommendation: A**, because it keeps the verified-email requirement. If you don't want a card on file, B works, but it is explicitly a weaker access model. I would label it that way in the app's privacy text and in the deploy workflow. It would not be adopted silently.
+
+## Built so far (local only)
+
+Built under your instruction to keep preparing the live Coach independently. Everything sits in `cloudflare/` and changes nothing the current app or the Supabase path uses.
+
+| Piece | File | Tested by |
+|---|---|---|
+| Pages Function entry; serves only `/api/*` | `cloudflare/functions/api/[[path]].ts` | the runtime check below |
+| Request handling: origin check, sign-in, consent, limits, kill switch; reuses the shared gateway unchanged | `cloudflare/coach/handler.ts` | `tests/cloudflare-gateway.test.ts` |
+| Cloudflare Access sign-in check (option A): RS256 signature, issuer, audience, expiry, invited-email list | `cloudflare/coach/access.ts` | the same tests, with real signed tokens |
+| D1 storage: consent, per-user and whole-app limits in one atomic statement, duplicate and Stop handling | `cloudflare/coach/store.ts`, `cloudflare/migrations/0001_coach.sql` | the same tests, including a parallel-request test that checks no budget is overshot |
+| Workers AI adapter, JSON Mode, retry only on "busy" errors | `cloudflare/coach/workers-ai.ts` | the same tests, with a stand-in binding |
+
+Two levels of checking:
+
+- `npx vitest run tests/cloudflare-gateway.test.ts`: 25 tests on Node, with a SQLite stand-in for D1.
+- `node scripts/cloudflare/runtime-check.mjs`: Wrangler bundles the Function exactly as a Pages deploy would, and Miniflare runs it in workerd, Cloudflare's own runtime, with a local D1. 12/12 checks pass. All outbound requests are answered locally: the Access keys, and a stand-in at Groq's address. **No real AI answer was produced.** The round trip proves the wiring, not the answer quality.
+
+Only invited people get in. The emails are stored hashed, never in plain text, and no workout history is kept on the server.
+
+Settings (Pages project → Settings → Variables and secrets):
+
+| Name | Kind | Value |
+|---|---|---|
+| `ACCESS_TEAM_DOMAIN` | variable | `https://<team>.cloudflareaccess.com` |
+| `ACCESS_AUD` | variable | the Access application's audience tag |
+| `BETA_EMAILS` | secret | comma-separated invited emails |
+| `APP_ORIGIN` | variable | the site address, e.g. `https://aura-up.pages.dev` |
+| `AI_ENABLED` | variable | `true` to switch on; anything else is the kill switch |
+| `AI_PROVIDER` | variable | `workers-ai` (default plan) or `groq` |
+| `AI_MODEL` | variable | blank for `@cf/meta/llama-3.3-70b-instruct-fp8-fast` |
+| `AI_API_KEY` | secret | only for Groq |
+| `AI_PER_DAY`, `AI_PER_DAY_TOTAL`, `AI_MAX_OUTPUT_TOKENS` | variables | default to 10, 60 and 1200 |
+| bindings `DB` (D1) and `AI` (Workers AI) | bindings | set in the Wrangler config |
+
+Not built yet:
+
+- the app's switch to this gateway (`VITE_AI_GATEWAY`) and the beta sign-in screen;
+- the Wrangler config with the D1 and AI bindings;
+- a deploy-workflow target that applies the D1 migration and uploads the Function. Today `wrangler pages deploy` runs from the repository root, so the guest deploy cannot pick the gateway up by accident;
+- option B (invite codes);
+- `rejectIfBusy`. It is not sent yet: I'll confirm the option name in Cloudflare's docs before the first real deploy.
 
 ## Work involved (all testable here before any account is used)
 
