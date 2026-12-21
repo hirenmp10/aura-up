@@ -1,7 +1,7 @@
 # Sprint 05: product intelligence and premium experience
 
 Branch `claude/sprint-05-product`, built on the verified Sprint 04 head `3c987d2` (PR #6, still open and unmerged).
-**Local only: nothing has been pushed, merged or deployed.** 14 commits, 74 files, +3,502 / −705 lines.
+**Pushed to `origin/claude/sprint-05-product` with approval. Nothing merged or deployed; no PR opened.** 14 commits, 74 files, +3,502 / −705 lines.
 
 ## Results
 
@@ -17,6 +17,8 @@ Branch `claude/sprint-05-product`, built on the verified Sprint 04 head `3c987d2
 | Browser: workout player, two reloads (`scripts/e2e/player.mjs`) | n/a | **11/11** |
 | Browser: progress ranges at 320 and 1366 px (`scripts/e2e/ranges.mjs`) | n/a | **17/17** |
 | Responsive: screens × widths (`scripts/e2e/responsive.mjs`) | 12 screens × 6 widths | **104/104**: 13 screens (`/session` added) × 8 widths (412 and 430 added) |
+| CI: Setup verification, Windows + Linux (run 50725353198) | passed | **passed** on `cf43a01` |
+| CI: Integration, real Supabase stack, 10 stages (run 50725934053) | 10/10 | **10/10** on `4651460`, after fixing the onboarding helper for six steps |
 
 "Simulated" coach results come from the offline provider simulator. **No live AI provider was called, and no paid request was made.** These are not real-model results.
 
@@ -52,7 +54,6 @@ Branch `claude/sprint-05-product`, built on the verified Sprint 04 head `3c987d2
 | Nutrition values verified against IFCT 2017 | The tables aren't reachable from this sandbox, and copying values unchecked would be inventing them. Every value is labelled "unverified" in the app. | A nutritionist, or someone with the ICMR-NIN tables, checks each catalogue line. The file header in `src/data/foodDb.ts` names the sources. |
 | Exercise demonstration videos | No licensed footage exists, and P3 lifts need a qualified coach's review. | Film or license clips, then `npm run media -- import` and `approve` (see `public/media/exercises/README.md`). Filming order is in the inventory. |
 | Cross-device sync of new fields | Main and secondary goals, coaching style, tube colours, workout notes and skipped exercises are stored on the device only. The database has no columns for them. | A database migration, which is a hosted-infrastructure change and needs your approval. Details in `ARCHITECTURE.md`. |
-| Windows verification | The Windows and Linux setup workflow runs in GitHub Actions, and that needs a push. | Your approval to push the branch. |
 | Live AI Coach | A provider key has not been configured, by design (Sprint 04). All AI results above are deterministic or simulated. | Unchanged from Sprint 04: secure key entry in Supabase, then deploy, both with approval. |
 | Exercise photos | Hero photos are hot-linked from Unsplash. The sandbox blocks that host, so screenshots show the dark fallback. | Optional: bundle licensed images. |
 | Integration stage 6 locally | A TLS-inspecting proxy in this sandbox. Passes in CI (run 50666088511). TLS was not disabled. | None needed. |
