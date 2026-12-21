@@ -1,12 +1,13 @@
 // Exercise media tool.
 //   npm run media                                      rescan, validate, report what is missing
 //   npm run media -- import <id> <front|side|thumbnail> <file> --source ai_generated --license "text"
-//   npm run media -- approve <id> <view> --sha256 <reviewed-digest>
+//   npm run media -- review <id> <view>                writes a blank technique review for the pending candidate
+//   npm run media -- approve <id> <view> --sha256 <reviewed-digest>   needs that review completed, every check passed
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
-import { appIndex, assetName, buildManifest, checkFile, checkPublished, digest, missingMedia, SOURCES, validAsset, VIEWS } from './media-lib.mjs'
+import { appIndex, assetName, buildManifest, checkFile, checkPublished, checkReview, digest, missingMedia, reviewPath, reviewTemplate, SOURCES, validAsset, VIEWS } from './media-lib.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const folder = join(root, 'public/media/exercises')
@@ -49,7 +50,7 @@ const readAsset = (id, view, asset) => {
 }
 
 if (command) {
-  if (!['import', 'approve'].includes(command)) fail('Expected import, approve or no command to rescan.')
+  if (!['import', 'review', 'approve'].includes(command)) fail('Expected import, review, approve or no command to rescan.')
   const entry = previous?.exercises.find((e) => e.exerciseId === id)
   if (!entry || !catalogue.some((e) => e.id === id)) fail(`Unknown exercise "${id}".`)
   if (!VIEWS.includes(view)) fail('View must be front, side or thumbnail.')
@@ -69,6 +70,15 @@ if (command) {
     writeFileSync(path, bytes)
     entry.views[view] = asset
     console.log(`Pending review: ${path}\nSHA-256: ${asset.sha256}`)
+  } else if (command === 'review') {
+    const asset = entry.views[view]
+    if (asset?.verification !== 'pending') fail('Import a candidate for this view first.')
+    const path = reviewPath(root, id, view, asset.sha256)
+    if (existsSync(path)) fail(`A review already exists: ${path}`)
+    mkdirSync(join(root, 'media-reviews'), { recursive: true })
+    writeFileSync(path, `${JSON.stringify(reviewTemplate(entry, view, asset), null, 2)}\n`, { flag: 'wx' })
+    console.log(`Give this to a qualified reviewer, then approve: ${path}`)
+    process.exit(0)
   } else {
     const asset = entry.views[view]
     const expected = option('sha256')
@@ -80,6 +90,9 @@ if (command) {
     if (!bytes || digest(bytes) !== expected || checkFile(view, asset.extension, bytes)) {
       fail('Candidate missing or changed since review. Reimport and review again.')
     }
+    const reviewFile = reviewPath(root, id, view, asset.sha256)
+    const issues = checkReview(existsSync(reviewFile) ? readJson(reviewFile) : null, { id, view, sha256: asset.sha256, license: asset.license })
+    if (issues.length) fail(`Not approved. Technique review ${reviewFile}:\n- ${issues.join('\n- ')}`)
     // Publish the checked buffer without reopening the candidate. Never replace a published file.
     mkdirSync(join(folder, id), { recursive: true })
     const path = publishedPath(id, view, asset)
@@ -89,7 +102,7 @@ if (command) {
   }
 }
 
-const { manifest, problems } = buildManifest(catalogue, readJson(join(root, 'scripts/media-poses.json')), previous, readAsset)
+const { manifest, problems } = buildManifest(catalogue, readJson(join(root, 'src/data/exercisePoses.json')), previous, readAsset)
 problems.push(...checkPublished(folder))
 if (problems.length) fail(problems.join('\n'))
 writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`)

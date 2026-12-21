@@ -30,7 +30,23 @@ function mediaSandbox() {
   symlinkSync(resolve('node_modules'), join(cwd, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
   const run = (...args: string[]) => execFileSync(process.execPath, ['scripts/media.mjs', ...args], { cwd, stdio: 'pipe' })
   const index = (): ExerciseMedia => JSON.parse(readFileSync(join(cwd, 'src/data/mediaIndex.json'), 'utf8'))[id]
-  const approve = (view: string, hash: string, exercise = id) => run('approve', exercise, view, '--sha256', hash)
+  // Stands in for a qualified reviewer passing every check on the file they watched.
+  const passReview = (view: string, hash: string, exercise = id) => {
+    const file = join(cwd, 'media-reviews', `${exercise}.${view}.${hash.slice(0, 16)}.json`)
+    if (!existsSync(file)) {
+      try { run('review', exercise, view) } catch { return }
+    }
+    const review = JSON.parse(readFileSync(file, 'utf8'))
+    if (review.sha256 !== hash) return
+    writeFileSync(file, JSON.stringify({
+      ...review, reviewer: { name: 'Test Reviewer', qualification: 'Certified strength coach' }, reviewedOn: '2026-12-21',
+      watchedAt: ['1x', '0.5x'], checks: Object.fromEntries(Object.keys(review.checks).map((k) => [k, 'pass'])),
+    }))
+  }
+  const approve = (view: string, hash: string, exercise = id) => {
+    passReview(view, hash, exercise)
+    return run('approve', exercise, view, '--sha256', hash)
+  }
   const upload = (view: string, bytes: string, source: string, license: string, exercise = id) => {
     writeFileSync(join(cwd, 'clip.mp4'), bytes)
     run('import', exercise, view, 'clip.mp4', '--source', source, '--license', license)
@@ -193,4 +209,30 @@ it('pins external playback to reviewed bytes even when a server replaces content
   } finally {
     get.mockRestore()
   }
+})
+
+it('publishes nothing until a qualified technique review passes every check on that exact file', () => {
+  const { cwd, run, index, upload } = mediaSandbox()
+  const hash = upload('front', '0000ftypfront', 'ai_generated', 'Front licence')
+  const approve = () => run('approve', id, 'front', '--sha256', hash)
+  expect(approve).toThrow(/Not approved[\s\S]*no review file/)
+  run('review', id, 'front')
+  const file = join(cwd, 'media-reviews', `${id}.front.${hash.slice(0, 16)}.json`)
+  const blank = JSON.parse(readFileSync(file, 'utf8'))
+  expect(blank.compareWith.startPosition).toBeTruthy()
+  expect(approve).toThrow(/reviewer name missing[\s\S]*qualification missing[\s\S]*not answered/)
+  const passed = {
+    ...blank, reviewer: { name: 'R', qualification: 'Physiotherapist' }, reviewedOn: '2026-12-21', watchedAt: ['1x', '0.5x'],
+    checks: Object.fromEntries(Object.keys(blank.checks).map((k) => [k, 'pass'])),
+  }
+  writeFileSync(file, JSON.stringify({ ...passed, checks: { ...passed.checks, alignment: 'fail' }, notes: { alignment: 'knees cave in' } }))
+  expect(approve).toThrow(/failed \(knees cave in\)/)
+  writeFileSync(file, JSON.stringify({ ...passed, watchedAt: ['1x'] }))
+  expect(approve).toThrow(/1x and 0.5x/)
+  writeFileSync(file, JSON.stringify({ ...passed, license: 'Other licence' }))
+  expect(approve).toThrow(/licence in the review differs/)
+  expect(index()).toBeUndefined()
+  writeFileSync(file, JSON.stringify(passed))
+  approve()
+  expect(index().clips!.front!.sha256).toBe(hash)
 })

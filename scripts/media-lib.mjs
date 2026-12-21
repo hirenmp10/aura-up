@@ -69,7 +69,7 @@ export function buildManifest(exercises, poses, previous, readAsset) {
   const problems = []
   const entries = exercises.map((e) => {
     const pose = poses[e.id]
-    if (!pose) problems.push(`${e.id}: no pose description in scripts/media-poses.json`)
+    if (!pose) problems.push(`${e.id}: no pose description in src/data/exercisePoses.json`)
     const old = kept.get(e.id) ?? {}
     const entry = {
       exerciseId: e.id,
@@ -132,3 +132,61 @@ export function appIndex(manifest) {
 
 export const missingMedia = (manifest) =>
   manifest.exercises.map((e) => ({ id: e.exerciseId, missing: VIEWS.filter((v) => e.views?.[v]?.verification !== 'verified') })).filter((x) => x.missing.length)
+
+/**
+ * What a technique reviewer confirms, watching the clip at 1× and 0.5×. Every item must be "pass";
+ * one "fail" or a missing answer keeps the clip unpublished.
+ */
+export const REVIEW_CHECKS = {
+  start_position: 'Start position matches the written start position',
+  end_position: 'End position matches the written end position',
+  movement_path: 'Movement path matches the written description, with no extra or missing phase',
+  range_of_motion: 'Range of motion is appropriate for the listed level, not exaggerated',
+  control: 'Tempo is controlled; no momentum, bouncing or locked-out joints that the cues warn against',
+  alignment: 'Spine, knee and shoulder alignment would not teach an unsafe habit',
+  equipment: 'Equipment shown is the equipment listed, set up safely (anchors, bench, collars, handles)',
+  cues_agree: 'Nothing in the clip contradicts the app’s written cues',
+  camera: 'The camera angle shows the joints the cues talk about',
+  likeness_and_rights: 'No identifiable person without a signed release; no third-party logos, music or footage',
+}
+
+/** A still image shows one moment: only the checks a single frame can answer. */
+const STILL_CHECKS = ['start_position', 'alignment', 'equipment', 'likeness_and_rights']
+const checksFor = (view) => (view === 'thumbnail' ? STILL_CHECKS : Object.keys(REVIEW_CHECKS))
+
+const iso = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s)
+
+/** Problems with a technique review, or [] when it approves exactly this file. */
+export function checkReview(review, { id, view, sha256, license }) {
+  if (!review || typeof review !== 'object') return ['no review file']
+  const problems = []
+  if (review.exerciseId !== id || review.view !== view) problems.push('review is for a different exercise or view')
+  if (review.sha256 !== sha256) problems.push('review is for a different file (SHA-256 differs)')
+  if (!review.reviewer?.name?.trim()) problems.push('reviewer name missing')
+  if (!review.reviewer?.qualification?.trim()) problems.push('reviewer qualification missing (e.g. certified strength coach, physiotherapist)')
+  if (!iso(review.reviewedOn)) problems.push('reviewedOn must be YYYY-MM-DD')
+  if (view !== 'thumbnail' && !(review.watchedAt?.includes('1x') && review.watchedAt?.includes('0.5x'))) problems.push('the clip must be watched at 1x and 0.5x')
+  if (review.license !== license) problems.push('licence in the review differs from the imported licence')
+  for (const key of checksFor(view)) {
+    const label = REVIEW_CHECKS[key]
+    const answer = review.checks?.[key]
+    if (answer !== 'pass') problems.push(`${label}: ${answer === 'fail' ? 'failed' : 'not answered'}${review.notes?.[key] ? ` (${review.notes[key]})` : ''}`)
+  }
+  return problems
+}
+
+export const reviewPath = (root, id, view, sha256) => join(root, 'media-reviews', `${id}.${view}.${sha256.slice(0, 16)}.json`)
+
+/** A blank review for a pending candidate, with the written description to compare against. */
+export const reviewTemplate = (entry, view, asset) => ({
+  exerciseId: entry.exerciseId, view, sha256: asset.sha256, license: asset.license, source: asset.source,
+  compareWith: {
+    name: entry.exerciseName, startPosition: entry.startPosition, endPosition: entry.endPosition,
+    expectedMovement: entry.expectedMovement, cues: entry.demonstrationInstructions, equipment: entry.requiredEquipment,
+  },
+  reviewer: { name: '', qualification: '' },
+  reviewedOn: '',
+  watchedAt: [],
+  checks: Object.fromEntries(checksFor(view).map((k) => [k, ''])),
+  notes: {},
+})
