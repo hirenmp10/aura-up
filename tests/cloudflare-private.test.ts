@@ -62,7 +62,12 @@ describe('friends-only deploy: reading what exists', () => {
 
   it('needs the invite list and a pages.dev address, and never prints an email', async () => {
     const api = fakeApi(ready)
-    expect((await checkPrivate({ ...base, beta: '', owners: '', fetch: api.fetch })).lines.join()).toContain('BETA_EMAILS is empty')
+    const empty = await checkPrivate({ ...base, beta: '', owners: '', fetch: api.fetch })
+    expect(empty.ok).toBe(false)
+    expect(empty.lines.join()).toContain('BETA_EMAILS is empty')
+    // The account is still checked, so one dry run lists everything that is missing.
+    expect(empty.lines.join('\n')).toContain('Zero Trust team: https://aura-team.cloudflareaccess.com')
+    expect(empty.lines.join('\n')).toContain('will create the D1 database')
     expect((await checkPrivate({ ...base, appUrl: 'https://example.com', fetch: api.fetch })).ok).toBe(false)
     const r = await checkPrivate({ ...base, fetch: api.fetch })
     expect(r.ok).toBe(true)

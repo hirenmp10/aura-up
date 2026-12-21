@@ -267,6 +267,15 @@ describe('deploy workflow: friends-only site (Cloudflare Access, D1, Workers AI)
     expect(cleanup?.text).toContain('cloudflare/wrangler.toml')
     expect(readFileSync('.gitignore', 'utf8')).toMatch(/^cloudflare\/wrangler\.toml$/m)
   })
+  it('a missing invite list stops a real deploy, but a dry run reports it and goes on checking', () => {
+    const check = stepScript('Check the hosted settings (names only)')
+    const run = (DRY_RUN: string, HAS_BETA_EMAILS: string) => spawnSync('bash', ['-e', '-c', check.slice(0, check.indexOf('[ "$fail" = 0 ]')) + '\necho "fail=$fail"'], {
+      env: { PATH: process.env.PATH, TARGET: 'private', DRY_RUN, HAS_BETA_EMAILS, HAS_CLOUDFLARE: 'true', APP_URL: 'https://aura-up.pages.dev', CLOUDFLARE_PROJECT_NAME: 'aura-up' }, encoding: 'utf8',
+    }).stdout
+    expect(run('false', 'false')).toMatch(/::error::Missing secrets\.BETA_EMAILS[\s\S]*fail=1/)
+    expect(run('true', 'false')).toMatch(/::warning::Missing secrets\.BETA_EMAILS[\s\S]*fail=0/)
+    expect(run('false', 'true')).toMatch(/ok  secrets\.BETA_EMAILS[\s\S]*fail=0/)
+  })
   it('pins one Wrangler version and turns its telemetry off', () => {
     expect(job('private')).toContain('WRANGLER: wrangler@4.176.1')
     expect(job('private')).toContain("WRANGLER_SEND_METRICS: 'false'")
