@@ -33,6 +33,16 @@ export function insight(q:string, state:CoachState, turns:ChatTurn[]):Insight|nu
   }
   const rating = q.match(/\b(10|15|20|25|30)\s*lbs?\b/i)
   const minutes = q.match(/\b(\d+)\s*min/i)
+  // A tube's rating is not a weight. Correct the premise and plan nothing on it.
+  if (/tubes?\b/i.test(q) && /\bkgs?\b|kilo|dumbbell/i.test(q) && /equal|equiv|same as|=|convert|right\s*\?|\bis it\b|\blike a\b/i.test(q)) {
+    return say(`No. ${rating ? `“${rating[0]}” is` : 'A tube’s rating is'} the maker’s figure at one particular stretch. A tube gives almost nothing when slack and more the further it stretches, so it never matches a fixed dumbbell weight through a rep. I track tube work by rating, reps and effort, never as kilograms. Ask for a tube session and I’ll plan it with the tube itself.`)
+  }
+  // "I just bought a 15 lb tube" is news, not a request: it needs saving with its grips before anything is planned.
+  // "Got my tube with me" means "I have it now", so only buying counts as news.
+  if (/\b(?:bought|ordered|purchased|picked up|got (?:a|myself a|my(?:self)?) new)\b/i.test(q) && /tubes?\b/i.test(q) && !minutes && !/\b(?:plan|session|workout|train|routine|give|make|build|use it|what can)\b/i.test(q)) {
+    const which = rating ? `the ${rating[1]} lb tube` : 'the tube and its rating'
+    return say(`Add ${which} in Profile under Training modes → Resistance Tube, and say whether it has factory grips or compatible handles. Then ask me for a tube session and I’ll plan with it.`)
+  }
   if (rating && minutes && /tube/i.test(q) && !/combine|calisthenics|beast/i.test(q)) {
     const n = Number(minutes[1])
     if (n<10 || n>120) return say('How many minutes do you have between 10 and 120?')

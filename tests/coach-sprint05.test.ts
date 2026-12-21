@@ -128,3 +128,35 @@ describe('coaching style', () => {
     expect(SYSTEM_PROMPT).toContain('profile.tone')
   })
 })
+
+describe('resistance tubes in conversation (review set r033, r035, r036)', () => {
+  const ask = (q: string, d = data([])) => askCoach(q, state(d), { consent: false })
+
+  it('a tube the user names but has not saved is still refused with a clear next step (known gap, r033)', async () => {
+    const d = data([])
+    const reply = await ask('I’ve got a 10 lb tube with handles at work, 20 minutes', d)
+    expect(reply.proposals[0]).toEqual({ type: 'tube_session', minutes: 20, pounds: 10 })
+    expect(propose(reply.proposals[0], d, DAY)).toMatchObject({ rejected: 'Select this owned tube in Profile first.' })
+  })
+
+  it('a saved tube still uses the single-tube session', async () => {
+    expect((await ask('15 lb tube, 25 minutes')).proposals[0]).toEqual({ type: 'tube_session', minutes: 25, pounds: 15 })
+  })
+
+  it('corrects “lb tube = kg” instead of planning on it, and never offers a card', async () => {
+    for (const q of ['a 20 lb tube equals 9 kg right? plan my sets with that', 'is my 15 lb tube the same as a 7 kg dumbbell?']) {
+      const reply = await ask(q)
+      expect(reply.proposals).toEqual([])
+      expect(reply.text).toMatch(/^No\./)
+      expect(reply.text).toMatch(/never as kilograms/)
+    }
+  })
+
+  it('news of a new tube points to Profile; a request with it still plans', async () => {
+    const news = await ask('I just bought a 15 lb resistance tube')
+    expect(news.proposals).toEqual([])
+    expect(news.text).toMatch(/Add the 15 lb tube in Profile/)
+    expect((await ask('I just bought a 10 lb tube, give me 20 minutes')).proposals.length).toBe(1)
+    expect((await ask('Just got my 20 lb tube with me, nothing else')).text).not.toMatch(/Add the/)
+  })
+})
