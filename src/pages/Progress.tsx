@@ -19,15 +19,16 @@ import { dayLabel, fmt, todayKey } from '../lib/date'
 import { RANGE_OPTIONS, filterRange, type Range } from '../engine/ranges'
 import { useStore } from '../store/useStore'
 import { ToolLinks } from '../components/ToolLinks'
+import Today from './Home'
 
-const TABS = ['insights', 'weight', 'workouts', 'awards'] as const
+const TABS = ['today', 'insights', 'weight', 'workouts', 'awards'] as const
 const axis = { stroke: '#9aa3a8', fontSize: 11, tickLine: false, axisLine: false } as const
 const tooltip = { contentStyle: { background: '#222628', border: '1px solid #2c3134', borderRadius: 12 }, labelStyle: { color: '#9aa3a8' }, itemStyle: { color: '#f2f4ef' } }
 
 export default function Progress() {
   const [params] = useSearchParams()
   const asked = params.get('tab') as (typeof TABS)[number] | null
-  const [tab, setTab] = useState<(typeof TABS)[number]>(asked && TABS.includes(asked) ? asked : 'insights')
+  const [tab, setTab] = useState<(typeof TABS)[number]>(asked && TABS.includes(asked) ? asked : 'today')
   const state = useStore()
   const real = state.workouts.filter((w) => !w.demo)
   // Weekly streaks: weeks that met the user's own target. Rest days never break one.
@@ -35,7 +36,7 @@ export default function Progress() {
   const best = Math.max(current, bestWeekStreak(real, streakTarget(state)))
   return (
     <>
-      <PageHeader eyebrow="Track" title="Progress" />
+      <PageHeader eyebrow="Track" title="Report" />
       <ToolLinks tools={['analytics', 'body', 'rewards']} />
       <DemoBanner />
       <div className="mb-4 grid grid-cols-3 gap-3">
@@ -43,8 +44,8 @@ export default function Progress() {
           <Card key={l} className="!p-4"><p className="display text-4xl text-lime">{v}</p><p className="text-xs font-bold text-fog">{l}</p></Card>
         ))}
       </div>
-      <div className="mb-4 max-w-md"><Segmented id="ptab" options={TABS} value={tab} onChange={setTab} /></div>
-      {tab === 'insights' ? <div className="space-y-4"><WeeklyReportCard /><SkillJourney /><Practice /><TubeJourney /><ProgressInsights /></div> : tab === 'weight' ? <Weight /> : tab === 'workouts' ? <History /> : <Awards />}
+      <div className="mb-4 max-w-xl"><Segmented id="ptab" options={TABS} value={tab} onChange={setTab} labels={{ workouts: 'history' }} /></div>
+      {tab === 'today' ? <Today embedded /> : tab === 'insights' ? <div className="space-y-4"><WeeklyReportCard /><SkillJourney /><Practice /><TubeJourney /><ProgressInsights /></div> : tab === 'weight' ? <Weight /> : tab === 'workouts' ? <History /> : <Awards />}
     </>
   )
 }

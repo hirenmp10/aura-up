@@ -9,7 +9,6 @@ import { Layout } from './components/Layout'
 import { Splash } from './components/Splash'
 import { Button } from './components/ui'
 import { isImportDismissed, pendingGuestData } from './services/guestImport'
-import Home from './pages/Home'
 import { useStore } from './store/useStore'
 
 // Only the home screen loads up front; the rest arrive when first opened (offline too, once installed).
@@ -107,7 +106,8 @@ function AppRoutes() {
     <Routes>
       <Route path="live" element={<Suspense fallback={<Waiting text="Loading Live Trainer…" />}><Live /></Suspense>} />
       <Route element={<Layout />}>
-        <Route index element={<Home />} />
+        <Route index element={<Workouts />} />
+        <Route path="today" element={<Navigate to="/progress?tab=today" replace />} />
         <Route path="workouts" element={<Workouts />} />
         <Route path="workouts/:planId" element={<PlanDetail />} />
         <Route path="programs/:id" element={<Program />} />

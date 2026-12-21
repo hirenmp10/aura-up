@@ -64,7 +64,8 @@ export function Chip({ active, children, onClick }: { active: boolean; children:
   )
 }
 
-export function Segmented<T extends string>({ id, options, value, onChange }: { id: string; options: readonly T[]; value: T; onChange: (v: T) => void }) {
+export function Segmented<T extends string>({ id, options, value, onChange, labels }: { id: string; options: readonly T[]; value: T; onChange: (v: T) => void; labels?: Partial<Record<T, string>> }) {
+  const many = options.length > 4
   return (
     <div className="flex rounded-full border border-line bg-panel p-1">
       {options.map((o) => (
@@ -73,10 +74,10 @@ export function Segmented<T extends string>({ id, options, value, onChange }: { 
           type="button"
           aria-pressed={o === value}
           onClick={() => onChange(o)}
-          className={cx('relative min-h-9 min-w-0 flex-1 rounded-full px-1.5 text-[13px] font-bold capitalize transition-colors min-[360px]:px-3 min-[360px]:text-sm', o === value ? 'text-ink' : 'text-fog')}
+          className={cx('relative min-h-9 min-w-0 flex-1 whitespace-nowrap rounded-full font-bold capitalize transition-colors', many ? 'px-1 text-[13px] sm:px-3 sm:text-sm' : 'px-1.5 text-[13px] min-[360px]:px-3 min-[360px]:text-sm', o === value ? 'text-ink' : 'text-fog')}
         >
           {o === value && <motion.span layoutId={id} className="absolute inset-0 rounded-full bg-lime" transition={{ type: 'spring', stiffness: 400, damping: 34 }} />}
-          <span className="relative">{o}</span>
+          <span className="relative">{labels?.[o] ?? o}</span>
         </button>
       ))}
     </div>

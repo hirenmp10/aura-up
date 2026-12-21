@@ -13,7 +13,7 @@ export function QuickActions({ t }: { t: Training }) {
   return (
     <nav aria-label="Quick actions" className="no-scrollbar -mx-1 mb-4 flex gap-2 overflow-x-auto px-1 py-1">
       {canStart && (
-        <button type="button" className={`${item} !border-lime bg-lime text-ink`} onClick={() => {
+        <button type="button" className={`${item} !border-lime !bg-lime !text-ink`} onClick={() => {
           if (!active) useStore.getState().startPlanned(t.session!)
           navigate('/session')
         }}><Play size={16} /> {active ? 'Resume workout' : 'Start today’s workout'}</button>
