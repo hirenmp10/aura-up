@@ -440,6 +440,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.WRANGLER_NODE_VERSION }}
+      # Wrangler bundles the Google sign-in handler on this runner, separate from preflight.
+      - name: Install locked runtime dependencies for Pages Functions
+        run: |
+          npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+          node --input-type=module -e "import { jwtVerify } from 'jose'"
       - name: Check the Cloudflare token, account and Pages project (read-only)
         id: cloudflare
         run: node scripts/hosted/cloudflare-check.mjs
