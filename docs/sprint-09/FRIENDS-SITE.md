@@ -23,7 +23,7 @@ Nothing is deployed until you approve `[deploy private]`. The guest site stays o
      - **Account · D1 · Edit**: create the database, apply migrations.
      - **Account · Access: Apps and Policies · Edit**: the Access application and its invite policy.
      - **Account · Access: Organizations, Identity Providers, and Groups · Edit**: turn on email one-time codes.
-     - **Account · AI Gateway · Read**: the read-only live evidence check.
+     - **Account · AI Gateway · Read**: the read-only live evidence check (already on the token: confirmed by the 2026-12-21 rehearsal).
    - Keep the existing Pages permission. The token value doesn't change, so the GitHub secret stays as it is.
 3. **Two secrets in GitHub.** In Settings → Environments → **hosted** → Add environment secret:
    - `BETA_EMAILS`: your friends' emails, comma-separated.
