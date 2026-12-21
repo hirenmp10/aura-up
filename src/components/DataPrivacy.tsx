@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { deleteAccount, logout, logoutOtherDevices, reloadFromServer, useAuth } from '../auth/useAuth'
 import { addDays, todayKey } from '../lib/date'
 import { recordConsent } from '../services/aiGateway'
+import { CLOUDFLARE } from '../services/cloudflareGateway'
 import { downloadBackup } from '../services/backup'
 import { deleteHistory, HISTORY, type HistoryKind } from '../services/privacy'
 import { useSync } from '../services/sync/controller'
@@ -60,7 +61,7 @@ export function DataPrivacy() {
   const withdraw = () => {
     update((d) => setConsent(d, false))
     void run(async () => {
-      if (user && !(await recordConsent(false))) throw new Error('This device has stopped sending, but the server couldn’t be told. Try again when online.')
+      if ((user || CLOUDFLARE) && !(await recordConsent(false))) throw new Error('This device has stopped sending, but the server couldn’t be told. Try again when online.')
     }, 'AI consent withdrawn.')
   }
 

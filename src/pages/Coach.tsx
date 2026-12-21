@@ -16,6 +16,7 @@ import { NUTRITION_QUESTIONS } from '../nutrition/coach'
 import { estimateNutrition } from '../nutrition/estimate'
 import { askCoach, MAX_QUESTION } from '../services/ai'
 import { gatewayProvider, gatewayStatus, type GatewayStatus } from '../services/aiGateway'
+import { CLOUDFLARE, useCloudAccount } from '../services/cloudflareGateway'
 import { followUp } from '../services/coachInsights'
 import { previewKey, propose } from '../services/coachActions'
 import { buildContext } from '../services/coachContext'
@@ -40,6 +41,7 @@ export default function Coach() {
   const abort = useRef<AbortController | null>(null)
   const [diagnostic, setDiagnostic] = useState('')
   const personalise = useStore(s => s.coach.personalise)
+  const cloudProblem = useCloudAccount((s) => (CLOUDFLARE ? s.problem : null))
   useEffect(() => {
     return () => abort.current?.abort()
   }, [consent, personalise])
@@ -116,7 +118,7 @@ export default function Coach() {
       // The conversation may have been deleted while waiting.
       if (useStore.getState().coach.conversations.some((c) => c.id === conversationId)) {
         post(conversationId, {
-          role: 'coach', text: reply.text, source: reply.source, notice: reply.notice, actions: reply.actions, ...(reply.meta?.model && { model: reply.meta.model }), ...(reply.meta?.simulated && { simulated: true }),
+          role: 'coach', text: reply.text, source: reply.source, notice: reply.notice, actions: reply.actions, ...(reply.meta?.model && { model: reply.meta.model }), ...(reply.meta?.simulated && { simulated: true }), ...(reply.meta?.ref && { ref: reply.meta.ref }),
           proposals: reply.proposals.map((action) => ({
             action, ...(stated.tube && { stated }),
             ...(PREVIEWED.includes(action.type) && { preview: previewKey(propose(action, s, todayKey(), stated)) }),
@@ -192,7 +194,12 @@ export default function Coach() {
           ? 'Connected: gateway configured. Simple tasks stay local. Open questions can use AI. Check anything important. This isn’t medical advice.'
           : status === 'connected'
             ? 'Offline answers from your own data and fixed rules. An AI is available if you allow it under Privacy. This isn’t medical advice.'
-            : 'Offline: local rules are available. AI requires sign-in, a configured gateway and your consent. This isn’t medical advice.'}
+            : cloudProblem === 'signed_out'
+              ? 'Offline: your sign-in has expired, so answers come from the app’s own rules. Sign in again to use the AI Coach. This isn’t medical advice.'
+              : cloudProblem === 'not_invited'
+                ? 'Offline: this email isn’t on the AI Coach invite list, so answers come from the app’s own rules. This isn’t medical advice.'
+                : 'Offline: local rules are available. AI requires sign-in, a configured gateway and your consent. This isn’t medical advice.'}
+        {cloudProblem === 'signed_out' && <button type="button" className="ml-1 font-bold text-lime underline" onClick={() => location.reload()}>Sign in again</button>}
       </p>
       <div className="mb-4 flex flex-wrap gap-2">
         <Button variant="ghost" onClick={() => open(uid())} disabled={!messages.length}><Plus size={16} /> New chat</Button>
@@ -207,7 +214,7 @@ export default function Coach() {
             <div className={cx('max-w-[88%] rounded-3xl px-4 py-3 text-sm', m.role === 'user' ? 'bg-lime font-bold text-ink' : 'border border-line bg-panel')}>
               <p className="whitespace-pre-line [overflow-wrap:anywhere]">{m.text}</p>
               {m.source === 'rules' && <p className="mt-1 text-xs text-fog">Local answer</p>}
-              {m.source === 'ai' && <p className="mt-1 text-xs text-fog">{m.simulated ? 'Simulated AI answer (test stand-in)' : 'AI answer'}{m.model ? ` · ${m.model}` : ''}</p>}
+              {m.source === 'ai' && <p className="mt-1 text-xs text-fog">{m.simulated ? 'Simulated AI answer (test stand-in)' : 'AI answer'}{m.model ? ` · ${m.model}` : ''}{m.ref ? ` · ref …${m.ref.slice(-8)}` : ''}</p>}
               {m.notice && <p className="mt-1 text-xs text-ember">{m.notice}</p>}
               {m.proposals?.map((_, i) => <ProposalCard key={i} conversationId={activeId} message={m} index={i} />)}
               {!!m.actions?.length && m.date === today && (

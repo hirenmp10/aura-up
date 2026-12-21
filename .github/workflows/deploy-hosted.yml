@@ -11,7 +11,12 @@
 # holds [dry-run guest] (or [dry-run backend|frontend|everything]) is a dry run of that target; with neither
 # marker a push is a dry run of everything. [deploy guest] publishes
 # the app with no backend at all: no accounts, no AI, every device keeps its own data (only the
-# Cloudflare settings are needed). Set required reviewers on the
+# Cloudflare settings are needed). [deploy private] publishes the friends-only site: Cloudflare Access (email
+# one-time codes, invited emails only) in front of the app, its previews and its API, the D1 database and the
+# Workers AI coach; nothing is uploaded until the site and its API are shown to ask for the Access login.
+# [rollback private] puts the previous production deployment back. [evidence private] (optionally with the
+# "ref …" an answer shows, e.g. [evidence private 9f3a01bc]) reads Cloudflare's own AI Gateway log, changes
+# nothing, and is the only thing that can say LIVE_VERIFIED for the friends-only site. Set required reviewers on the
 # "hosted" environment and each run also waits for a click on "Approve and deploy".
 # All values come from the "hosted" environment (Settings → Environments → hosted).
 # See docs/sprint-04/HOSTING.md for the list. The log never shows a secret or a friend's email.
@@ -27,8 +32,17 @@ on:
       target:
         description: What to deploy
         type: choice
-        options: [everything, backend, frontend, guest]
+        options: [everything, backend, frontend, guest, private]
         default: everything
+      action:
+        description: deploy, roll back the friends-only site, or read the live AI evidence (private only)
+        type: choice
+        options: [deploy, rollback, evidence]
+        default: deploy
+      evidence_ref:
+        description: For evidence, the "ref …" an answer in the app shows (optional)
+        type: string
+        default: ''
       dry_run:
         description: Dry run (build, test and show planned changes; write nothing)
         type: boolean
@@ -57,6 +71,8 @@ jobs:
       target: ${{ steps.mode.outputs.target }}
       dry_run: ${{ steps.mode.outputs.dry_run }}
       live_smoke: ${{ steps.mode.outputs.live_smoke }}
+      action: ${{ steps.mode.outputs.action }}
+      evidence_ref: ${{ steps.mode.outputs.evidence_ref }}
     steps:
       - id: mode
         env:
@@ -64,35 +80,50 @@ jobs:
           IN_TARGET: ${{ inputs.target }}
           IN_DRY_RUN: ${{ inputs.dry_run }}
           IN_LIVE_SMOKE: ${{ inputs.live_smoke }}
+          IN_ACTION: ${{ inputs.action }}
+          IN_REF: ${{ inputs.evidence_ref }}
           HEAD_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          target=everything; dry_run=true; live_smoke=false
+          target=everything; dry_run=true; live_smoke=false; action=deploy; ref=''
           if [ "$EVENT" = workflow_dispatch ]; then
-            target="$IN_TARGET"
+            target="$IN_TARGET"; action="${IN_ACTION:-deploy}"; ref="$IN_REF"
             [ "$IN_DRY_RUN" = false ] && dry_run=false
             [ "$IN_LIVE_SMOKE" = true ] && live_smoke=true
           else
             # [live-smoke] in the newest commit message is the explicit go-ahead for one real AI request.
             printf '%s' "$HEAD_MESSAGE" | grep -qF '[live-smoke]' && live_smoke=true
-            marker="$(printf '%s' "$HEAD_MESSAGE" | grep -oE '\[deploy( (everything|backend|frontend|guest))?\]' | head -n1 || true)"
+            marker="$(printf '%s' "$HEAD_MESSAGE" | grep -oE '\[deploy( (everything|backend|frontend|guest|private))?\]' | head -n1 || true)"
             # [dry-run <target>] picks what to rehearse without deploying (the Run workflow form needs this file on main).
-            rehearse="$(printf '%s' "$HEAD_MESSAGE" | grep -oE '\[dry-run( (everything|backend|frontend|guest))?\]' | head -n1 || true)"
-            if [ -n "$marker" ] && [ -n "$rehearse" ]; then echo "::error::The commit message asks for both a deploy and a dry run; keep one"; exit 1; fi
-            if [ -n "$marker" ]; then dry_run=false; fi
-            case "$marker$rehearse" in *backend*) target=backend ;; *frontend*) target=frontend ;; *guest*) target=guest ;; esac
+            rehearse="$(printf '%s' "$HEAD_MESSAGE" | grep -oE '\[dry-run( (everything|backend|frontend|guest|private|rollback private))?\]' | head -n1 || true)"
+            back="$(printf '%s' "$HEAD_MESSAGE" | grep -oE '\[rollback private\]' | head -n1 || true)"
+            evidence="$(printf '%s' "$HEAD_MESSAGE" | grep -oE '\[evidence private( [A-Za-z0-9-]{4,80})?\]' | head -n1 || true)"
+            if [ "$(printf '%s\n' "$marker" "$rehearse" "$back" "$evidence" | grep -c .)" -gt 1 ]; then echo "::error::The commit message asks for more than one of deploy, dry run, rollback and evidence; keep one"; exit 1; fi
+            if [ -n "$marker" ] || [ -n "$back" ]; then dry_run=false; fi
+            case "$marker$rehearse$back$evidence" in *rollback*) target=private; action=rollback ;; *evidence*) target=private; action=evidence ;; esac
+            case "$marker$rehearse$back$evidence" in *backend*) target=backend ;; *frontend*) target=frontend ;; *guest*) target=guest ;; *private*) target=private ;; esac
+            ref="$(printf '%s' "$evidence" | sed -nE 's/^\[evidence private ([A-Za-z0-9-]+)\]$/\1/p')"
           fi
-          case "$target" in everything|backend|frontend|guest) ;; *) echo "::error::Unknown target"; exit 1 ;; esac
+          case "$target" in everything|backend|frontend|guest|private) ;; *) echo "::error::Unknown target"; exit 1 ;; esac
+          case "$action" in deploy) ;; rollback|evidence) [ "$target" = private ] || { echo "::error::$action is only for the friends-only site (target private)"; exit 1; } ;; *) echo "::error::Unknown action"; exit 1 ;; esac
+          [[ "$ref" =~ ^[A-Za-z0-9-]{0,80}$ ]] || { echo "::error::The evidence ref should be letters, digits and dashes"; exit 1; }
+          # The friends-only site has its own read-only live check: [evidence private] after asking the Coach once.
+          if [ "$target" = private ] && [ "$live_smoke" = true ]; then echo "::error::For the friends-only site, ask the hosted Coach one question, then run [evidence private]"; exit 1; fi
           # A guest app has no accounts and no AI gateway, so there is nothing for the live AI test to reach.
           if [ "$target" = guest ] && [ "$live_smoke" = true ]; then echo "::error::The live AI test needs the backend; it cannot run with a guest deploy"; exit 1; fi
           echo "target=$target" >> "$GITHUB_OUTPUT"
           echo "dry_run=$dry_run" >> "$GITHUB_OUTPUT"
           echo "live_smoke=$live_smoke" >> "$GITHUB_OUTPUT"
+          echo "action=$action" >> "$GITHUB_OUTPUT"
+          echo "evidence_ref=$ref" >> "$GITHUB_OUTPUT"
           [ "$live_smoke" = true ] && echo "Live AI smoke test requested: one real request to the configured provider." | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ "$dry_run" = true ]; then echo "### Dry run · $target" ; else echo "### REAL deploy · $target"; fi | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$action" = evidence ]; then echo "### Live AI evidence · read-only"
+          elif [ "$dry_run" = true ]; then echo "### Dry run · $action · $target"
+          else echo "### REAL $action · $target"; fi | tee -a "$GITHUB_STEP_SUMMARY"
 
   preflight:
     name: Check settings, test and build
     needs: plan
+    if: needs.plan.outputs.action == 'deploy'
     runs-on: ubuntu-24.04
     environment: hosted
     timeout-minutes: 20
@@ -105,6 +136,7 @@ jobs:
       VITE_INVITE_ONLY: ${{ vars.FRIENDS_ONLY != 'false' }}
       HAS_SUPABASE_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN != '' }}
       HAS_CLOUDFLARE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+      HAS_BETA_EMAILS: ${{ secrets.BETA_EMAILS != '' }}
       TARGET: ${{ needs.plan.outputs.target }}
     steps:
       - uses: actions/checkout@v4
@@ -117,14 +149,18 @@ jobs:
         run: |
           fail=0
           need() { if [ -z "$2" ]; then echo "::error::Missing $1 in the hosted environment"; fail=1; else echo "ok  $1"; fi; }
-          [ "$TARGET" = guest ] || need vars.SUPABASE_PROJECT_REF "$SUPABASE_PROJECT_REF"
+          if [ "$TARGET" = private ]; then
+            # Friends-only: no Supabase at all. The invite list is a secret; the log shows only whether it is set.
+            [ "$HAS_BETA_EMAILS" = true ] && echo "ok  secrets.BETA_EMAILS" || { echo "::error::Missing secrets.BETA_EMAILS (the invited emails, comma-separated)"; fail=1; }
+          fi
+          [ "$TARGET" = guest ] || [ "$TARGET" = private ] || need vars.SUPABASE_PROJECT_REF "$SUPABASE_PROJECT_REF"
           need "APP_URL (variable, or https://<Pages project>.pages.dev)" "$APP_URL"
-          if [ "$TARGET" != frontend ] && [ "$TARGET" != guest ]; then
+          if [ "$TARGET" != frontend ] && [ "$TARGET" != guest ] && [ "$TARGET" != private ]; then
             [ "$HAS_SUPABASE_TOKEN" = true ] && echo "ok  secrets.SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing secrets.SUPABASE_ACCESS_TOKEN"; fail=1; }
           fi
           if [ "$TARGET" != backend ]; then
             need "CLOUDFLARE_PROJECT_NAME (variable, or aura-up)" "$CLOUDFLARE_PROJECT_NAME"
-            if [ "$TARGET" != guest ]; then
+            if [ "$TARGET" != guest ] && [ "$TARGET" != private ]; then
               need "VITE_SUPABASE_URL (variable, or from the project ref)" "$VITE_SUPABASE_URL"
               need vars.VITE_SUPABASE_ANON_KEY "$VITE_SUPABASE_ANON_KEY"
             fi
@@ -132,9 +168,9 @@ jobs:
           fi
           [ "$fail" = 0 ] || exit 1
           # Shape checks
-          [ "$TARGET" = guest ] || echo "$SUPABASE_PROJECT_REF" | grep -Eq '^[a-z]{20}$' || { echo "::error::SUPABASE_PROJECT_REF must be the 20-letter project ref"; exit 1; }
+          [ "$TARGET" = guest ] || [ "$TARGET" = private ] || echo "$SUPABASE_PROJECT_REF" | grep -Eq '^[a-z]{20}$' || { echo "::error::SUPABASE_PROJECT_REF must be the 20-letter project ref"; exit 1; }
           node -e "import('./scripts/hosted/auth-config.mjs').then(m => console.log('ok  APP_URL is', m.appOrigin(process.env.APP_URL))).catch(e => { console.log('::error::' + e.message); process.exit(1) })" || exit 1
-          if [ "$TARGET" != backend ] && [ "$TARGET" != guest ]; then
+          if [ "$TARGET" != backend ] && [ "$TARGET" != guest ] && [ "$TARGET" != private ]; then
             [ "$VITE_SUPABASE_URL" = "https://$SUPABASE_PROJECT_REF.supabase.co" ] || echo "::warning::VITE_SUPABASE_URL is not https://<ref>.supabase.co (fine only for a custom domain)"
             case "$VITE_SUPABASE_ANON_KEY" in
               sb_secret_*) echo "::error::VITE_SUPABASE_ANON_KEY is a secret key. Use the publishable (anon) key."; exit 1 ;;
@@ -164,12 +200,20 @@ jobs:
           fi
       - name: Unit tests
         run: npx vitest run
+      - name: The AI gateway type-checks and runs in Cloudflare's runtime (workerd, local only)
+        if: needs.plan.outputs.target == 'private'
+        run: |
+          npx tsc -p cloudflare
+          node scripts/cloudflare/runtime-check.mjs
       - name: Build the app with the hosted public settings
         if: needs.plan.outputs.target != 'backend'
         run: |
           if [ "$TARGET" = guest ]; then
             # No backend settings at all: the app runs as a guest, keeps data on the device and never signs in.
             VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npm run build
+          elif [ "$TARGET" = private ]; then
+            # Friends-only: no Supabase; the Coach talks to the same-origin /api behind Cloudflare Access.
+            VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= VITE_AI_GATEWAY=cloudflare npm run build
           else
             npm run build
           fi
@@ -197,7 +241,7 @@ jobs:
   backend:
     name: Supabase · database, Auth, functions${{ needs.plan.outputs.dry_run == 'true' && ' (dry run)' || '' }}
     needs: [plan, preflight]
-    if: needs.plan.outputs.target != 'frontend' && needs.plan.outputs.target != 'guest'
+    if: needs.plan.outputs.target != 'frontend' && needs.plan.outputs.target != 'guest' && needs.plan.outputs.target != 'private'
     runs-on: ubuntu-24.04
     environment: hosted
     timeout-minutes: 20
@@ -292,7 +336,7 @@ jobs:
   frontend:
     name: Cloudflare Pages · app${{ needs.plan.outputs.dry_run == 'true' && ' (dry run)' || '' }}
     needs: [plan, preflight, backend]
-    if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.backend.result != 'failure' && needs.plan.outputs.target != 'backend' }}
+    if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.backend.result != 'failure' && needs.plan.outputs.target != 'backend' && needs.plan.outputs.target != 'private' }}
     runs-on: ubuntu-24.04
     environment:
       name: hosted
@@ -344,10 +388,205 @@ jobs:
             echo "Dry run: would upload $(find dist -type f | wc -l) files ($(du -sh dist | cut -f1)) to $CLOUDFLARE_PROJECT_NAME."
           fi
 
+  private:
+    name: Friends-only site · Access, D1, AI coach${{ needs.plan.outputs.dry_run == 'true' && ' (dry run)' || '' }}
+    needs: [plan, preflight]
+    if: needs.plan.outputs.target == 'private' && needs.plan.outputs.action == 'deploy'
+    runs-on: ubuntu-24.04
+    environment:
+      name: hosted
+      url: ${{ steps.address.outputs.app_url || format('https://{0}.pages.dev', vars.CLOUDFLARE_PROJECT_NAME || 'aura-up') }}
+    timeout-minutes: 25
+    env:
+      DRY_RUN: ${{ needs.plan.outputs.dry_run }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_PROJECT_NAME: ${{ vars.CLOUDFLARE_PROJECT_NAME || 'aura-up' }}
+      # One pinned Wrangler: the version the gateway's runtime check builds with.
+      WRANGLER: wrangler@4.176.1
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Check the Cloudflare token, account and Pages project (read-only)
+        id: cloudflare
+        run: node scripts/hosted/cloudflare-check.mjs
+      - name: Create the Pages project if it does not exist
+        env:
+          EXISTS: ${{ steps.cloudflare.outputs.exists }}
+        run: |
+          if [ "$EXISTS" = true ]; then
+            echo "Pages project $CLOUDFLARE_PROJECT_NAME exists."
+          elif [ "$DRY_RUN" = false ]; then
+            # An empty project serves nothing; Access is set up and checked below before anything is uploaded.
+            npx --yes "$WRANGLER" pages project create "$CLOUDFLARE_PROJECT_NAME" --production-branch=main
+          else
+            echo "Dry run: would create Pages project $CLOUDFLARE_PROJECT_NAME."
+          fi
+      - name: The project's address
+        id: address
+        env:
+          FOUND: ${{ steps.cloudflare.outputs.app_url }}
+        run: |
+          url="$FOUND"
+          if [ -z "$url" ] && [ "$DRY_RUN" = false ]; then
+            # Cloudflare adds a suffix when <name>.pages.dev was taken, and Access must protect the real address.
+            GITHUB_OUTPUT="$RUNNER_TEMP/check.out" node scripts/hosted/cloudflare-check.mjs > /dev/null
+            url="$(sed -n 's/^app_url=//p' "$RUNNER_TEMP/check.out")"
+          fi
+          [ -n "$url" ] || url="https://$CLOUDFLARE_PROJECT_NAME.pages.dev"
+          echo "$url" | grep -Eq '^https://[a-z0-9-]+\.pages\.dev$' || { echo "::error::Unexpected Pages address $url"; exit 1; }
+          echo "app_url=$url" >> "$GITHUB_OUTPUT"
+          echo "host=${url#https://}" >> "$GITHUB_OUTPUT"
+          echo "Site address: $url"
+      - name: Cloudflare Access (email codes, invited emails only) and the D1 database
+        id: setup
+        env:
+          APP_URL: ${{ steps.address.outputs.app_url }}
+          BETA_EMAILS: ${{ secrets.BETA_EMAILS }}
+          OWNER_EMAILS: ${{ secrets.OWNER_EMAILS }}
+        # A dry run only reads and reports what it would create or change.
+        run: node scripts/hosted/cloudflare-private.mjs setup
+      - name: What a real deploy does next
+        if: needs.plan.outputs.dry_run == 'true'
+        run: |
+          {
+            echo "Dry run: nothing was created or uploaded. A real [deploy private] would next:"
+            echo "1. write the Pages configuration (D1 and Workers AI bindings, limits) and apply the D1 migrations"
+            echo "2. check that the site, a preview address and /api/me all ask for the Access login, and stop if not"
+            echo "3. set the invite list as Pages secrets, upload the app with its /api functions"
+            echo "4. check the published deployment the same way, and roll back if it is not protected"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/download-artifact@v4
+        if: needs.plan.outputs.dry_run == 'false'
+        with:
+          name: dist
+          path: dist
+      - name: Write the Pages configuration and the secrets file (never printed)
+        if: needs.plan.outputs.dry_run == 'false'
+        env:
+          APP_URL: ${{ steps.address.outputs.app_url }}
+          ACCESS_TEAM_DOMAIN: ${{ steps.setup.outputs.team_domain }}
+          ACCESS_AUD: ${{ steps.setup.outputs.aud }}
+          D1_ID: ${{ steps.setup.outputs.d1_id }}
+          BETA_EMAILS: ${{ secrets.BETA_EMAILS }}
+          OWNER_EMAILS: ${{ secrets.OWNER_EMAILS }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          AI_ENABLED: ${{ vars.AI_ENABLED }}
+          AI_PROVIDER: ${{ vars.AI_PROVIDER }}
+          AI_MODEL: ${{ vars.AI_MODEL }}
+          AI_GATEWAY_ID: ${{ vars.AI_GATEWAY_ID }}
+          AI_PER_MINUTE: ${{ vars.AI_PER_MINUTE }}
+          AI_PER_DAY: ${{ vars.AI_PER_DAY }}
+          AI_PER_DAY_TOTAL: ${{ vars.AI_PER_DAY_TOTAL }}
+          AI_MONTHLY_TOKENS_PER_USER: ${{ vars.AI_MONTHLY_TOKENS_PER_USER }}
+          AI_MONTHLY_TOKENS_TOTAL: ${{ vars.AI_MONTHLY_TOKENS_TOTAL }}
+          AI_MAX_OUTPUT_TOKENS: ${{ vars.AI_MAX_OUTPUT_TOKENS }}
+          AI_TIMEOUT_MS: ${{ vars.AI_TIMEOUT_MS }}
+          AI_RETRIES: ${{ vars.AI_RETRIES }}
+        run: |
+          umask 077
+          node scripts/hosted/cloudflare-private.mjs config "$RUNNER_TEMP/pages-secrets.json"
+      - name: Database migrations (adds only; never resets)
+        if: needs.plan.outputs.dry_run == 'false'
+        working-directory: cloudflare
+        run: npx --yes "$WRANGLER" d1 migrations apply aura-up-coach --remote
+      - name: Gate · the site, its previews and its API ask for the Access login (nothing is published otherwise)
+        if: needs.plan.outputs.dry_run == 'false'
+        env:
+          ACCESS_TEAM_DOMAIN: ${{ steps.setup.outputs.team_domain }}
+          HOST: ${{ steps.address.outputs.host }}
+        run: node scripts/hosted/cloudflare-private.mjs gate "https://$HOST/" "https://$(openssl rand -hex 4).$HOST/" "https://$HOST/api/me"
+      - name: Pages secrets (the invite list and owners; values never printed)
+        if: needs.plan.outputs.dry_run == 'false'
+        working-directory: cloudflare
+        run: npx --yes "$WRANGLER" pages secret bulk "$RUNNER_TEMP/pages-secrets.json" --project-name="$CLOUDFLARE_PROJECT_NAME" > /dev/null
+      - name: Publish the app and its /api functions
+        id: deploy
+        if: needs.plan.outputs.dry_run == 'false'
+        working-directory: cloudflare
+        env:
+          HOST: ${{ steps.address.outputs.host }}
+        run: |
+          set -o pipefail
+          npx --yes "$WRANGLER" pages deploy --project-name="$CLOUDFLARE_PROJECT_NAME" --branch=main --commit-dirty=true 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+          url="$(grep -oE "https://[a-z0-9-]+\.${HOST//./\\.}" "$RUNNER_TEMP/deploy.log" | tail -n1 || true)"
+          echo "deployment_url=$url" >> "$GITHUB_OUTPUT"
+      - name: Gate again on what was published; roll back if it is not protected
+        if: needs.plan.outputs.dry_run == 'false'
+        env:
+          ACCESS_TEAM_DOMAIN: ${{ steps.setup.outputs.team_domain }}
+          HOST: ${{ steps.address.outputs.host }}
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment_url }}
+        run: |
+          urls=("https://$HOST/" "https://$HOST/api/me")
+          [ -n "$DEPLOYMENT_URL" ] && urls+=("$DEPLOYMENT_URL/" "$DEPLOYMENT_URL/api/me")
+          if ! node scripts/hosted/cloudflare-private.mjs gate "${urls[@]}"; then
+            echo "::error::The published site does not ask for the Access login. Rolling back."
+            # On a first deploy there is nothing to go back to; the API still refuses every request without a valid
+            # Access login, but fix Access before deploying again.
+            node scripts/hosted/cloudflare-private.mjs rollback || true
+            exit 1
+          fi
+          echo "ok  friends-only site published at https://$HOST" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Remove the secrets file and the generated configuration
+        if: always()
+        run: rm -f "$RUNNER_TEMP/pages-secrets.json" "$RUNNER_TEMP/check.out" cloudflare/wrangler.toml
+
+  rollback:
+    name: Roll back the friends-only site${{ needs.plan.outputs.dry_run == 'true' && ' (dry run)' || '' }}
+    needs: plan
+    if: needs.plan.outputs.action == 'rollback'
+    runs-on: ubuntu-24.04
+    environment: hosted
+    timeout-minutes: 5
+    env:
+      DRY_RUN: ${{ needs.plan.outputs.dry_run }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_PROJECT_NAME: ${{ vars.CLOUDFLARE_PROJECT_NAME || 'aura-up' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/hosted
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Put the previous production deployment back (the database is left as it is)
+        run: node scripts/hosted/cloudflare-private.mjs rollback | tee -a "$GITHUB_STEP_SUMMARY"
+
+  evidence:
+    name: Live AI evidence from Cloudflare's own log (read-only)
+    needs: plan
+    if: needs.plan.outputs.action == 'evidence'
+    runs-on: ubuntu-24.04
+    environment: hosted
+    timeout-minutes: 5
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      AI_GATEWAY_ID: ${{ vars.AI_GATEWAY_ID }}
+      AI_MODEL: ${{ vars.AI_MODEL }}
+      EVIDENCE_REF: ${{ needs.plan.outputs.evidence_ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/hosted
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # Metadata only (time, model, status, tokens). Prompts and answers are never fetched or printed.
+      - name: Workers AI calls the coach made in the last 24 hours
+        run: |
+          set -o pipefail
+          node scripts/hosted/cloudflare-private.mjs evidence | tee -a "$GITHUB_STEP_SUMMARY"
+
   smoke:
     name: Smoke test the hosted app
     needs: [plan, backend, frontend]
-    if: ${{ !cancelled() && needs.plan.outputs.dry_run == 'false' && needs.backend.result != 'failure' && needs.frontend.result != 'failure' }}
+    if: ${{ !cancelled() && needs.plan.outputs.action == 'deploy' && needs.plan.outputs.target != 'private' && needs.plan.outputs.dry_run == 'false' && needs.backend.result != 'failure' && needs.frontend.result != 'failure' }}
     runs-on: ubuntu-24.04
     environment: hosted
     timeout-minutes: 5

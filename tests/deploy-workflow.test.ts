@@ -191,3 +191,90 @@ describe('live AI smoke test guards (verdicts are tested in ai-verification.test
     expect(secrets).toContain('AI_ENDPOINT_APPROVED')
   })
 })
+
+describe('deploy workflow: friends-only site (Cloudflare Access, D1, Workers AI)', () => {
+  const push = (message: string) => plan({ EVENT: 'push', HEAD_MESSAGE: message })
+  const job = (name: string) => {
+    const start = yml.indexOf(`\n  ${name}:\n`)
+    const next = yml.slice(start + 1).search(/\n  [a-z-]+:\n/)
+    return yml.slice(start, next < 0 ? undefined : start + 1 + next)
+  }
+  /** The steps of a job, each with its `if:` (if any) and its text. */
+  const steps = (text: string) => text.split(/\n      - /).slice(1).map((s) => ({ text: s, if: s.match(/\n        if: ([^\n]+)/)?.[1] ?? '' }))
+
+  it('markers: deploy, dry run, rollback and evidence each choose the private target', () => {
+    expect(push('x [deploy private]')).toMatchObject({ dry_run: 'false', target: 'private', action: 'deploy' })
+    expect(push('x [dry-run private]')).toMatchObject({ dry_run: 'true', target: 'private', action: 'deploy' })
+    expect(push('x [rollback private]')).toMatchObject({ dry_run: 'false', target: 'private', action: 'rollback' })
+    expect(push('x [dry-run rollback private]')).toMatchObject({ dry_run: 'true', target: 'private', action: 'rollback' })
+    expect(push('x [evidence private]')).toMatchObject({ dry_run: 'true', target: 'private', action: 'evidence', evidence_ref: '' })
+    expect(push('x [evidence private 9f3a01bc]')).toMatchObject({ action: 'evidence', evidence_ref: '9f3a01bc' })
+    // Older markers keep their meaning, and the action defaults to deploy.
+    expect(push('x [deploy guest]')).toMatchObject({ target: 'guest', action: 'deploy' })
+  })
+  it('refuses mixed or misplaced requests', () => {
+    expect(push('x [deploy private] [rollback private]')).toHaveProperty('error')
+    expect(push('x [dry-run private] [evidence private]')).toHaveProperty('error')
+    expect(push('x [deploy private] [live-smoke]')).toHaveProperty('error')
+    expect(plan({ EVENT: 'workflow_dispatch', IN_TARGET: 'guest', IN_ACTION: 'rollback', IN_DRY_RUN: 'true' })).toHaveProperty('error')
+    expect(plan({ EVENT: 'workflow_dispatch', IN_TARGET: 'private', IN_ACTION: 'evidence', IN_REF: 'a b', IN_DRY_RUN: 'true' })).toHaveProperty('error')
+    expect(plan({ EVENT: 'workflow_dispatch', IN_TARGET: 'private', IN_ACTION: 'evidence', IN_REF: '9f3a01bc', IN_DRY_RUN: 'true' })).toMatchObject({ action: 'evidence', evidence_ref: '9f3a01bc' })
+  })
+  it('never touches Supabase, the guest Pages job, the Supabase smoke test or the Supabase live test', () => {
+    expect(job('backend')).toContain("needs.plan.outputs.target != 'private'")
+    expect(job('frontend')).toContain("needs.plan.outputs.target != 'private'")
+    expect(job('smoke')).toContain("needs.plan.outputs.target != 'private'")
+    expect(job('private')).not.toMatch(/supabase/i)
+    expect(job('preflight')).toContain('VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= VITE_AI_GATEWAY=cloudflare npm run build')
+  })
+  it('rollback and evidence skip the build and every deploy job', () => {
+    expect(job('preflight')).toContain("if: needs.plan.outputs.action == 'deploy'")
+    expect(job('private')).toContain("needs.plan.outputs.action == 'deploy'")
+    expect(job('smoke')).toContain("needs.plan.outputs.action == 'deploy'")
+    expect(job('rollback')).toContain("if: needs.plan.outputs.action == 'rollback'")
+    expect(job('evidence')).toContain("if: needs.plan.outputs.action == 'evidence'")
+  })
+  it('every write in the private job is skipped on a dry run', () => {
+    const writes = [/d1 migrations apply/, /pages secret bulk/, /pages deploy/, /cloudflare-private\.mjs config/, /download-artifact/]
+    const all = steps(job('private'))
+    for (const write of writes) {
+      const found = all.filter((s) => write.test(s.text))
+      expect(found.length, String(write)).toBe(1)
+      expect(found[0].if, String(write)).toBe("needs.plan.outputs.dry_run == 'false'")
+    }
+    expect(stepScript('Create the Pages project if it does not exist')).toContain('elif [ "$DRY_RUN" = false ]; then')
+    expect(job('private')).toMatch(/elif \[ "\$DRY_RUN" = false \]; then\n\s+# [^\n]*\n\s+npx --yes "\$WRANGLER" pages project create/)
+    // Access and D1 are created by the helper only when DRY_RUN is false (tested in cloudflare-private.test.ts).
+    expect(job('private')).toContain('DRY_RUN: ${{ needs.plan.outputs.dry_run }}')
+  })
+  it('nothing is uploaded until the site, a preview address and the API are shown to ask for the Access login', () => {
+    const text = job('private')
+    const gate = text.indexOf('cloudflare-private.mjs gate "https://$HOST/" "https://$(openssl rand -hex 4).$HOST/" "https://$HOST/api/me"')
+    expect(gate).toBeGreaterThan(0)
+    expect(gate).toBeLessThan(text.indexOf('pages secret bulk'))
+    expect(gate).toBeLessThan(text.indexOf('pages deploy'))
+    expect(text.indexOf('d1 migrations apply')).toBeLessThan(text.indexOf('pages deploy'))
+    // After publishing: the same check on the new deployment, with a rollback when it fails.
+    const after = text.slice(text.indexOf('pages deploy'))
+    expect(after).toMatch(/if ! node scripts\/hosted\/cloudflare-private\.mjs gate[^\n]*\n[\s\S]*?cloudflare-private\.mjs rollback[\s\S]*?exit 1/)
+  })
+  it('the secrets file and generated configuration are private and always removed', () => {
+    const text = job('private')
+    expect(text).toMatch(/umask 077\n\s+node scripts\/hosted\/cloudflare-private\.mjs config "\$RUNNER_TEMP\/pages-secrets\.json"/)
+    expect(text).toMatch(/pages secret bulk "\$RUNNER_TEMP\/pages-secrets\.json" [^\n]*> \/dev\/null/)
+    const cleanup = steps(text).find((s) => s.text.includes('rm -f "$RUNNER_TEMP/pages-secrets.json"'))
+    expect(cleanup?.if).toBe('always()')
+    expect(cleanup?.text).toContain('cloudflare/wrangler.toml')
+    expect(readFileSync('.gitignore', 'utf8')).toMatch(/^cloudflare\/wrangler\.toml$/m)
+  })
+  it('pins one Wrangler version and turns its telemetry off', () => {
+    expect(job('private')).toContain('WRANGLER: wrangler@4.176.1')
+    expect(job('private')).toContain("WRANGLER_SEND_METRICS: 'false'")
+    expect(readFileSync('scripts/cloudflare/local-stack.mjs', 'utf8')).toContain("WRANGLER = '4.176.1'")
+  })
+  it('evidence is read-only: no write, no DRY_RUN, only the helper\'s evidence command', () => {
+    const text = job('evidence')
+    expect(text).not.toMatch(/wrangler|DRY_RUN|rollback|deploy/)
+    expect(text).toContain('node scripts/hosted/cloudflare-private.mjs evidence')
+  })
+})
