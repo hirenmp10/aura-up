@@ -46,7 +46,7 @@ export default function Coach() {
     return () => abort.current?.abort()
   }, [consent, personalise])
   const [params] = useSearchParams()
-  const [draft, setDraft] = useState(params.get('review') === 'last' ? 'Review my last workout and suggest my next step' : '')
+  const [draft, setDraft] = useState(params.get('review') === 'last' ? 'Review my last workout and suggest my next step' : (params.get('ask') ?? '').slice(0, 300))
   const [busy, setBusy] = useState(false)
   /** why the last question has no answer */
   const [failed, setFailed] = useState('')

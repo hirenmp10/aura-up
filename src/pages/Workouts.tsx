@@ -7,12 +7,13 @@ import { ExerciseDetail } from '../components/ExerciseDetail'
 import { ToolLinks } from '../components/ToolLinks'
 import { Button, PageHeader, Photo, Segmented, Sheet } from '../components/ui'
 import { PLANS } from '../data/plans'
+import { ProgramList } from './Program'
 import { useStore } from '../store/useStore'
 import type { Exercise } from '../types'
 
 export default function Workouts() {
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'exercises' ? 'exercises' : 'plans'
+  const tab = (['exercises', '30-day'] as const).find((t) => t === params.get('tab')) ?? 'plans'
   const [open, setOpen] = useState<Exercise | null>(null)
   const { activePlanId, session, startCustom, addExercise } = useStore()
   const navigate = useNavigate()
@@ -39,7 +40,7 @@ export default function Workouts() {
         </span>
       </Link>
       <div className="mb-5 max-w-sm">
-        <Segmented id="wtab" options={['plans', 'exercises'] as const} value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} />
+        <Segmented id="wtab" options={['plans', '30-day', 'exercises'] as const} value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} />
       </div>
 
       {tab === 'plans' ? (
@@ -60,6 +61,8 @@ export default function Workouts() {
             </Link>
           ))}
         </div>
+      ) : tab === '30-day' ? (
+        <ProgramList />
       ) : (
         <ExerciseBrowser onSelect={setOpen} />
       )}

@@ -1,13 +1,14 @@
 import { motion } from 'framer-motion'
 import { Check, Pause, Play, Plus, Repeat2, SkipForward, Timer, Trash2, Trophy, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ExerciseBrowser } from '../components/ExerciseBrowser'
 import { WorkoutReview } from '../components/coach/WorkoutReview'
+import { GuidedPlayer } from '../components/training/GuidedPlayer'
 import { FeedbackForm } from '../components/FeedbackForm'
 import { LimitNote } from '../components/LimitNote'
 import { useNow } from '../components/RestTimer'
-import { Button, Card, NumberInput, ProgressBar, Sheet, cx } from '../components/ui'
+import { Button, Card, NumberInput, ProgressBar, Segmented, Sheet, cx } from '../components/ui'
 import { exerciseById } from '../data/exercises'
 import { constraintsFor } from '../engine/generator'
 import { activeSeconds, currentIndex, pause, previousPerformance, replaceInSession, resume, sessionReplacements, setNote, setSkipped } from '../engine/player'
@@ -35,6 +36,9 @@ export default function Session() {
   }, [profile])
   const [confirm, setConfirm] = useState<'finish' | 'discard' | null>(null)
   const [summary, setSummary] = useState<WorkoutLog | null>(null)
+  const [params, setParams] = useSearchParams()
+  const mode = params.get('mode') === 'timed' ? 'timed' : 'non-timed'
+  const setMode = (m: 'timed' | 'non-timed') => setParams(m === 'timed' ? { mode: 'timed' } : {}, { replace: true })
   const unit = profile!.unit
   const closePicker = useCallback(() => setPicker(false), [])
   const closeConfirm = useCallback(() => setConfirm(null), [])
@@ -81,9 +85,11 @@ export default function Session() {
           </div>
         </div>
         <ProgressBar value={done} max={total} />
+        <div className="mt-3"><Segmented id="session-mode" options={['non-timed', 'timed'] as const} value={mode} onChange={(m) => { stopRest(); setMode(m) }} /></div>
       </div>
 
-      <div className="space-y-4">
+      {mode === 'timed' && <GuidedPlayer onExit={() => setMode('non-timed')} onFinish={finish} />}
+      <div className={cx('space-y-4', mode === 'timed' && 'hidden')}>
         {session.exercises.map((item, ex) => {
           const info = exerciseById(item.exerciseId)
           const tube = info.equipment === 'resistance tube'

@@ -12,6 +12,8 @@ const round = (n: number) => Math.round(n * 10) / 10
 export interface MuscleStat {
   /** sets in the last 7 days; assisting work counts half */
   weeklySets: number
+  /** sets in the last 7 days where this was a main muscle */
+  primarySets: number
   /** kg × reps in the last 7 days, main muscle only */
   weeklyVolumeKg: number
   /** training days per week, averaged over 4 weeks */
@@ -21,7 +23,7 @@ export interface MuscleStat {
 }
 
 export function muscleStats(workouts: WorkoutLog[], today: string): Record<MuscleGroup, MuscleStat> {
-  const out = Object.fromEntries(GROUP_IDS.map((g) => [g, { weeklySets: 0, weeklyVolumeKg: 0, daysPerWeek: 0, lastTrained: null, recent: [] } as MuscleStat])) as unknown as Record<MuscleGroup, MuscleStat>
+  const out = Object.fromEntries(GROUP_IDS.map((g) => [g, { weeklySets: 0, primarySets: 0, weeklyVolumeKg: 0, daysPerWeek: 0, lastTrained: null, recent: [] } as MuscleStat])) as unknown as Record<MuscleGroup, MuscleStat>
   const days = Object.fromEntries(GROUP_IDS.map((g) => [g, new Set<string>()])) as Record<MuscleGroup, Set<string>>
   const weekFrom = addDays(today, -6)
   const monthFrom = addDays(today, -27)
@@ -34,6 +36,7 @@ export function muscleStats(workouts: WorkoutLog[], today: string): Record<Muscl
         const m = out[group]
         if (w.date >= weekFrom) {
           m.weeklySets += done.length * share
+          if (share === 1) m.primarySets += done.length
           if (share === 1) m.weeklyVolumeKg += done.reduce((a, s) => a + s.weight * s.reps, 0)
         }
         if (share === 1) {

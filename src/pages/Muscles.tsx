@@ -6,6 +6,7 @@ import { Card, Chip, DemoBanner, Empty, PageHeader, Segmented } from '../compone
 import { EXERCISES, exerciseById, isCustomId } from '../data/exercises'
 import { GROUP_IDS, MUSCLE_GROUPS, musclesFor } from '../data/muscles'
 import { isAllowed } from '../engine/constraints'
+import { RECOVERY_COLOR, RECOVERY_LABEL, RECOVERY_NOTE, recoveryMap, trainNext } from '../engine/recovery'
 import { currentSoreness, muscleStats } from '../engine/strength'
 import { toUnit } from '../lib/calc'
 import { dayLabel, todayKey } from '../lib/date'
@@ -19,9 +20,15 @@ export default function Muscles() {
   const today = todayKey()
   const [side, setSide] = useState<'front' | 'back'>('front')
   const [selected, setSelected] = useState<MuscleGroup | null>(null)
+  const [view, setView] = useState<'training' | 'recovery'>('training')
   const stats = muscleStats(workouts, today)
-  const most = Math.max(1, ...GROUP_IDS.map((g) => stats[g].weeklySets))
-  const intensity = Object.fromEntries(GROUP_IDS.map((g) => [g, stats[g].weeklySets / most]))
+  const recovery = recoveryMap(workouts, soreness, today)
+  const next = trainNext(workouts, soreness, today)
+  // Brightness follows main-muscle sets only, so a muscle that merely assisted (shoulders in a push-up) stays dim.
+  const most = Math.max(1, ...GROUP_IDS.map((g) => stats[g].primarySets))
+  const intensity = Object.fromEntries(GROUP_IDS.map((g) => [g, stats[g].primarySets ? stats[g].primarySets / most : stats[g].weeklySets ? 0.08 : 0]))
+  const colors = view === 'recovery' ? Object.fromEntries(GROUP_IDS.map((g) => [g, RECOVERY_COLOR[recovery[g].state]])) : undefined
+  const rec = selected && recovery[selected]
   const unit = profile!.unit
   const stat = selected && stats[selected]
   const sore = selected && currentSoreness(soreness, selected, today)
@@ -39,11 +46,26 @@ export default function Muscles() {
     <div className="mx-auto max-w-2xl">
       <PageHeader eyebrow="Training" title="Muscle map" />
       <DemoBanner />
-      <Segmented id="side" options={['front', 'back'] as const} value={side} onChange={setSide} />
+      <div className="grid grid-cols-2 gap-2">
+        <Segmented id="side" options={['front', 'back'] as const} value={side} onChange={setSide} />
+        <Segmented id="view" options={['training', 'recovery'] as const} value={view} onChange={setView} />
+      </div>
       <Card className="mt-4">
-        <MuscleMap side={side} intensity={intensity} selected={selected} onSelect={setSelected} />
-        <p className="mt-2 text-center text-xs text-fog">Brighter means more sets in the last 7 days, from your logged workouts. It does not measure recovery.</p>
+        <MuscleMap side={side} intensity={intensity} selected={selected} onSelect={setSelected} colors={colors} />
+        {view === 'training'
+          ? <p className="mt-2 text-center text-xs text-fog">Brighter means more sets in the last 7 days where it was a main muscle. Muscles that only assisted stay dim.</p>
+          : <>
+              <ul className="mt-2 flex flex-wrap justify-center gap-3 text-xs" aria-label="Recovery legend">
+                {(['ready', 'recovering', 'rest', 'fresh'] as const).map((s) => (
+                  <li key={s} className="flex items-center gap-1.5"><span className="size-3 rounded-full" style={{ background: RECOVERY_COLOR[s] }} />{RECOVERY_LABEL[s]}</li>
+                ))}
+              </ul>
+              <p className="mt-2 text-center text-xs text-fog">{RECOVERY_NOTE}</p>
+            </>}
       </Card>
+      {next.length > 0 && (
+        <p className="mt-3 text-sm" data-testid="train-next"><span className="font-bold">Ready to train:</span> {next.map((g) => MUSCLE_GROUPS[g]).join(', ')}</p>
+      )}
       <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto py-1">
         {GROUP_IDS.map((g) => <Chip key={g} active={g === selected} onClick={() => setSelected(g)}>{MUSCLE_GROUPS[g]}</Chip>)}
       </div>
@@ -51,9 +73,20 @@ export default function Muscles() {
       {!selected || !stat ? <div className="mt-4"><Empty>Tap a muscle to see your training for it.</Empty></div> : (
         <Card className="mt-4">
           <h2 className="display text-3xl">{MUSCLE_GROUPS[selected]}</h2>
+          {rec && (
+            <div className="mt-2 rounded-2xl bg-raised p-3" data-testid="recovery">
+              <div className="flex items-center justify-between text-sm font-bold">
+                <span className="flex items-center gap-2"><span className="size-3 rounded-full" style={{ background: RECOVERY_COLOR[rec.state] }} />{RECOVERY_LABEL[rec.state]}</span>
+                {rec.state !== 'fresh' && <span className="tabular-nums">{rec.percent}% · {rec.hoursLeft ? `about ${rec.hoursLeft} h to go` : 'ready'}</span>}
+              </div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-ink"><div className="h-full rounded-full" style={{ width: `${rec.percent}%`, background: RECOVERY_COLOR[rec.state] }} /></div>
+              <p className="mt-1 text-xs text-fog">Estimated recovery. {RECOVERY_NOTE}</p>
+            </div>
+          )}
           <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
             {[
-              ['Sets, last 7 days', String(stat.weeklySets)],
+              ['Main sets, last 7 days', String(stat.primarySets)],
+              ['All sets incl. assisting', String(stat.weeklySets)],
               ['Volume, last 7 days', stat.weeklyVolumeKg ? `${Math.round(toUnit(stat.weeklyVolumeKg, unit)).toLocaleString()} ${unit}` : 'No weighted sets'],
               ['Days per week (4-week average)', String(stat.daysPerWeek)],
               ['Last trained', stat.lastTrained ? dayLabel(stat.lastTrained) : 'Not recorded'],
@@ -87,7 +120,10 @@ export default function Muscles() {
               <ul className="space-y-1 text-sm">{mineHeldBack.map((id) => <li key={id}>{exerciseById(id).name}<LimitNote id={id} /></li>)}</ul>
             </>
           )}
-          <Link to="/builder" className="mt-3 inline-block text-sm font-bold text-lime underline">Build a workout</Link>
+          <div className="mt-3 flex flex-wrap gap-4">
+            <Link to="/builder" className="text-sm font-bold text-lime underline">Build a workout</Link>
+            <Link to={`/coach?ask=${encodeURIComponent(`How should I train my ${MUSCLE_GROUPS[selected].toLowerCase()} this week, given my recent training and recovery?`)}`} className="text-sm font-bold text-lime underline">Ask the Coach</Link>
+          </div>
         </Card>
       )}
     </div>

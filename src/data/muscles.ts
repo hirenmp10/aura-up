@@ -86,6 +86,24 @@ const MAP: Record<string, [G[], G[]]> = {
   'hollow-hold': [['abs'], ['obliques']],
   'tuck-lsit': [['abs'], ['triceps', 'shoulders']],
   'ring-support': [['triceps'], ['chest', 'shoulders', 'abs']],
+  // 30-day programme exercises. Face and neck drills train no group on the map.
+  'high-knees': [[], ['quads', 'calves', 'abs']],
+  'butt-kicks': [[], ['hamstrings', 'calves']],
+  'squat-jump': [['quads', 'glutes'], ['calves']],
+  skater: [[], ['glutes', 'quads', 'calves']],
+  'plank-jack': [[], ['abs', 'shoulders', 'calves']],
+  inchworm: [['abs'], ['shoulders', 'hamstrings']],
+  crunch: [['abs'], []],
+  bicycle: [['abs', 'obliques'], []],
+  'heel-touch': [['obliques'], ['abs']],
+  'flutter-kick': [['abs'], []],
+  'reverse-crunch': [['abs'], []],
+  'lying-leg-raise': [['abs'], ['obliques']],
+  'v-up': [['abs'], ['obliques']],
+  'arm-circles': [['shoulders'], []],
+  'plank-updown': [['triceps'], ['shoulders', 'abs', 'chest']],
+  'towel-curl': [['biceps'], ['forearms']],
+  'floor-dip': [['triceps'], ['shoulders']],
 }
 
 /** Tube movements, by movement (the rating suffix is dropped). */
