@@ -8,6 +8,7 @@
  *   /api/auth/logout      POST: ends this session
  *   /api/auth/logout-all  POST: ends all of this person's sessions
  *   /api/admin/sessions   POST: the owner signs everyone out
+ *   /api/vision    POST {task, image}: names the foods or ingredients in a photo (Workers AI only; see vision.ts)
  * It reuses the Supabase gateway's core unchanged (supabase/functions/_shared: request and answer checks, safety
  * screens, limits, Stop and duplicate handling); only who-is-asking (Sign in with Google, then a session), the
  * state (D1) and the provider (Workers AI, or Groq/Gemini/OpenRouter through the OpenAI-compatible adapter) differ.
@@ -22,6 +23,7 @@ import { OPENAI_COMPATIBLE, openaiCompatibleFromEnv } from '../../supabase/funct
 import { NONCE_COOKIE, SESSION_COOKIE, cookie, readAuth, readCookie, sessionStore, userKeyFor, verifyGoogleCredential, type Identity } from './auth.ts'
 import { d1Store } from './store.ts'
 import { DEFAULT_MODEL, JSON_MODE_MODELS, workersAiProvider } from './workers-ai.ts'
+import { MAX_IMAGE_CHARS, parseVisionRequest, recognise, VISION_MODEL } from './vision.ts'
 import type { GatewayEnv } from './types.ts'
 
 /**
@@ -31,7 +33,7 @@ import type { GatewayEnv } from './types.ts'
  * 900 out) about 400. 40 questions a day for everyone keeps typical use near 6,600 Neurons.
  */
 const WORKER_DEFAULTS: Record<string, string> = { AI_PER_DAY: '10', AI_MAX_OUTPUT_TOKENS: '900', AI_PER_DAY_TOTAL: '40' }
-const ROUTES = ['/api/coach', '/api/consent', '/api/me', '/api/admin/ai', '/api/auth/google', '/api/auth/logout', '/api/auth/logout-all', '/api/admin/sessions']
+const ROUTES = ['/api/coach', '/api/consent', '/api/me', '/api/admin/ai', '/api/auth/google', '/api/auth/logout', '/api/auth/logout-all', '/api/admin/sessions', '/api/vision']
 
 export interface Options { fetch?: typeof fetch; clock?: () => number; log?: (event: unknown) => void }
 
@@ -144,6 +146,13 @@ export async function handleRequest(request: Request, env: GatewayEnv, options: 
     return path === '/api/me' ? me(forwarded, env, who, store, appOrigin, fetchFn) : admin(forwarded, who, store, appOrigin, log)
   }
 
+  if (path === '/api/vision') {
+    if (request.method !== 'POST') return reply(405, { error: 'method' }, appOrigin)
+    const who = await identify(session)
+    if (!who) return reply(401, { error: 'unauthorised' }, appOrigin, session ? [clearSession] : [])
+    return vision(forwarded, env, who, store, appOrigin, log)
+  }
+
   const { config, provider } = readProvider(env, fetchFn)
   const hold = config?.limits.maxOutputTokens ?? 0
   const { perDayTotal } = dailyLimits(env)
@@ -239,4 +248,41 @@ async function admin(request: Request, who: Identity, store: ReturnType<typeof d
   await store.setEnabled(body.enabled, typeof reason === 'string' && reason.trim() ? reason.trim() : null)
   log({ event: body.enabled ? 'ai_resumed' : 'ai_paused' })
   return reply(200, { enabled: body.enabled }, origin)
+}
+
+/** Hold for a photo request until the real token count is known: an image is roughly 1,500 tokens to the model. */
+const VISION_HOLD = 2000
+
+/**
+ * POST {task: "meal" | "pantry", image: data URL}: the foods or ingredients the model sees. Workers AI only (the
+ * photo never leaves Cloudflare); counts as one request against the same daily limits as the Coach.
+ */
+async function vision(request: Request, env: GatewayEnv, who: Identity, store: ReturnType<typeof d1Store>, origin: string, log: (e: unknown) => void): Promise<Response> {
+  const e = strings(env)
+  if (e.AI_ENABLED !== 'true' || e.AI_PROVIDER !== 'workers-ai' || !env.AI || e.AI_VISION === 'false') return reply(503, { error: 'not_configured' }, origin)
+  if (await store.paused()) return reply(503, { error: 'paused' }, origin)
+  if (!(await store.hasConsent(who.key, CONSENT_VERSION))) return reply(403, { error: 'no_consent' }, origin)
+  const text = await request.text()
+  if (text.length > MAX_IMAGE_CHARS + 200) return reply(413, { error: 'too_large' }, origin)
+  let body: unknown
+  try { body = JSON.parse(text) } catch { return reply(400, { error: 'invalid_request' }, origin) }
+  const parsed = parseVisionRequest(body)
+  if (!parsed) return reply(400, { error: 'invalid_request' }, origin)
+  const limits = readLimits(e)
+  const reservation = await store.reserve(who.key, { ...limits, perDayTotal: dailyLimits(env).perDayTotal }, VISION_HOLD)
+  if (reservation === 'minute') return reply(429, { error: 'rate_limited' }, origin)
+  if (reservation !== 'ok') return reply(429, { error: 'quota_exceeded' }, origin)
+  try {
+    const { items, tokens } = await recognise(env.AI, parsed, AbortSignal.timeout(limits.timeoutMs))
+    await store.addTokens(who.key, tokens - VISION_HOLD).catch(() => {})
+    // Only the task and a count: never the photo or what was in it.
+    log({ event: 'vision', task: parsed.task, items: items?.length ?? null })
+    if (!items) return reply(502, { error: 'invalid_response' }, origin)
+    return reply(200, { version: 1, task: parsed.task, items, model: VISION_MODEL, estimate: true }, origin)
+  } catch (err) {
+    await store.addTokens(who.key, -VISION_HOLD).catch(() => {})
+    const message = err instanceof Error ? err.message : String(err)
+    log({ event: 'vision_failed', detail: /timeout|abort/i.test(message) ? 'timeout' : message.match(/\b\d{4}\b/)?.[0] ?? 'error' })
+    return reply(/timeout|abort/i.test(message) ? 504 : 502, { error: /timeout|abort/i.test(message) ? 'timeout' : 'provider_error' }, origin)
+  }
 }

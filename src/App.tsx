@@ -24,6 +24,7 @@ const Coach = lazy(() => import('./pages/Coach'))
 const Nutrition = lazy(() => import('./pages/Nutrition'))
 const Onboarding = lazy(() => import('./pages/Onboarding'))
 const PlanDetail = lazy(() => import('./pages/PlanDetail'))
+const Program = lazy(() => import('./pages/Program'))
 const Profile = lazy(() => import('./pages/Profile'))
 const Session = lazy(() => import('./pages/Session'))
 const Workouts = lazy(() => import('./pages/Workouts'))
@@ -108,6 +109,7 @@ function AppRoutes() {
         <Route index element={<Home />} />
         <Route path="workouts" element={<Workouts />} />
         <Route path="workouts/:planId" element={<PlanDetail />} />
+        <Route path="programs/:id" element={<Program />} />
         <Route path="session" element={<Session />} />
         <Route path="builder" element={<Builder />} />
         <Route path="calendar" element={<CalendarPage />} />

@@ -1,0 +1,47 @@
+/**
+ * Client for /api/vision: sends a small, metadata-free copy of a photo to the signed-in friends' server, which asks
+ * Workers AI what foods or ingredients it shows. Only on the hosted friends site (VITE_AI_GATEWAY=cloudflare) and
+ * only with AI consent; elsewhere the photo stays on the device and the person picks foods by hand.
+ */
+import { api, CLOUDFLARE, useCloudAccount } from './cloudflareGateway'
+
+export type VisionTask = 'meal' | 'pantry'
+export interface SeenItem { name: string; grams?: number; confidence: 'low' | 'medium' | 'high' }
+export type VisionResult = { ok: true; items: SeenItem[] } | { ok: false; reason: string }
+
+export const VISION_AVAILABLE = CLOUDFLARE
+
+const REASONS: Record<string, string> = {
+  no_consent: 'Photo recognition uses the AI Coach. Turn on AI in the Coach first, then try again.',
+  not_configured: 'Photo recognition isn’t switched on for this site.',
+  paused: 'AI is paused by the site owner right now.',
+  quota_exceeded: 'Today’s AI allowance is used up. Add foods by hand, or try again tomorrow.',
+  rate_limited: 'Too many requests in a minute. Wait a moment and try again.',
+  invalid_response: 'The photo couldn’t be read. Try a clearer, closer photo, or add foods by hand.',
+  timeout: 'That took too long. Try again, or add foods by hand.',
+  too_large: 'That photo is too large to send.',
+  signed_out: 'You’re signed out. Reload the page to sign in again.',
+  offline: 'You’re offline. Add foods by hand.',
+}
+
+export const reasonText = (code: string) => REASONS[code] ?? 'Photo recognition didn’t work this time. Add foods by hand.'
+
+/** Redraws the photo at most 640 px wide as a JPEG data URL: drops location and camera data, and keeps it small. */
+export async function photoForVision(file: Blob, max = 640): Promise<string> {
+  const image = await createImageBitmap(file)
+  const scale = Math.min(1, max / Math.max(image.width, image.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(image.width * scale))
+  canvas.height = Math.max(1, Math.round(image.height * scale))
+  canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height)
+  image.close()
+  return canvas.toDataURL('image/jpeg', 0.75)
+}
+
+export async function recognisePhoto(task: VisionTask, image: string, signal?: AbortSignal): Promise<VisionResult> {
+  if (!VISION_AVAILABLE) return { ok: false, reason: 'Photo recognition is only on the friends’ site. Add foods by hand.' }
+  const r = await api<{ items?: SeenItem[] }>('/api/vision', { body: { task, image }, signal })
+  if (r.ok) return Array.isArray(r.body.items) ? { ok: true, items: r.body.items } : { ok: false, reason: reasonText('invalid_response') }
+  if (r.problem === 'signed_out') useCloudAccount.setState({ problem: 'signed_out' })
+  return { ok: false, reason: reasonText(r.problem === 'error' ? (r.error ?? 'error') : r.problem) }
+}

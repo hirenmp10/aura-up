@@ -23,8 +23,8 @@ export function Button({ variant = 'primary', className, ...props }: ButtonHTMLA
   )
 }
 
-export function Card({ children, className, id }: { children: ReactNode; className?: string; id?: string }) {
-  return <section id={id} className={cx('rounded-3xl border border-line/70 bg-panel p-5', className)}>{children}</section>
+export function Card({ children, className, id, 'data-testid': testId }: { children: ReactNode; className?: string; id?: string; 'data-testid'?: string }) {
+  return <section id={id} data-testid={testId} className={cx('rounded-3xl border border-line/70 bg-panel p-5', className)}>{children}</section>
 }
 
 export function SectionTitle({ title, action }: { title: string; action?: ReactNode }) {

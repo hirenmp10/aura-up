@@ -1,13 +1,15 @@
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { Camera, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { FoodSheet } from '../components/FoodSheet'
+import { CookWithWhatYouHave } from '../components/food/CookWithWhatYouHave'
+import { PhotoMeal } from '../components/food/PhotoMeal'
 import { NutritionHistory } from '../components/nutrition/History'
 import { MealPlan } from '../components/nutrition/MealPlan'
 import { NutritionSetup } from '../components/nutrition/Setup'
 import { Shopping } from '../components/nutrition/Shopping'
 import { Rings } from '../components/Rings'
-import { Card, DemoBanner, DemoTag, PageHeader, Photo, ProgressBar, Segmented, Stepper, inputClass } from '../components/ui'
+import { Button, Card, DemoBanner, DemoTag, PageHeader, Photo, ProgressBar, Segmented, Sheet, Stepper, inputClass } from '../components/ui'
 import { WaterTracker } from '../components/WaterTracker'
 import { IMAGES } from '../data/images'
 import { sumFood } from '../lib/calc'
@@ -19,7 +21,7 @@ import type { Meal } from '../types'
 
 const MEALS: Meal[] = ['Breakfast', 'Lunch', 'Snack', 'Dinner']
 
-const TABS = ['log', 'plan', 'shop', 'history', 'setup'] as const
+const TABS = ['log', 'cook', 'plan', 'shop', 'history', 'setup'] as const
 
 export default function Nutrition() {
   const [params, setParams] = useSearchParams()
@@ -29,7 +31,7 @@ export default function Nutrition() {
       <PageHeader eyebrow="Fuel" title="Nutrition" />
       <DemoBanner />
       <div className="mb-4 max-w-md"><Segmented id="ntab" options={TABS} value={tab} onChange={(t) => setParams(t === 'log' ? {} : { tab: t }, { replace: true })} /></div>
-      {tab === 'log' ? <FoodLog /> : tab === 'plan' ? <MealPlan /> : tab === 'shop' ? <Shopping /> : tab === 'history' ? <NutritionHistory /> : <NutritionSetup />}
+      {tab === 'log' ? <FoodLog /> : tab === 'cook' ? <CookWithWhatYouHave /> : tab === 'plan' ? <MealPlan /> : tab === 'shop' ? <Shopping /> : tab === 'history' ? <NutritionHistory /> : <NutritionSetup />}
     </>
   )
 }
@@ -39,6 +41,7 @@ function FoodLog() {
   const [date, setDate] = useState(todayKey())
   const [editing, setEditing] = useState<string | null>(null)
   const [adding, setAdding] = useState<Meal | null>(null)
+  const [scanning, setScanning] = useState(false)
   const close = useCallback(() => setAdding(null), [])
   const entries = food.filter((f) => f.date === date)
   const total = sumFood(entries)
@@ -51,7 +54,11 @@ function FoodLog() {
         <button type="button" className={arrow} aria-label="Previous day" onClick={() => setDate(addDays(date, -1))}><ChevronLeft size={18} /></button>
         <span className="min-w-20 text-center text-sm font-bold">{dayLabel(date)}</span>
         <button type="button" className={`${arrow} disabled:opacity-30`} aria-label="Next day" disabled={date >= todayKey()} onClick={() => setDate(addDays(date, 1))}><ChevronRight size={18} /></button>
+        <Button variant="ghost" className="ml-auto" onClick={() => setScanning(true)}><Camera size={16} /> Scan meal</Button>
       </div>
+      <Sheet open={scanning} onClose={() => setScanning(false)} title="Scan your meal">
+        {scanning && <PhotoMeal date={date} onDone={() => setScanning(false)} />}
+      </Sheet>
       <div className="grid items-start gap-4 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-5">
           <Card>

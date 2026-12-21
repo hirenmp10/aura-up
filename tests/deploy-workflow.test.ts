@@ -61,25 +61,25 @@ describe('deploy workflow: what starts it', () => {
 
 describe('deploy workflow: the plan step', () => {
   const push = (message: string) => plan({ EVENT: 'push', HEAD_MESSAGE: message })
-  it('a push is a dry run unless the commit message says [deploy]', () => {
-    for (const message of ['Update app', 'deploy please', '[Deploy]', 'deploy everything', '[deploy-ish]', '']) {
-      expect(push(message)).toMatchObject({ dry_run: 'true', target: 'everything', live_smoke: 'false' })
-    }
+  // One Bash invocation per case so Windows process startup costs don't accumulate.
+  it.each(['Update app', 'deploy please', '[Deploy]', 'deploy everything', '[deploy-ish]', ''])('defaults to rehearsal for "%s"', (message) => {
+    expect(push(message)).toMatchObject({ dry_run: 'true', target: 'everything', live_smoke: 'false' })
   })
-  it('[deploy] markers choose a real deploy and its target', () => {
-    expect(push('Ship it [deploy]')).toMatchObject({ dry_run: 'false', target: 'everything' })
-    expect(push('x [deploy backend]')).toMatchObject({ dry_run: 'false', target: 'backend' })
-    expect(push('x [deploy frontend]')).toMatchObject({ dry_run: 'false', target: 'frontend' })
-    expect(push('x [deploy guest]')).toMatchObject({ dry_run: 'false', target: 'guest' })
+  it.each([
+    ['Ship it [deploy]', 'everything'], ['x [deploy backend]', 'backend'],
+    ['x [deploy frontend]', 'frontend'], ['x [deploy guest]', 'guest'],
+  ])('selects a real deploy for "%s"', (message, target) => {
+    expect(push(message)).toMatchObject({ dry_run: 'false', target })
   })
-  it('[dry-run <target>] rehearses that target and never deploys', () => {
-    expect(push('Rehearse [dry-run guest]')).toMatchObject({ dry_run: 'true', target: 'guest' })
-    expect(push('x [dry-run frontend]')).toMatchObject({ dry_run: 'true', target: 'frontend' })
-    expect(push('x [dry-run backend]')).toMatchObject({ dry_run: 'true', target: 'backend' })
-    expect(push('x [dry-run]')).toMatchObject({ dry_run: 'true', target: 'everything' })
-    expect(push('x [dry run guest]')).toMatchObject({ dry_run: 'true', target: 'everything' })
-    expect(push('x [dry-run guest] [deploy guest]')).toHaveProperty('error')
-    expect(push('x [dry-run guest] [live-smoke]')).toHaveProperty('error')
+  it.each([
+    ['Rehearse [dry-run guest]', 'guest'], ['x [dry-run frontend]', 'frontend'],
+    ['x [dry-run backend]', 'backend'], ['x [dry-run]', 'everything'],
+    ['x [dry run guest]', 'everything'], ['x [dry-run private]', 'private'],
+  ])('only rehearses for "%s"', (message, target) => {
+    expect(push(message)).toMatchObject({ dry_run: 'true', target, live_smoke: 'false' })
+  })
+  it.each(['x [dry-run guest] [deploy guest]', 'x [dry-run guest] [live-smoke]'])('rejects conflicting markers in "%s"', (message) => {
+    expect(push(message)).toHaveProperty('error')
   })
   it('the Pages job checks Cloudflare read-only before anything else, in dry runs too', () => {
     const job = yml.slice(yml.indexOf('\n  frontend:'), yml.indexOf('\n  smoke:'))

@@ -565,3 +565,64 @@ describe('cloudflare gateway: Workers AI through AI Gateway', () => {
     expect(t.calls.options[0]).toBeUndefined()
   })
 })
+
+describe('cloudflare gateway: photo recognition (/api/vision)', () => {
+  const IMAGE = `data:image/jpeg;base64,${Buffer.from('not really a jpeg but base64').toString('base64')}`
+  const MEAL = { task: 'meal', image: IMAGE }
+  const seen = { response: { items: [{ name: 'Rice', grams: 180, confidence: 'high' }, { name: 'dal tadka!', grams: 150, confidence: 'medium' }, { name: 'x', grams: 10, confidence: 'low' }, { name: 'plate', grams: 99999, confidence: 'low' }] }, usage: { total_tokens: 1700 } }
+
+  it('needs a session, AI consent, Workers AI and a well-formed photo before calling the model', async () => {
+    const t = setup({}, async () => seen)
+    expect((await t.call('/api/vision', { body: MEAL, jwt: null })).status).toBe(401)
+    expect((await t.call('/api/vision', { body: MEAL })).body).toEqual({ error: 'no_consent' })
+    await t.agree()
+    expect((await t.call('/api/vision', { body: { task: 'meal', image: 'https://example.com/a.jpg' } })).status).toBe(400)
+    expect((await t.call('/api/vision', { body: { task: 'recipe', image: IMAGE } })).status).toBe(400)
+    expect((await t.call('/api/vision', { body: { task: 'meal', image: `data:image/jpeg;base64,${'A'.repeat(401_000)}` } })).status).toBe(413)
+    expect((await t.call('/api/vision', { method: 'GET' })).status).toBe(405)
+    expect(t.calls.ai).toBe(0)
+    for (const over of [{ AI_PROVIDER: 'groq', AI_API_KEY: 'k' }, { AI_ENABLED: 'false' }, { AI_VISION: 'false' }, { AI: undefined }]) {
+      const off = setup(over, async () => seen)
+      await off.agree()
+      expect((await off.call('/api/vision', { body: MEAL })).body, JSON.stringify(over)).toEqual({ error: 'not_configured' })
+      expect(off.calls.ai).toBe(0)
+    }
+  })
+
+  it('returns only checked names and grams, never calories, and logs no content', async () => {
+    const t = setup({}, async () => seen)
+    await t.agree()
+    const r = await t.call('/api/vision', { body: MEAL })
+    expect(r.status).toBe(200)
+    expect(r.body).toEqual({
+      version: 1, task: 'meal', estimate: true, model: '@cf/meta/llama-4-scout-17b-16e-instruct',
+      items: [{ name: 'rice', grams: 180, confidence: 'high' }, { name: 'dal tadka', grams: 150, confidence: 'medium' }],
+    })
+    const msgs = t.calls.inputs[0].messages as { role: string; content: unknown }[]
+    expect(JSON.stringify(msgs[1].content)).toContain(IMAGE)
+    expect(JSON.stringify(t.logs)).not.toContain('rice')
+    expect(JSON.stringify(t.logs)).not.toContain(IMAGE.slice(30))
+  })
+
+  it('counts against the same daily limit as the Coach and respects the owner pause', async () => {
+    const t = setup({ AI_PER_DAY: '2' }, async () => seen)
+    await t.agree()
+    expect((await t.call('/api/vision', { body: MEAL })).status).toBe(200)
+    expect((await t.call('/api/vision', { body: MEAL })).status).toBe(200)
+    expect((await t.call('/api/vision', { body: MEAL })).body).toEqual({ error: 'quota_exceeded' })
+    const p = setup({}, async () => seen)
+    await p.agree()
+    await d1Store(p.db, () => NOW).setEnabled(false, 'test')
+    expect((await p.call('/api/vision', { body: MEAL })).body).toEqual({ error: 'paused' })
+    expect(p.calls.ai).toBe(0)
+  })
+
+  it('treats an unreadable answer or a provider failure as no result', async () => {
+    const t = setup({}, async () => ({ response: 'I think there is food' }))
+    await t.agree()
+    expect((await t.call('/api/vision', { body: MEAL })).body).toEqual({ error: 'invalid_response' })
+    const f = setup({}, async () => { throw new Error('upstream 3040 capacity') })
+    await f.agree()
+    expect((await f.call('/api/vision', { body: MEAL })).body).toEqual({ error: 'provider_error' })
+  })
+})
