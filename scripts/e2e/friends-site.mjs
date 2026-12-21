@@ -283,6 +283,14 @@ try {
   await onboard(e.page)
   await e.page.goto(`${ORIGIN}/profile`)
   await e.page.getByText('Friends-only beta.').waitFor()
+  // Installing the app on a phone: Chrome reads the manifest (with the sign-in cookie) and the logo images.
+  const cdp = await e.page.context().newCDPSession(e.page)
+  const manifest = await cdp.send('Page.getAppManifest')
+  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
+  check('signed in, Chrome reads the manifest and finds nothing stopping an install', !manifest.errors.length && /"short_name"/.test(manifest.data ?? '') && !installabilityErrors.some((x) => x.errorId !== 'in-incognito'),
+    installabilityErrors.map((x) => x.errorId).filter((x) => x !== 'in-incognito').join(', '))
+  const logo = await fetch(`${ORIGIN}/icons/icon-192.png`)
+  check('the logo is served without a session (for the installer); the manifest is not', logo.status === 200 && logo.headers.get('content-type') === 'image/png' && (await fetch(`${ORIGIN}/manifest.webmanifest`)).status === 401)
   await e.page.getByRole('link', { name: 'Coach' }).first().click()
   await e.page.getByTestId('coach-mode').waitFor()
   await e.page.getByRole('link', { name: 'Training' }).first().click()
