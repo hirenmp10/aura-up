@@ -49,6 +49,12 @@ function client({ token, accountId, fetch = globalThis.fetch }) {
 }
 
 const denied = (r) => r.status === 401 || r.status === 403 || (r.body?.errors ?? []).some((e) => e.code === 10000 || e.code === 9109)
+/** Cloudflare's own reason for a refusal (status, error code, message): never a token or a value of ours. */
+const said = (r) => {
+  const e = (r.body?.errors ?? [])[0]
+  const msg = e?.message ? ` "${String(e.message).replace(/[\r\n"]/g, ' ').slice(0, 120)}"` : ''
+  return ` (Cloudflare said: HTTP ${r.status}${e?.code ? `, code ${e.code}` : ''}${msg})`
+}
 const hostOf = (url) => { try { return new URL(url).host } catch { return '' } }
 
 /** Does an Access application protect this host and every subdomain (preview deployments)? */
@@ -108,19 +114,19 @@ export async function checkPrivate({ token, accountId, appUrl, beta, owners, fet
   else ok(`${emails.length} invited email(s), ${emailsFrom(owners).length} owner(s)`)
 
   const org = await api.get('/access/organizations')
-  if (denied(org)) fail('The token can\'t read Cloudflare Access. Add "Access: Organizations, Identity Providers, and Groups · Edit" and "Access: Apps and Policies · Edit" to CLOUDFLARE_API_TOKEN')
+  if (denied(org)) fail('The token can\'t read Cloudflare Access. Add "Access: Organizations, Identity Providers, and Groups · Edit" and "Access: Apps and Policies · Edit" to CLOUDFLARE_API_TOKEN' + said(org))
   else if (!org.body?.success || !org.body.result?.auth_domain) fail('Cloudflare Zero Trust isn\'t set up for this account yet. Open Zero Trust in the Cloudflare dashboard once, pick a team name and the Free plan (Cloudflare asks for payment details even for Free; it isn\'t charged)')
   else {
     state.teamDomain = `https://${org.body.result.auth_domain}`
     ok(`Zero Trust team: ${state.teamDomain}`)
     const idps = await api.get('/access/identity_providers')
-    if (denied(idps)) fail('The token can\'t read Access login methods. Add "Access: Organizations, Identity Providers, and Groups · Edit" to CLOUDFLARE_API_TOKEN')
+    if (denied(idps)) fail('The token can\'t read Access login methods. Add "Access: Organizations, Identity Providers, and Groups · Edit" to CLOUDFLARE_API_TOKEN' + said(idps))
     else {
       state.otpId = (idps.body?.result ?? []).find((p) => p.type === 'onetimepin')?.id ?? null
       state.otpId ? ok('email one-time codes are on') : todo('will switch on email one-time codes (One-time PIN)')
     }
     const apps = await api.get('/access/apps?per_page=100')
-    if (denied(apps)) fail('The token can\'t read Access applications. Add "Access: Apps and Policies · Edit" to CLOUDFLARE_API_TOKEN')
+    if (denied(apps)) fail('The token can\'t read Access applications. Add "Access: Apps and Policies · Edit" to CLOUDFLARE_API_TOKEN' + said(apps))
     else {
       state.app = findApp(apps.body?.result ?? [], host) ?? null
       if (!state.app) todo(`will create the Access application for ${host} and its previews`)
@@ -135,14 +141,14 @@ export async function checkPrivate({ token, accountId, appUrl, beta, owners, fet
     }
   }
   const d1 = await api.get(`/d1/database?name=${D1_NAME}`)
-  if (denied(d1)) fail('The token can\'t read D1. Add "D1 · Edit" to CLOUDFLARE_API_TOKEN')
+  if (denied(d1)) fail('The token can\'t read D1. Add "D1 · Edit" to CLOUDFLARE_API_TOKEN' + said(d1))
   else {
     state.d1 = (d1.body?.result ?? []).find((d) => d.name === D1_NAME) ?? null
     state.d1 ? ok(`D1 database ${D1_NAME} exists`) : todo(`will create the D1 database ${D1_NAME} (free plan: up to 10 databases, 5 GB)`)
   }
   // Only the live-evidence check reads AI Gateway; a deploy works without it, so a missing permission is a warning.
   const gateways = await api.get('/ai-gateway/gateways?per_page=50')
-  if (denied(gateways)) warn('The token can\'t read AI Gateway. Add "AI Gateway · Read" to CLOUDFLARE_API_TOKEN for the live-evidence check (a deploy works without it)')
+  if (denied(gateways)) warn('The token can\'t read AI Gateway. Add "AI Gateway · Read" to CLOUDFLARE_API_TOKEN for the live-evidence check (a deploy works without it)' + said(gateways))
   else if (gateways.body?.success) {
     const found = (gateways.body.result ?? []).some((g) => g.id === 'default')
     ok(`the token can read AI Gateway (${found ? 'gateway "default" exists' : 'Cloudflare creates gateway "default" on the first AI request'})`)

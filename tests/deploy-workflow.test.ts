@@ -281,7 +281,17 @@ describe('deploy workflow: friends-only site (Cloudflare Access, D1, Workers AI)
     expect(run('false', 'false')).toMatch(/::error::Missing secrets\.BETA_EMAILS[\s\S]*fail=1/)
     expect(run('true', 'false')).toMatch(/::warning::Missing secrets\.BETA_EMAILS[\s\S]*fail=0/)
     expect(run('false', 'true')).toMatch(/ok  secrets\.BETA_EMAILS[\s\S]*fail=0/)
-  })
+    // Saved as a plain variable instead of a secret: named plainly, value never read, and it stops even a dry run.
+    const mixed = spawnSync('bash', ['-e', '-c', check.slice(0, check.indexOf('[ "$fail" = 0 ]')) + '\necho "fail=$fail"'], {
+      env: { PATH: process.env.PATH, TARGET: 'private', DRY_RUN: 'true', HAS_BETA_EMAILS: 'false', BETA_EMAILS_IS_VARIABLE: 'true', OWNER_EMAILS_IS_VARIABLE: 'false', HAS_CLOUDFLARE: 'true', APP_URL: 'https://aura-up.pages.dev', CLOUDFLARE_PROJECT_NAME: 'aura-up' }, encoding: 'utf8',
+    }).stdout
+    expect(mixed).toMatch(/::error::BETA_EMAILS is saved as a variable\. Save it as a secret/)
+    expect(mixed).not.toMatch(/OWNER_EMAILS is saved as a variable/)
+    expect(mixed).toMatch(/::warning::No secrets\.OWNER_EMAILS[\s\S]*fail=1/)
+    const top = job('preflight')
+    expect(top).toContain("BETA_EMAILS_IS_VARIABLE: ${{ vars.BETA_EMAILS != '' }}")
+    expect(top).not.toMatch(/\$\{\{ vars\.(BETA|OWNER)_EMAILS \}\}/)
+  }, 30_000)
   it('pins one Wrangler version and turns its telemetry off', () => {
     const top = yml.slice(0, yml.indexOf('\njobs:'))
     expect(top).toContain('WRANGLER: wrangler@4.176.1')

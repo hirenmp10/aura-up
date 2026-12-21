@@ -58,6 +58,9 @@ describe('friends-only deploy: reading what exists', () => {
     api = fakeApi({ ...ready, 'GET /d1/database': () => denied })
     r = await checkPrivate({ ...base, fetch: api.fetch })
     expect(r.lines.join('\n')).toContain('"D1 · Edit"')
+    // Cloudflare's own reason is shown, so a missing permission can be told apart from other refusals.
+    expect(r.lines.join('\n')).toContain('(Cloudflare said: HTTP 403, code 10000 "Authentication error")')
+    expect(r.lines.join('\n')).not.toContain(TOKEN)
   })
 
   it('reports AI Gateway read access for the evidence check, without blocking a deploy', async () => {
