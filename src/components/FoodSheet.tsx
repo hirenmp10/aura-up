@@ -7,6 +7,7 @@ import { useStore } from '../store/useStore'
 import type { Meal } from '../types'
 import { CustomFoodForm } from './nutrition/CustomFoodForm'
 import { Button, Empty, Segmented, Sheet, Stepper, cx, inputClass } from './ui'
+import { provenanceLabel, shownKcal } from '../nutrition/provenance'
 
 const TABS = ['search', 'recent', 'custom'] as const
 
@@ -63,16 +64,16 @@ export function FoodSheet({ meal, date, onClose }: { meal: Meal | null; date: st
                       <span className="min-w-0">
                         <span className="block font-bold">{v.name}</span>
                         <span className="block text-xs text-fog">{v.serving} · P {Math.round(v.protein)} · C {Math.round(v.carbs)} · F {Math.round(v.fat)}{v.fibre !== undefined && ` · Fibre ${Math.round(v.fibre)}`}</span>
-                        <span className="block text-[11px] text-fog">{v.estimate === 'recipe' ? 'Unverified estimate, depends on recipe' : v.estimate === 'typical' ? 'Unverified typical value' : 'Your entry'}</span>
+                        <span className="block text-[11px] text-fog">{v.provenance ? `${provenanceLabel(v.provenance)} · ${v.provenance.preparation}` : 'Your entry'}</span>
                         {warning && <span className="block text-xs font-bold text-ember">{warning}</span>}
                       </span>
-                      <span className="display shrink-0 text-xl">{Math.round(v.kcal)}<span className="text-xs text-fog"> kcal</span></span>
+                      <span className="display shrink-0 text-xl">{shownKcal(v.kcal, v.provenance)}<span className="text-xs text-fog"> kcal</span></span>
                     </button>
                   </div>
                   {open && (
                     <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
                       <Stepper label="servings" value={qty} min={0.25} max={10} step={0.25} onChange={setQty} />
-                      <Button onClick={() => log(v, qty)}><Plus size={15} /> Add {Math.round(n.kcal)} kcal</Button>
+                      <Button onClick={() => log(v, qty)}><Plus size={15} /> Add {shownKcal(n.kcal, v.provenance)} kcal</Button>
                     </div>
                   )}
                 </li>

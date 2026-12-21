@@ -1,0 +1,4 @@
+{
+  "_readme": "Published reference values a reviewer has copied by hand, one entry per food. A food counts as source-matched only when an entry here cites a known source and reference id, describes the same preparation, and agrees with the app's per-100 g values within tolerance (see src/nutrition/provenance.ts). Leave this empty rather than guess: no entry means the food stays an unverified estimate.",
+  "entries": []
+}
