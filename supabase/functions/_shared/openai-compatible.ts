@@ -26,6 +26,11 @@ export interface OpenAICompatibleOptions {
   strict?: boolean
   /** passed as reasoning_effort when set (for example "low" on gpt-oss or Gemini) */
   reasoningEffort?: string
+  /**
+   * The output-limit field. Groq's official SDK marks `max_tokens` deprecated in favour of
+   * `max_completion_tokens`; the other services here document `max_tokens`.
+   */
+  tokenField?: 'max_tokens' | 'max_completion_tokens'
 }
 
 /** Temporary technical failures. Anything else (bad request, bad key, unsupported schema) is never retried. */
@@ -60,7 +65,7 @@ export function openaiCompatibleProvider(fetchFn: typeof fetch, options: OpenAIC
     async complete(request, { maxOutputTokens, signal }) {
       const body: Record<string, unknown> = {
         model: options.model,
-        max_tokens: maxOutputTokens,
+        [options.tokenField ?? 'max_tokens']: maxOutputTokens,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: userMessage(request) },
@@ -112,5 +117,8 @@ export function openaiCompatibleFromEnv(fetchFn: typeof fetch, env: Record<strin
   if (!(name in OPENAI_COMPATIBLE)) return null
   const baseUrl = safeBaseUrl(env.AI_BASE_URL || OPENAI_COMPATIBLE[name])
   if (!baseUrl) return null
-  return openaiCompatibleProvider(fetchFn, { baseUrl, apiKey, model, strict: env.AI_STRICT_SCHEMA !== 'false', reasoningEffort: env.AI_REASONING_EFFORT || undefined })
+  return openaiCompatibleProvider(fetchFn, {
+    baseUrl, apiKey, model, strict: env.AI_STRICT_SCHEMA !== 'false', reasoningEffort: env.AI_REASONING_EFFORT || undefined,
+    tokenField: name === 'groq' ? 'max_completion_tokens' : 'max_tokens',
+  })
 }
