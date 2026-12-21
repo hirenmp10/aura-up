@@ -31,6 +31,8 @@ const deps: Deps = {
   config,
   provider: config && providers[config.provider] ? (providers[config.provider](config.apiKey, config.model) ?? null) : null,
   allowedOrigin: env.ALLOWED_ORIGIN ?? 'http://localhost:5173',
+  // Shown under Edge Functions → coach → Logs in the Supabase dashboard. No user id, question or answer.
+  log: (event) => console.warn(JSON.stringify({ fn: 'coach', ...event })),
   async authenticate(token) {
     const { data, error } = await admin.auth.getUser(token)
     return error ? null : (data.user?.id ?? null)
@@ -54,6 +56,18 @@ const deps: Deps = {
     const { data, error } = await admin.rpc('ai_begin_request', { p_user: userId, p_request: requestId })
     if (error) throw error
     return data === true
+  },
+  async beginRequest(userId, requestId) {
+    const { data, error } = await admin.rpc('ai_begin_request_once', { p_user: userId, p_request: requestId })
+    if (error) throw error
+    if (data !== 'new' && data !== 'cancelled' && data !== 'duplicate') throw new Error('unexpected ai_begin_request_once result')
+    return data
+  },
+  async aiPaused() {
+    const { data, error } = await admin.from('ai_settings').select('enabled').eq('id', true).maybeSingle()
+    if (error) throw error
+    // No row means the owner never switched it off.
+    return data ? data.enabled === false : false
   },
   async isCancelled(userId, requestId) {
     const { data, error } = await admin.rpc('ai_request_cancelled', { p_user: userId, p_request: requestId })

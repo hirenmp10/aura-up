@@ -6,6 +6,7 @@ import { storage } from '../services/storage'
 import { supabase } from '../services/supabase'
 import { clearBase, startSync, stopSync, syncNow } from '../services/sync/controller'
 import { useStore } from '../store/useStore'
+import { clearErrors } from '../services/errorReport'
 import { forgetPhotos } from '../services/photos'
 
 const GUEST_KEY = 'fitnessapp:guest-mode'
@@ -94,6 +95,7 @@ function removeLocal(id: string) {
   storage.removeItem(dataKey(id))
   storage.removeItem(`${dataKey(id)}:unreadable`)
   clearBase(id)
+  clearErrors()
 }
 
 /** Ends every session except this one. */

@@ -80,15 +80,40 @@ export interface Deps {
    * markRequest registers the request and says whether it was already cancelled; isCancelled is polled while the provider works.
    */
   markRequest?(userId: string, requestId: string): Promise<boolean>
+  /**
+   * Preferred over markRequest when present (migration 16): also says whether this request id was already sent,
+   * so a re-sent request never reaches the provider twice. If it fails, markRequest is used instead.
+   */
+  beginRequest?(userId: string, requestId: string): Promise<'new' | 'cancelled' | 'duplicate'>
+  /** The owner's emergency switch (ai_settings.enabled = false). An error counts as paused. */
+  aiPaused?(): Promise<boolean>
   isCancelled?(userId: string, requestId: string): Promise<boolean>
   cancel?(userId: string, requestId: string): Promise<void>
   allowedOrigin: string
   sleep?: (ms: number) => Promise<void>
+  /**
+   * Operator log for failures the owner must see (provider down, bad key, unusable answers). Never given a user id,
+   * the question, the answer or a provider message: only the code, the HTTP status and the provider's status code.
+   */
+  log?(event: GatewayEvent): void
 }
+
+export interface GatewayEvent {
+  error: ErrorCode
+  status: number
+  provider?: string
+  model?: string
+  /** e.g. "provider request failed (401)", or an exception's class name */
+  detail?: string
+}
+
+/** Codes caused by the provider or the server, not by the person asking (plus the shared budget running out, below). */
+const LOGGED: ReadonlySet<ErrorCode> = new Set(['timeout', 'provider_error', 'refused', 'invalid_response', 'unsafe_response', 'server_error'])
 
 export type ErrorCode =
   | 'method' | 'unauthorised' | 'not_configured' | 'too_large' | 'invalid_request' | 'no_consent'
   | 'rate_limited' | 'quota_exceeded' | 'timeout' | 'cancelled' | 'provider_error' | 'refused' | 'invalid_response' | 'unsafe_response' | 'server_error'
+  | 'paused' | 'duplicate'
 
 export async function handle(request: Request, deps: Deps): Promise<Response> {
   const headers = {
@@ -100,7 +125,13 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
     vary: 'origin',
   }
   const send = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers })
-  const fail = (status: number, error: ErrorCode) => send(status, { error })
+  let detail: string | undefined
+  const fail = (status: number, error: ErrorCode) => {
+    if (LOGGED.has(error) || (error === 'quota_exceeded' && detail === 'total_budget')) {
+      try { deps.log?.({ error, status, provider: deps.config?.provider, model: deps.config?.model, ...(detail ? { detail } : {}) }) } catch { /* logging never changes the answer */ }
+    }
+    return send(status, { error })
+  }
 
   try {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })
@@ -111,9 +142,12 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
     if (!userId) return fail(401, 'unauthorised')
 
     const { config, provider } = deps
+    // Emergency switch: while paused the app answers offline and nothing reaches the provider.
+    const paused = config && provider && deps.aiPaused ? await deps.aiPaused().catch(() => true) : false
     // Provider and model names are not secret; they let the app say which model answered.
-    if (request.method === 'GET') return send(200, { configured: !!(config && provider), ...(config && provider && { provider: config.provider, model: config.model }) })
+    if (request.method === 'GET') return send(200, { configured: !!(config && provider) && !paused, ...(paused && { paused: true }), ...(config && provider && { provider: config.provider, model: config.model }) })
     if (!config || !provider) return fail(503, 'not_configured')
+    if (paused) return fail(503, 'paused')
 
     const raw = await readCapped(request, MAX_BODY_BYTES)
     if (raw === null) return fail(413, 'too_large')
@@ -145,24 +179,32 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
 
     const reservation = await deps.reserve(userId, config.limits)
     if (reservation === 'minute') return fail(429, 'rate_limited')
-    if (reservation !== 'ok') return fail(429, 'quota_exceeded')
+    if (reservation !== 'ok') {
+      detail = reservation
+      return fail(429, 'quota_exceeded')
+    }
 
     // Pressed Stop before the call began: nothing was sent to the provider, so the held tokens are released.
-    let alreadyStopped = false
-    if (requestId && deps.markRequest) {
+    // A request id seen before (a re-send) is refused the same way, so it is never billed twice.
+    let start: 'new' | 'cancelled' | 'duplicate' = 'new'
+    if (requestId && (deps.beginRequest || deps.markRequest)) {
       try {
-        alreadyStopped = await deps.markRequest(userId, requestId)
+        start = deps.beginRequest ? await deps.beginRequest(userId, requestId) : (await deps.markRequest!(userId, requestId)) ? 'cancelled' : 'new'
       } catch {
-        // Best effort: without the flag, Stop falls back to the deadline.
+        try {
+          if (deps.beginRequest && deps.markRequest) start = (await deps.markRequest(userId, requestId)) ? 'cancelled' : 'new'
+        } catch {
+          // Best effort: without the flag, Stop falls back to the deadline.
+        }
       }
     }
-    if (alreadyStopped) {
+    if (start !== 'new') {
       await deps.recordTokens(userId, 0)
-      return fail(499, 'cancelled')
+      return start === 'duplicate' ? fail(409, 'duplicate') : fail(499, 'cancelled')
     }
     const watch = requestId && deps.isCancelled ? { check: () => deps.isCancelled!(userId, requestId), everyMs: config.limits.cancelPollMs } : undefined
     const started = Date.now()
-    const result = await callProvider(provider, input, config.limits, request.signal, deps.sleep, watch)
+    const result = await callProvider(provider, input, config.limits, request.signal, deps.sleep, watch, (d) => { detail = d })
     if (typeof result === 'string') {
       // A failed call is assumed free; a timed-out or cancelled one may have been billed.
       if (result === 'provider_error') await deps.recordTokens(userId, 0)
@@ -178,7 +220,8 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
     const said = [answer.text, ...answer.followUps, ...answer.actions.map((a) => (a.type === 'remember' ? a.text : ''))]
     if (said.some(isUnsafeAnswer)) return fail(502, 'unsafe_response')
     return send(200, { ...answer, meta: { provider: config.provider, model: config.model, ms: Date.now() - started } })
-  } catch {
+  } catch (e) {
+    detail = e instanceof Error ? e.name.slice(0, 40) : 'unknown'
     return fail(500, 'server_error')
   }
 }
@@ -211,6 +254,8 @@ async function callProvider(
   caller: AbortSignal,
   sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
   watch?: { check(): Promise<boolean>; everyMs: number },
+  /** the reason for the last failed attempt: a ProviderError's own message (status only) or an exception's class name */
+  onError?: (detail: string) => void,
 ): Promise<ProviderResult | 'timeout' | 'cancelled' | 'provider_error'> {
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -251,6 +296,7 @@ async function callProvider(
       try {
         return await provider.complete(input, { maxOutputTokens: limits.maxOutputTokens, signal: controller.signal })
       } catch (e) {
+        onError?.(e instanceof ProviderError ? e.message.slice(0, 80) : e instanceof Error ? e.name.slice(0, 40) : 'unknown')
         const retry = e instanceof ProviderError && e.retryable && attempt < limits.retries && !controller.signal.aborted
         if (!retry) return 'provider_error' as const
         await sleep(500 * (attempt + 1))

@@ -22,7 +22,7 @@ describe('real-stack integration check: helpers (the stack itself is not needed 
 
   it('expects every migration file, in order, and spots one that is not applied', () => {
     const files = readdirSync(new URL('../supabase/migrations/', import.meta.url)).sort().map((f) => f.slice(0, 14))
-    expect(MIGRATION_VERSIONS).toHaveLength(15)
+    expect(MIGRATION_VERSIONS).toHaveLength(16)
     expect(MIGRATION_VERSIONS).toEqual(files)
     const listing = `${MIGRATION_VERSIONS.join('\n')}\n`
     expect(() => checkMigrationList(listing)).not.toThrow()
