@@ -22,8 +22,8 @@ export default function Onboarding() {
   const [step, setStep] = useState(-1)
   const [profile, setProfile] = useState(DEFAULT_PROFILE)
   const signedIn = useAuth((s) => !!s.user)
-  // Sample data is opt-in for real accounts.
-  const [demo, setDemo] = useState(!signedIn)
+  // Sample data is always opt-in, so nobody mistakes it for their own history.
+  const [demo, setDemo] = useState(false)
   const complete = useStore((s) => s.completeOnboarding)
   const navigate = useNavigate()
 
@@ -77,7 +77,7 @@ export default function Onboarding() {
           {last && (
             <div className="mt-6 rounded-2xl border border-iris/40 bg-iris/10 p-4">
               <Toggle label="Explore with sample history" checked={demo} onChange={setDemo} />
-              <p className="mt-2 flex items-start gap-2 text-xs text-fog"><DemoTag /> Adds clearly labelled example workouts, meals and weigh-ins. Remove them in one tap.</p>
+              <p className="mt-2 flex items-start gap-2 text-xs text-fog"><DemoTag /> Optional and off unless you turn it on. Adds clearly labelled example workouts, meals and weigh-ins so you can see how charts look. Never synced; remove it in one tap or add it later in Profile.</p>
             </div>
           )}
         </motion.div>

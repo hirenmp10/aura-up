@@ -24,7 +24,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
         </motion.span>
       </div>
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }} className="text-center">
-        <p className="display text-6xl italic">Fitness<span className="text-lime">App</span></p>
+        <p className="display text-6xl italic">Aura<span className="text-lime">-Up</span></p>
         <p className="mt-2 text-xs font-bold uppercase tracking-[0.4em] text-fog">Train with intent</p>
       </motion.div>
     </motion.button>

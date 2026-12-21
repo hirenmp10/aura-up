@@ -25,7 +25,7 @@ export function Logo() {
   return (
     <span className="flex items-center gap-2">
       <span className="grid size-9 place-items-center rounded-xl bg-lime text-ink"><Zap size={20} fill="currentColor" /></span>
-      <span className="display text-2xl italic">Fitness<span className="text-lime">App</span></span>
+      <span className="display text-2xl italic">Aura<span className="text-lime">-Up</span></span>
     </span>
   )
 }

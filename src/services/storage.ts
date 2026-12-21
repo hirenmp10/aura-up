@@ -17,7 +17,7 @@ export const localAdapter: StateStorage = {
     try {
       localStorage.setItem(key, value)
     } catch (err) {
-      console.warn('FitnessApp: could not save data', err)
+      console.warn('Aura-Up: could not save data', err)
     }
   },
   removeItem: (key) => {

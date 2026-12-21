@@ -43,7 +43,7 @@ class StageError extends Error {}
 
 const STAGE_NAMES = [
   '1 prerequisites', '2 start clean Supabase stack', '3 read connection details from the running stack',
-  '4 all thirteen migrations applied to the clean database', '5 build the app against this stack and serve it',
+  '4 all migrations applied to the clean database', '5 build the app against this stack and serve it',
   '6 serve the real Edge Functions (no AI provider configured)', '7 real Auth, sync, Coach without a provider',
   '8 restart Edge Functions pointed at a local provider stub (no outbound calls)', '9 consent, isolation and account deletion',
   '10 Coach Stop: owner RPC, UI, provider abort before deadline, no late reply',

@@ -5,6 +5,7 @@ dist
 !.env.example
 # personal data exports and local settings
 fitnessapp-*.json
+aura-up-*.json
 .claude/settings.local.json
 supabase/.temp
 integration-logs
@@ -20,3 +21,8 @@ integration-logs
 supabase/functions/.certs/
 # Sprint review packages
 /deliverables/
+supabase/.branches
+# Logs of the app started in the background by the setup script on macOS/Linux
+.setup-logs/
+# App walkthrough screenshots (scripts/e2e/walkthrough.mjs)
+walkthrough-output/

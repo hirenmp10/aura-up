@@ -56,7 +56,8 @@ verify_jwt = false
 enabled = true
 # The app build served by the integration run.
 site_url = "http://127.0.0.1:4173"
-additional_redirect_urls = ["http://127.0.0.1:4173", "http://127.0.0.1:4173/**"]
+# Local development (npm run dev) on 5173 too, so confirmation and reset links return to the running app.
+additional_redirect_urls = ["http://127.0.0.1:4173", "http://127.0.0.1:4173/**", "http://localhost:5173", "http://localhost:5173/**", "http://127.0.0.1:5173", "http://127.0.0.1:5173/**"]
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
 enable_signup = true

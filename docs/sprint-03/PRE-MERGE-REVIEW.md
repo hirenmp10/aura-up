@@ -158,6 +158,8 @@ Checks on the final branch (all run locally in the review container):
 
 ## 4. Live AI activation — Windows / VS Code checklist
 
+> Superseded after the merge by `docs/sprint-04/LIVE-AI-ACTIVATION.md`, which adds gates and failure handling. This section is kept as reviewed.
+
 Nothing below has been run against a real provider. Steps marked 💳 cost money: do them only when you decide to.
 
 ### 4.1 Things only you can set up

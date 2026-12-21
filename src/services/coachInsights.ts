@@ -53,7 +53,7 @@ export function insight(q:string, state:CoachState, turns:ChatTurn[]):Insight|nu
     return say(rows.length ? rows.map(r=>`${exerciseById(r.exerciseId).name} · ${r.type.replaceAll('_',' ')} ${r.value} · ${r.date}`).join('\n') : 'No personal records logged yet.')
   }
   if (/progress (?:this|last) month|compare it with the previous month/i.test(q)) {
-    if (!logs.length) return say('No workouts logged yet. There is no comparison to make.')
+    if (!logs.length) return say('No workouts logged yet, so I can’t tell yet. There is no comparison to make.')
     const rows = monthlyComparison(logs,input.today)
     return say('Rolling 28 days through today vs the preceding 28 days of logs\n'+rows.map(r=>`${r.label} · ${r.current} vs ${r.previous}`).join('\n'))
   }

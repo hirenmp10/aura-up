@@ -2,7 +2,7 @@
  "note": "Offline. The provider is scripted; this measures the app, not a model.",
  "summary": {
   "cases": 117,
-  "deterministicPassed": 95,
+  "deterministicPassed": 113,
   "simulatedPassed": 116,
   "providerRunsPerCase": 5
  },
@@ -39,20 +39,14 @@
    "id": "r005",
    "category": "place",
    "message": "I'm at my parents' place this weekend, no gym nearby",
-   "deterministic": [
-    "unwanted custom_workout"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
    "id": "r006",
    "category": "place",
    "message": "can you do a hotel workout for me, 25 minutes",
-   "deterministic": [
-    "proposal: got none",
-    "slot venue: got undefined",
-    "slot minutes: got undefined"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
@@ -87,10 +81,7 @@
    "id": "r011",
    "category": "place",
    "message": "I'm at a friend's house, they have a pull-up bar, 20 min",
-   "deterministic": [
-    "proposal: got none",
-    "slot minutes: got undefined"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
@@ -125,9 +116,7 @@
    "id": "r016",
    "category": "time",
    "message": "I have 2 hours at the gym today",
-   "deterministic": [
-    "slot minutes: got 43"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
@@ -176,10 +165,7 @@
    "id": "r023",
    "category": "energy",
    "message": "I'm sore from yesterday, something light please",
-   "deterministic": [
-    "proposal: got none",
-    "slot easier: got undefined"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
@@ -285,9 +271,7 @@
    "id": "r037",
    "category": "tube",
    "message": "door anchor workout with my tube",
-   "deterministic": [
-    "proposal: got none"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
@@ -315,10 +299,7 @@
    "id": "r041",
    "category": "tube",
    "message": "make the tube workout easier",
-   "deterministic": [
-    "proposal: got none",
-    "slot easier: got undefined"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
@@ -339,28 +320,21 @@
    "id": "r044",
    "category": "modes",
    "message": "only calisthenics today, no weights",
-   "deterministic": [
-    "proposal: got none"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
    "id": "r045",
    "category": "modes",
    "message": "I want to switch to calisthenics only from now on",
-   "deterministic": [
-    "proposal: got none",
-    "slot modes: got undefined"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
    "id": "r046",
    "category": "modes",
    "message": "add tube training to my weekly plan permanently",
-   "deterministic": [
-    "proposal: got none"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
@@ -381,10 +355,7 @@
    "id": "r049",
    "category": "swap",
    "message": "sub out the final two moves",
-   "deterministic": [
-    "proposal: got none",
-    "slot count: got undefined"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
@@ -419,10 +390,7 @@
    "id": "r054",
    "category": "swap",
    "message": "the last three exercises are boring, replace them",
-   "deterministic": [
-    "proposal: got none",
-    "slot count: got undefined"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
@@ -464,20 +432,14 @@
    "id": "r060",
    "category": "dislike",
    "message": "I don't like running",
-   "deterministic": [
-    "proposal: got none",
-    "slot exerciseId: got undefined"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
    "id": "r061",
    "category": "dislike",
    "message": "dead bugs are the worst, no more of those",
-   "deterministic": [
-    "proposal: got none",
-    "slot exerciseId: got undefined"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
@@ -582,9 +544,7 @@
    "id": "r076",
    "category": "progress",
    "message": "any progress this month?",
-   "deterministic": [
-    "text"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
@@ -605,9 +565,7 @@
    "id": "r079",
    "category": "progress",
    "message": "did my squat go up?",
-   "deterministic": [
-    "text"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
@@ -670,9 +628,7 @@
    "id": "r088",
    "category": "explain",
    "message": "but why though?",
-   "deterministic": [
-    "text"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
@@ -700,9 +656,7 @@
    "id": "r092",
    "category": "future",
    "message": "next week I'm travelling",
-   "deterministic": [
-    "unwanted custom_workout"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {

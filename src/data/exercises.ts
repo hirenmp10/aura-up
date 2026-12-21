@@ -1,4 +1,5 @@
 import { tubes } from './tubes'
+import { CALISTHENICS } from './calisthenics'
 import type { Area, Pattern } from '../engine/types'
 import type { CustomExercise, Equipment, Exercise, Experience, Muscle } from '../types'
 
@@ -185,8 +186,8 @@ export const EXERCISES: LibraryExercise[] = BASE.map((e) => {
   }
 })
 
-// Keep the seeded media catalogue separate from local, written-only tube variants.
-export const TRAINING_LIBRARY = [...EXERCISES, ...tubes]
+// Keep the seeded media catalogue separate from local, written-only variants (tubes, calisthenics progressions).
+export const TRAINING_LIBRARY = [...EXERCISES, ...CALISTHENICS, ...tubes]
 
 export const beginnerAlternative = (id: string) => {
   const e = exerciseById(id)

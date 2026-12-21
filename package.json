@@ -16,6 +16,7 @@
     "coach:cost": "node scripts/coach-cost.mjs",
     "test": "vitest run",
     "media": "node scripts/media.mjs",
+    "setup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows/setup-aura-up.ps1",
     "integration": "node scripts/integration/run.mjs",
     "integration:preflight": "node scripts/integration/run.mjs --preflight",
     "fetch-model": "node scripts/fetch-pose-model.mjs"

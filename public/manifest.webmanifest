@@ -1,6 +1,6 @@
 {
-  "name": "FitnessApp",
-  "short_name": "FitnessApp",
+  "name": "Aura-Up",
+  "short_name": "Aura-Up",
   "description": "Training, nutrition and recovery tracker that works offline.",
   "id": "/",
   "start_url": "/",

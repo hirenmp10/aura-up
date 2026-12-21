@@ -6,7 +6,8 @@ import { APP_PORT, STACK_PORTS, STUB_PORT, checkHostPort, startupPortConflict } 
 import { bare, checkMigrationList, coachTimingSummary, FUNCTION_DEADLINE_MS, nearDeadline, promptAbort, connection, createRedactor, extractLink, MIGRATION_VERSIONS, parseEnv, summary, syntheticEmail, syntheticPassword } from '../scripts/integration/lib.mjs'
 import { validateNewPassword } from '../src/auth/validation'
 
-const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+// Git for Windows may check files out with CRLF line endings.
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
 describe('real-stack integration check: helpers (the stack itself is not needed here)', () => {
   it('reads connection details from `supabase status -o env`, preferring JWT keys', () => {
@@ -21,13 +22,14 @@ describe('real-stack integration check: helpers (the stack itself is not needed 
 
   it('expects every migration file, in order, and spots one that is not applied', () => {
     const files = readdirSync(new URL('../supabase/migrations/', import.meta.url)).sort().map((f) => f.slice(0, 14))
-    expect(MIGRATION_VERSIONS).toHaveLength(13)
+    expect(MIGRATION_VERSIONS).toHaveLength(14)
     expect(MIGRATION_VERSIONS).toEqual(files)
     const listing = `${MIGRATION_VERSIONS.join('\n')}\n`
     expect(() => checkMigrationList(listing)).not.toThrow()
     expect(() => checkMigrationList(listing.replace('20261211000010', ''))).toThrow(/20261211000010/)
     expect(() => checkMigrationList(listing.replace('20261211000012', ''))).toThrow(/20261211000012/)
     expect(() => checkMigrationList(listing.replace('20261211000013', ''))).toThrow(/20261211000013/)
+    expect(() => checkMigrationList(listing.replace('20261211000014', ''))).toThrow(/20261211000014/)
   })
 
   it('finds the action link in an email, including html-escaped ones', () => {
@@ -112,7 +114,8 @@ describe('real-stack integration check: configuration', () => {
     await once(listener, 'listening')
     const port = (listener.address() as AddressInfo).port
     try {
-      expect(await checkHostPort('Mailpit inbox', port)).toBe(`Mailpit inbox cannot bind host port ${port}/tcp on 0.0.0.0 (EADDRINUSE).`)
+      // Linux reports the wildcard probe; Windows (which allows that one) reports the loopback probe.
+      expect(await checkHostPort('Mailpit inbox', port)).toMatch(new RegExp(`^Mailpit inbox cannot bind host port ${port}/tcp on (0\\.0\\.0\\.0|127\\.0\\.0\\.1) \\((EADDRINUSE|EACCES)\\)\\.$`))
     } finally {
       await new Promise<void>((resolve) => listener.close(() => resolve()))
     }

@@ -1,0 +1,219 @@
+# Verifies Aura-Up's setup on Windows and Linux. It needs no secrets and contacts no hosted service.
+# Runs manually, or on pushes to the Sprint 04 setup branch (manual runs need the file on the default branch first).
+#
+#   Windows job: everything that does not need Linux containers. That is Node, npm ci, TypeScript, the full test
+#                suite and the build in a CRLF checkout whose path contains spaces, plus the setup script under
+#                Windows PowerShell 5.1 and PowerShell 7. GitHub's Windows runners have no Linux Docker engine, so
+#                the local Supabase stack cannot run there; the job checks that the script says so cleanly.
+#   Linux job:   the same setup script with the real Docker stack. It checks migrations, the Coach gateway's
+#                readiness, the app start, repeat runs that keep files and data, and a settings change.
+# The full browser integration suite against the stack is the separate "Integration (real Supabase stack)" workflow.
+name: Setup verification (Windows + Linux)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/sprint-04-setup]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: setup-verification
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: 22.12.0
+  CI: 'true'
+
+jobs:
+  windows:
+    name: 'Windows · tests, build, setup script'
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: 'Aura Up (path with spaces)'
+    steps:
+      # Git for Windows' default: text files are checked out with CRLF. Set it explicitly so the job always tests that.
+      - name: Use CRLF checkouts (Git for Windows default)
+        working-directory: .
+        run: git config --global core.autocrlf true
+
+      - uses: actions/checkout@v4
+        with:
+          path: 'Aura Up (path with spaces)'
+
+      - name: Confirm CRLF checkout and a path with spaces
+        run: |
+          $pkg = [IO.File]::ReadAllText((Resolve-Path package.json))
+          $cmd = [IO.File]::ReadAllText((Resolve-Path 'Setup Aura-Up.cmd'))
+          "Folder: $((Get-Location).Path)"
+          "package.json uses CRLF: $($pkg.Contains("`r`n"))"
+          "Setup Aura-Up.cmd uses CRLF: $($cmd.Contains("`r`n"))"
+          if (-not $pkg.Contains("`r`n")) { throw 'Expected a CRLF checkout' }
+          if (-not (Get-Location).Path.Contains(' ')) { throw 'Expected a path with spaces' }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: 'Aura Up (path with spaces)/package-lock.json'
+
+      - name: Environment
+        run: |
+          "Node $(node --version), npm $(npm --version)"
+          "Windows PowerShell $(powershell -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'), PowerShell $($PSVersionTable.PSVersion)"
+          $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+          $dev = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense
+          "Runner is administrator: $admin; Developer Mode: $([bool]$dev)"
+          "Docker engine OS: $(docker info --format '{{.OSType}}' 2>$null)"
+
+      - name: npm ci
+        run: npm ci
+
+      - name: TypeScript
+        run: npx tsc --noEmit
+
+      - name: Automated tests (full suite)
+        run: npx vitest run --reporter=default --reporter=json --outputFile.json=vitest-windows.json
+
+      # The three files behind the five Windows-only failures reported before Sprint 04.
+      - name: Windows fixes (symlink, CRLF, port detection)
+        if: always()
+        run: |
+          $r = Get-Content -Raw vitest-windows.json | ConvertFrom-Json
+          "Total $($r.numTotalTests), passed $($r.numPassedTests), failed $($r.numFailedTests)"
+          $lines = @('### Windows · automated tests', '', "Total **$($r.numTotalTests)**, passed **$($r.numPassedTests)**, failed **$($r.numFailedTests)**.", '', '| Fix | File | Passed | Failed |', '| --- | --- | --- | --- |')
+          $fixes = @{ 'media-replacement.test.ts' = 'node_modules junction (symlink permission)'; 'integration-lib.test.ts' = 'CRLF reads and port detection'; 'secrets.test.ts' = 'CRLF reads' }
+          foreach ($f in $r.testResults) {
+            $name = Split-Path -Leaf $f.name
+            if ($fixes.ContainsKey($name)) {
+              $p = @($f.assertionResults | Where-Object status -eq 'passed').Count
+              $x = @($f.assertionResults | Where-Object status -eq 'failed').Count
+              "$name : $p passed, $x failed"
+              $lines += "| $($fixes[$name]) | $name | $p | $x |"
+            }
+          }
+          Add-Content $env:GITHUB_STEP_SUMMARY ($lines + '')
+          if ($r.numFailedTests -gt 0 -or $r.numTotalTests -lt 462) { throw 'Expected at least 462 tests, all passing' }
+
+      - name: Junction used for node_modules links
+        run: |
+          # Junctions need no symlink privilege on Windows; this runner is an administrator, so check the link type directly.
+          $dir = Join-Path $env:RUNNER_TEMP 'junction check'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          node -e "require('fs').symlinkSync(require('path').resolve('node_modules'), process.argv[1], 'junction')" (Join-Path $dir 'node_modules')
+          $type = (Get-Item (Join-Path $dir 'node_modules')).LinkType
+          "Link type: $type"
+          if ($type -ne 'Junction') { throw "Expected a junction, got $type" }
+
+      - name: Production build
+        run: npm run build
+
+      - name: Setup scenarios under Windows PowerShell 5.1
+        run: ./scripts/windows/test-setup.ps1 -Shell powershell
+
+      - name: Setup scenarios under PowerShell 7
+        run: ./scripts/windows/test-setup.ps1 -Shell pwsh
+
+      - name: 'Docker without Linux containers is reported, not fatal'
+        run: |
+          $out = powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows/setup-aura-up.ps1 -CheckOnly -NonInteractive 2>&1 | Out-String
+          $out
+          if ($LASTEXITCODE -ne 0) { throw "CheckOnly exited $LASTEXITCODE" }
+          if ($out -notmatch 'Windows containers only|not running|not installed') { throw 'Expected a Docker message' }
+
+      - name: 'npm run setup (CheckOnly, then NoStart) via Windows PowerShell 5.1'
+          # npm.cmd, not npm: in PowerShell the npm.ps1 wrapper swallows "--", so the script would never see its options.
+        run: |
+          npm.cmd run setup -- -CheckOnly -SkipStack -NonInteractive
+          if ($LASTEXITCODE -ne 0) { throw "CheckOnly exited $LASTEXITCODE" }
+          if (Test-Path supabase/functions/.env) { throw 'CheckOnly wrote a file' }
+          npm.cmd run setup -- -SkipStack -SkipTests -SkipBuild -NoStart -NonInteractive
+          if ($LASTEXITCODE -ne 0) { throw "NoStart exited $LASTEXITCODE" }
+          if (-not (Test-Path supabase/functions/.env)) { throw 'NoStart did not create supabase/functions/.env' }
+
+      - name: 'Double-click file "Setup Aura-Up.cmd"'
+        shell: cmd
+        run: |
+          call "Setup Aura-Up.cmd" -CheckOnly -SkipStack -NonInteractive < NUL
+          if errorlevel 1 exit /b 1
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-test-report
+          path: 'Aura Up (path with spaces)/vitest-windows.json'
+          if-no-files-found: ignore
+          retention-days: 7
+
+  linux:
+    name: 'Linux · setup script with the real Docker stack'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      # See integration.yml: keeps the stack's ports out of the ephemeral range.
+      - name: Reserve the stack's host ports
+        shell: bash
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54420-54430
+
+      - name: First run (installs, tests, builds, starts the stack and the app)
+        run: |
+          ./scripts/windows/setup-aura-up.ps1 -NonInteractive -NoBrowser *>&1 | Tee-Object -Variable out
+          $out = $out | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "setup exited $LASTEXITCODE" }
+          foreach ($want in 'npm ci complete', 'Automated tests passed', 'Production build succeeded', 'All \d+ migrations applied', '\.env\.local created', 'functions\\\.env created', 'Backend ready', 'App running at http://localhost:5173') {
+            if ($out -notmatch $want) { throw "Missing: $want" }
+          }
+
+      - name: Sign up a synthetic user (data that must survive restarts)
+        run: |
+          $e = @{}; Get-Content .env.local | Where-Object { $_ -match '^(\w+)=(.*)$' } | ForEach-Object { $e[$Matches[1]] = $Matches[2] }
+          $body = @{ email = 'setup-check@example.com'; password = 'Synthetic-Pass-123!' } | ConvertTo-Json
+          Invoke-RestMethod -Method Post -Uri "$($e.VITE_SUPABASE_URL)/auth/v1/signup" -Headers @{ apikey = $e.VITE_SUPABASE_ANON_KEY } -ContentType 'application/json' -Body $body | Out-Null
+          $n = docker exec supabase_db_fitnessapp-integration psql -U postgres -tAc "select count(*) from auth.users"
+          "Users: $n"; if ([int]$n -lt 1) { throw 'Sign-up failed' }
+
+      - name: Repeat run keeps files and reuses the running app
+        run: |
+          $before = (Get-FileHash .env.local).Hash + (Get-FileHash supabase/functions/.env).Hash
+          $out = ./scripts/windows/setup-aura-up.ps1 -NonInteractive -NoBrowser -SkipTests -SkipBuild *>&1 | Out-String
+          $out
+          if ($LASTEXITCODE -ne 0) { throw "setup exited $LASTEXITCODE" }
+          if ($out -notmatch 'it is reused, not started twice') { throw 'App was not reused' }
+          if (((Get-FileHash .env.local).Hash + (Get-FileHash supabase/functions/.env).Hash) -ne $before) { throw 'A settings file changed' }
+
+      - name: Changed gateway settings restart the stack and keep data
+        run: |
+          (Get-Item -Force supabase/functions/.env).LastWriteTimeUtc = (Get-Date).ToUniversalTime()
+          $out = ./scripts/windows/setup-aura-up.ps1 -NonInteractive -NoBrowser -SkipTests -SkipBuild *>&1 | Out-String
+          $out
+          if ($LASTEXITCODE -ne 0) { throw "setup exited $LASTEXITCODE" }
+          if ($out -notmatch 'Restarting the stack') { throw 'No restart' }
+          $n = docker exec supabase_db_fitnessapp-integration psql -U postgres -tAc "select count(*) from auth.users where email = 'setup-check@example.com'"
+          if ([int]$n -ne 1) { throw 'The synthetic user was lost' }
+          'Synthetic user kept across the restart.'
+
+      - name: Summary
+        if: always()
+        run: |
+          Add-Content $env:GITHUB_STEP_SUMMARY @('### Linux · setup script with the real Docker stack', '', "Job status: ${{ job.status }}. Steps: first run (stack, migrations, gateway readiness, app), repeat run (files unchanged, app reused), settings change (restart, data kept).", '')
+
+      - name: Stop everything
+        if: always()
+        run: |
+          Get-Process node -ErrorAction SilentlyContinue | Stop-Process -Force
+          npx --no-install supabase stop --no-backup --project-id fitnessapp-integration

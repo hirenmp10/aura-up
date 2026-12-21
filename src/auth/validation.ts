@@ -18,6 +18,8 @@ export function friendlyError(err: unknown): string {
   if (e?.status === 429 || text.includes('rate limit')) return 'Too many attempts. Wait a minute and try again.'
   if (text.includes('same_password') || text.includes('should be different')) return 'Choose a password you haven’t used before.'
   if (text.includes('weak_password') || text.includes('password should')) return 'That password is too weak. Try a longer one.'
+  // The hosted app's friends-only sign-up hook (migration 14).
+  if (text.includes('invite-only')) return 'Aura-Up is invite-only. Ask the person who shared it with you to add your email.'
   if (text.includes('expired') || text.includes('invalid flow') || text.includes('code verifier')) return 'That link has expired or was opened in a different browser. Request a new one.'
   return 'Something went wrong. Please try again.'
 }

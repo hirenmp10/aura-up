@@ -17,10 +17,12 @@ const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'))
 
 const server = await createServer({ root, configFile: false, logLevel: 'error', server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } })
 const { EXERCISES } = await server.ssrLoadModule('/src/data/exercises.ts')
+// Calisthenics progressions are written-only in the database, but can still get bundled demonstration files.
+const { CALISTHENICS } = await server.ssrLoadModule('/src/data/calisthenics.ts')
 const { musclesFor, MUSCLE_GROUPS } = await server.ssrLoadModule('/src/data/muscles.ts')
 await server.close()
 
-const catalogue = EXERCISES.map((e) => {
+const catalogue = [...EXERCISES, ...CALISTHENICS].map((e) => {
   const m = musclesFor(e.id)
   return {
     id: e.id, name: e.name, instructions: e.cues, requiredEquipment: e.needs,

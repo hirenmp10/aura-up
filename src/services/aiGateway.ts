@@ -33,8 +33,11 @@ async function signedIn() {
 export async function gatewayStatus(): Promise<GatewayStatus> {
   try {
     if (!(await signedIn())) return 'offline'
-    const { data, error } = await supabase!.functions.invoke('coach', { method: 'GET' })
-    return !error && data?.configured === true ? 'connected' : 'offline'
+    // A question may be waiting on this check, so a slow network counts as offline after 8 s.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), 8000) })
+    const result = await Promise.race([supabase!.functions.invoke('coach', { method: 'GET' }), timeout]).finally(() => clearTimeout(timer))
+    return result && !result.error && result.data?.configured === true ? 'connected' : 'offline'
   } catch {
     return 'offline'
   }

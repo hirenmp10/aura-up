@@ -2,8 +2,14 @@ import { customLibrary, exerciseById, TRAINING_LIBRARY } from '../data/exercises
 import { isAllowed, type Constraints } from './constraints'
 import { estimateMinutes, generateSession, sessionMuscles, toPlanned, type TrainingInput } from './generator'
 import type { Focus, PlannedExercise, PlannedSession } from './types'
+import { keepGroups } from './workouts'
 
-const rebuild = (s: PlannedSession, exercises: PlannedExercise[], note?: string): PlannedSession => {
+const rebuild = (s: PlannedSession, list: PlannedExercise[], note?: string): PlannedSession => {
+  // A superset needs a partner above it; a leading half keeps its own rest again.
+  const exercises = list.map((p, i) => {
+    if (p.linked && i === 0) { const { linked: _, ...alone } = p; return alone }
+    return p
+  })
   const next = { ...s, exercises, notes: note ? [...s.notes.filter((n) => n !== note), note] : s.notes }
   return { ...next, minutes: estimateMinutes(next), muscles: sessionMuscles(exercises) }
 }
@@ -40,19 +46,23 @@ export function makeEasier(s: PlannedSession): PlannedSession {
   })), 'Made easier: one set fewer, longer rest, lighter weight.')
 }
 
-/** Replacements that pass the limit checks: same movement pattern first, then same muscle. */
+/** Bodyweight, tube or external load: a dumbbell press is a closer swap for a barbell press than a push-up. */
+const load = (e: { equipment: string }) => (e.equipment === 'bodyweight' ? 0 : e.equipment === 'resistance tube' ? 1 : 2)
+
+/** Replacements that pass the limit checks: same movement pattern first, then same muscle, then the same kind of load. */
 export function substitutes(exerciseId: string, c: Constraints, exclude: string[] = []) {
   const from = exerciseById(exerciseId)
   const rank = (e: (typeof TRAINING_LIBRARY)[number]) => (!from.custom && !e.custom && e.pattern === from.pattern ? 2 : e.muscle === from.muscle ? 1 : 0)
   return [...TRAINING_LIBRARY, ...customLibrary()].filter((e) => e.id !== exerciseId && !exclude.includes(e.id) && rank(e) > 0 && isAllowed(e, c)).sort(
-    (a, b) => rank(b) - rank(a) || Number(!!a.custom) - Number(!!b.custom) || a.id.localeCompare(b.id),
+    (a, b) => rank(b) - rank(a) || Number(!!a.custom) - Number(!!b.custom) || Number(load(b) === load(from)) - Number(load(a) === load(from)) || a.id.localeCompare(b.id),
   )
 }
 
 export function swapExercise(s: PlannedSession, exerciseId: string, replacementId: string, input: TrainingInput, c: Constraints): PlannedSession {
   const replacement = exerciseById(replacementId)
   if (!replacement || !isAllowed(replacement, c) || s.exercises.some((p) => p.exerciseId === replacementId)) return s
-  return rebuild(s, s.exercises.map((p) => (p.exerciseId === exerciseId ? toPlanned(replacement, input, c) : p)))
+  return rebuild(s, s.exercises.map((p) => (p.exerciseId === exerciseId
+    ? { ...toPlanned(replacement, input, c), ...(p.linked && { linked: true }) } : p)))
 }
 
 /** Replaces anything the constraints now forbid; drops it if there is no safe substitute. */
@@ -64,7 +74,7 @@ export function makeSafe(s: PlannedSession, input: TrainingInput, c: Constraints
     changed++
     const taken = [...s.exercises.map((x) => x.exerciseId), ...out.map((x) => x.exerciseId)]
     const sub = substitutes(p.exerciseId, c, taken)[0]
-    if (sub) out.push(toPlanned(sub, input, c))
+    if (sub) out.push({ ...toPlanned(sub, input, c), ...(p.linked && { linked: true }) })
   }
   return changed ? rebuild(s, out, `Swapped or removed ${changed} exercise${changed > 1 ? 's' : ''} that no longer fit your limits or equipment.`) : s
 }
@@ -82,4 +92,4 @@ export function editExercise(s: PlannedSession, exerciseId: string, patch: Parti
   return rebuild(s, s.exercises.map((p) => (p.exerciseId === exerciseId ? { ...p, ...patch } : p)))
 }
 
-export const removeExercise = (s: PlannedSession, exerciseId: string) => rebuild(s, s.exercises.filter((p) => p.exerciseId !== exerciseId))
+export const removeExercise = (s: PlannedSession, exerciseId: string) => rebuild(s, keepGroups(s.exercises, (p) => p.exerciseId !== exerciseId))

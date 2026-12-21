@@ -1,4 +1,5 @@
 import { Ban, Heart } from 'lucide-react'
+import { progressionOf } from '../data/calisthenics'
 import { beginnerAlternative, exerciseById } from '../data/exercises'
 import { isAllowed } from '../engine/constraints'
 import { useExerciseMedia } from '../services/exerciseMedia'
@@ -21,7 +22,14 @@ export function ExerciseDetail({ exercise: e }: { exercise: Exercise }) {
   const suggestable = (id: string) => isAllowed(exerciseById(id), constraints)
   const option = beginnerAlternative(e.id)
   const easier = option && suggestable(option) ? option : undefined
+  const step = progressionOf(e.id)
+  const ladder = step && [
+    `${step.title} ladder, step ${step.index + 1} of ${step.total}.`,
+    step.easier && `Easier: ${exerciseById(step.easier).name}.`,
+    step.harder && `Next: ${exerciseById(step.harder).name}${suggestable(step.harder) ? '' : ' (not available with your current kit or limits)'}${step.goal ? `, once ${step.goal} feels controlled on two separate days` : ''}.`,
+  ].filter(Boolean).join(' ')
   const extra: [string, string | undefined][] = [
+    ['Skill ladder', ladder || undefined],
     ...(e.equipment === 'resistance tube' ? [
       ['Setup', 'Nominal rating only. Use compatible grips and fittings. Check the required setup below before starting.'],
       ['Progression', 'Reduce reps or use a lighter owned tube if control slips. Build smooth reps at the same setup before changing tension.'],

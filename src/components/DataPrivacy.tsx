@@ -35,7 +35,7 @@ export function DataPrivacy() {
 
   const download = () => {
     const url = URL.createObjectURL(new Blob([exportAll(useStore.getState(), user?.email)], { type: 'application/json' }))
-    Object.assign(document.createElement('a'), { href: url, download: `fitnessapp-${todayKey()}.json` }).click()
+    Object.assign(document.createElement('a'), { href: url, download: `aura-up-${todayKey()}.json` }).click()
     URL.revokeObjectURL(url)
   }
   const run = async (action: () => Promise<unknown>, done: string) => {

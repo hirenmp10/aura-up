@@ -57,9 +57,12 @@ export default function Coach() {
   const today = todayKey()
   const usingAi = status === 'connected' && consent
 
+  // A question sent before the first status check finishes waits for it instead of going offline.
+  const statusCheck = useRef<Promise<GatewayStatus> | null>(null)
   useEffect(() => {
     let live = true
-    void gatewayStatus().then((s) => live && setStatus(s))
+    statusCheck.current = gatewayStatus()
+    void statusCheck.current.then((s) => live && setStatus(s))
     return () => {
       live = false
       abort.current?.abort()
@@ -86,9 +89,10 @@ export default function Coach() {
     const nutrition = ctx ? { today: todayKey(), food: s.food, water: s.water, menus: s.menus, ctx, showCalories: estimateNutrition(s.profile!, s.nutritionPrefs).showCalories } : undefined
     const earlier = s.coach.conversations.find((c) => c.id === conversationId)?.messages.slice(0, -1) ?? []
     try {
+      const gateway = status === 'connected' ? status : await (statusCheck.current ?? Promise.resolve(status)).catch(() => status)
       const reply = await askCoach(question, { input: t.input, constraints: t.constraints, plan: t.plan, session: t.session, readiness: t.readiness, nutrition }, {
         consent: hasAiConsent(s),
-        provider: status === 'connected' ? gatewayProvider : null,
+        provider: gateway === 'connected' ? gatewayProvider : null,
         getContext: () => buildContext(s,todayKey(),question),
         shareHistory: followUp.test(question),
         // Offline answers can mention sample data, so they are never sent to an AI.

@@ -8,15 +8,17 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.23.0'
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0'
 import { anthropicProvider } from '../_shared/anthropic.ts'
 import { handle, readConfig, type Deps, type Provider, type Reservation } from '../_shared/gateway.ts'
+import { OPENAI_COMPATIBLE, openaiCompatibleFromEnv } from '../_shared/openai-compatible.ts'
 
 declare const Deno: { env: { toObject(): Record<string, string> }; serve(h: (r: Request) => Promise<Response>): void }
 
 const env = Deno.env.toObject()
 const config = readConfig(env)
 
-/** Add a provider here to make it selectable with AI_PROVIDER. */
-const providers: Record<string, (apiKey: string, model: string) => Provider> = {
+/** Add a provider here to make it selectable with AI_PROVIDER. Anthropic is the default; the others are optional. */
+const providers: Record<string, (apiKey: string, model: string) => Provider | null> = {
   anthropic: (apiKey, model) => anthropicProvider(new Anthropic({ apiKey }) as never, model),
+  ...Object.fromEntries(Object.keys(OPENAI_COMPATIBLE).map((name) => [name, (apiKey: string, model: string) => openaiCompatibleFromEnv(fetch, env, apiKey, model)])),
 }
 
 // Tokens held while a request is in flight, so parallel requests can't overshoot a budget.
@@ -27,7 +29,7 @@ const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { au
 
 const deps: Deps = {
   config,
-  provider: config && providers[config.provider] ? providers[config.provider](config.apiKey, config.model) : null,
+  provider: config && providers[config.provider] ? (providers[config.provider](config.apiKey, config.model) ?? null) : null,
   allowedOrigin: env.ALLOWED_ORIGIN ?? 'http://localhost:5173',
   async authenticate(token) {
     const { data, error } = await admin.auth.getUser(token)

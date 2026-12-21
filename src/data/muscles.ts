@@ -70,12 +70,39 @@ const MAP: Record<string, [G[], G[]]> = {
   'step-jack': [[], ['calves', 'shoulders']],
   'jumping-jack': [[], ['calves', 'shoulders', 'quads']],
   situp: [['abs'], []],
+  // Calisthenics progressions
+  'dead-hang': [['forearms', 'lats'], ['shoulders']],
+  'scap-pull': [['lats', 'upper_back'], []],
+  'inverted-row': [['upper_back', 'lats'], ['biceps', 'abs']],
+  'band-pullup': [['lats'], ['biceps', 'upper_back']],
+  'negative-pullup': [['lats'], ['biceps', 'upper_back']],
+  'hanging-knee': [['abs'], ['forearms', 'obliques']],
+  'decline-pushup': [['chest', 'shoulders'], ['triceps']],
+  'archer-pushup': [['chest'], ['triceps', 'shoulders', 'abs']],
+  'pike-elevated': [['shoulders'], ['triceps', 'upper_back']],
+  'bar-dip': [['triceps', 'chest'], ['shoulders']],
+  bulgarian: [['quads', 'glutes'], ['hamstrings']],
+  'box-pistol': [['quads', 'glutes'], ['hamstrings', 'calves']],
+  'hollow-hold': [['abs'], ['obliques']],
+  'tuck-lsit': [['abs'], ['triceps', 'shoulders']],
+  'ring-support': [['triceps'], ['chest', 'shoulders', 'abs']],
+}
+
+/** Tube movements, by movement (the rating suffix is dropped). */
+const TUBE: Record<string, [G[], G[]]> = {
+  squat: [['quads', 'glutes'], ['hamstrings', 'abs']], hinge: [['hamstrings', 'glutes'], ['lower_back']],
+  row: [['lats', 'upper_back'], ['biceps']], 'standing-row': [['lats', 'upper_back'], ['biceps']],
+  curl: [['biceps'], ['forearms']], hammer: [['biceps', 'forearms'], []], extension: [['triceps'], []],
+  lateral: [['shoulders'], ['upper_back']], press: [['chest'], ['triceps', 'shoulders']], brace: [['obliques', 'abs'], ['shoulders']],
+  kickback: [['glutes'], ['hamstrings']], overhead: [['shoulders'], ['triceps', 'abs']], 'split-squat': [['quads', 'glutes'], ['hamstrings']],
+  'pull-apart': [['upper_back'], ['shoulders']], 'face-pull': [['upper_back', 'shoulders'], []], woodchop: [['obliques'], ['abs', 'shoulders', 'glutes']],
 }
 
 /** Stretches and mobility drills count towards no muscle. */
 export function musclesFor(exerciseId: string): { primary: MuscleGroup[]; secondary: MuscleGroup[] } {
   if (isCustomId(exerciseId)) return { primary: customExercise(exerciseId)?.muscles ?? [], secondary: [] }
-  const [primary, secondary] = MAP[exerciseId] ?? [[], []]
+  const tube = /^tube-(.+)-\d+$/.exec(exerciseId)?.[1]
+  const [primary, secondary] = MAP[exerciseId] ?? (tube ? TUBE[tube] : undefined) ?? [[], []]
   return { primary, secondary }
 }
 
