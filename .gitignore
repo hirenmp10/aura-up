@@ -26,3 +26,5 @@ supabase/.branches
 .setup-logs/
 # App walkthrough screenshots (scripts/e2e/walkthrough.mjs)
 walkthrough-output/
+demo-prototypes/
+live-smoke-output/

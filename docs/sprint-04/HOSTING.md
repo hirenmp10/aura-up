@@ -134,8 +134,11 @@ Later: to add a friend, edit `FRIEND_EMAILS` and ask for a `[deploy backend]` ru
 - **Backups**: the Free plan has none. Each user can download their own data with the app’s “Export my data” button (photos are not included). Weekly `supabase db dump` backups to a private place are a possible next step; they would need your storage choice.
 - **Removing a friend**: Dashboard → Table Editor → `signup_allowlist` → delete the row. That stops new sign-ups. To remove their existing account, use Authentication → Users → delete; the app's `account` function also lets users delete their own account.
 - **Guests**: "Continue as guest" keeps data only on that phone and never reaches the server or the AI.
-- **Updating the app**: a `[deploy frontend]` (or `[deploy]`) commit on `deploy/hosted`, approved by you.
-- **Kill switch for AI**: set `AI_ENABLED` to `false` and approve a `[deploy backend]` run.
+- **Updating the app**: a `[deploy frontend]` (or `[deploy]`) commit on `deploy/hosted`, approved by you. Since Sprint 07 a frontend-only run first checks that every migration is already applied (`db push --dry-run` must say "up to date") and stops otherwise, so a new screen never reaches friends before the tables it needs.
+- **Kill switch for AI, instant** (Sprint 07, migration 16): Dashboard → Table Editor → `ai_settings` → set `enabled` to `false`. Within seconds the Coach reports "paused" and nothing more reaches the provider; set it back to `true` to resume. No deploy needed. Details in `docs/sprint-07/ROLLBACK.md`.
+- **Kill switch for AI, permanent**: set `AI_ENABLED` to `false` and approve a `[deploy backend]` run.
+- **Live AI smoke test** (Sprint 07): `[live-smoke]` in the deploy commit message, or the `live_smoke` box on the Run workflow button, adds one job after the normal smoke test. It creates a throwaway `@example.test` user, sends exactly one Coach question, checks the answer, accepting the workout, persistence on a second device and consent withdrawal, then deletes the user. It runs at most once a day and refuses providers that bill per request unless a separate setting allows it. The summary gives a verdict, from OFFLINE or SIMULATED up to LIVE_VERIFIED, based on server-side evidence rather than the model name. See `docs/sprint-07/LIVE-AI-READINESS.md`.
+- **When something fails**: provider and server failures appear under Dashboard → Edge Functions → `coach` → Logs as one line each (error code, HTTP status, provider status code; no user id, question or answer). A screen that crashes in a friend's browser shows a Reload screen and keeps a short scrubbed note on that device only; they can copy it to you.
 
 ## Tested here (local stack, synthetic data)
 

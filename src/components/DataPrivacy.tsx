@@ -77,6 +77,7 @@ export function DataPrivacy() {
         {chats > 0 && <Button variant="ghost" onClick={() => { update(clearConversations); setMessage('Conversations deleted.') }}>Delete conversations</Button>}
         {memories > 0 && <Button variant="ghost" onClick={() => { update(clearMemory); setMessage('Coaching memory deleted.') }}>Delete coaching memory</Button>}
       </div>
+      <p className="mt-2 text-xs text-fog">If a screen fails, Aura-Up keeps a short error note on this device only: the screen, the error type and the time, with emails, links, ids and numbers removed. Nothing is sent; you can copy a note to share it.</p>
       <p className="mt-2 text-xs text-fog">The export doesn’t include progress photos. They are stored only on this device and are managed under Progress, Measurements.</p>
 
       {user && (

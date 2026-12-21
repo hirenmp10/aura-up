@@ -28,9 +28,10 @@ const server = Deno.serve({ hostname: '127.0.0.1', port: 0, onListen() {} }, asy
     content: [{ type: 'text', text: JSON.stringify(reply) }], usage: { input_tokens: 10, output_tokens: 20 } })
 })
 const baseURL = `http://127.0.0.1:${server.addr.port}`
-const config = readConfig({ AI_ENABLED: 'true', AI_PROVIDER: 'anthropic', AI_API_KEY: 'local-dummy-not-a-key', AI_MODEL: 'stub-model' })!
+// A local stand-in, so it is declared as one: the gateway then reports every answer as simulated.
+const config = readConfig({ AI_ENABLED: 'true', AI_SIMULATED: 'true', AI_PROVIDER: 'anthropic', AI_API_KEY: 'local-dummy-not-a-key', AI_MODEL: 'stub-model', ANTHROPIC_BASE_URL: baseURL })!
 const deps: Deps = {
-  config, provider: anthropicProvider(new Anthropic({ apiKey: config.apiKey, baseURL }) as never, config.model), allowedOrigin: 'http://localhost:5173',
+  config, provider: anthropicProvider(new Anthropic({ apiKey: config.apiKey, baseURL: config.endpoint.url }) as never, config.model), allowedOrigin: 'http://localhost:5173',
   authenticate: async () => 'user-1', hasConsent: async () => true, reserve: async () => 'ok', recordTokens: async () => {},
 }
 const post = (body: unknown) => handle(new Request('http://local/coach', { method: 'POST', headers: { authorization: 'Bearer t' }, body: JSON.stringify(body) }), deps)
@@ -43,6 +44,8 @@ try {
   checks.push(
     ['HTTP 200 from gateway', res.status === 200],
     ['request names the configured model', seen.body?.model === 'stub-model'],
+    ['reply is reported as a declared simulation', body.meta?.simulated === true && body.meta?.endpoint === 'simulated'],
+    ['reply carries the stand-in message id as evidence', body.meta?.evidence?.responseId === 'msg_local'],
     ['request has a token budget', Number.isInteger(seen.body?.max_tokens) && seen.body.max_tokens > 0],
     ['structured-output JSON schema sent', seen.body?.output_config?.format?.type === 'json_schema' && !!schema],
     ['schema lists custom_workout', JSON.stringify(schema).includes('"custom_workout"')],

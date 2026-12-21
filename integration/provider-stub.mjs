@@ -36,7 +36,7 @@ export function createProviderStub({ holdLimitMs = 60_000 } = {}) {
     }
     bump('received')
     if (mode === 'answer') {
-      res.writeHead(200, { 'content-type': 'application/json' })
+      res.writeHead(200, { 'content-type': 'application/json', 'request-id': 'req_stub_synthetic' })
       res.end(JSON.stringify(message()), () => bump('answered'))
       return
     }

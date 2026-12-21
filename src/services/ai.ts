@@ -34,8 +34,8 @@ export type CoachAnswer = CoachReply & {
   safety?: boolean
   /** which deterministic reply the AI explained, if any; shown in diagnostics */
   planned?: string
-  /** provider model and timing for AI answers */
-  meta?: { model?: string; ms: number }
+  /** provider model and timing for AI answers; `simulated` when the server declared a stand-in provider */
+  meta?: { model?: string; ms: number; simulated?: boolean }
 }
 
 export interface AskOptions {
@@ -214,7 +214,9 @@ export async function askCoach(question: string, state: CoachState, options: Ask
     const stated = understand(effective).pounds
     response.actions = response.actions.filter((a) => a.type !== 'custom_workout' || !a.pounds || owned.includes(a.pounds) || a.pounds === stated)
     const model = typeof (raw as { meta?: { model?: unknown } })?.meta?.model === 'string' ? (raw as { meta: { model: string } }).meta.model.slice(0, 60) : undefined
-    const meta = { ms: Date.now() - started, ...(model && { model }) }
+    // The server says whether a declared stand-in answered; that answer is labelled as simulated, never as AI.
+    const simulated = (raw as { meta?: { simulated?: unknown } })?.meta?.simulated === true
+    const meta = { ms: Date.now() - started, ...(model && { model }), ...(simulated && { simulated }) }
     if (planned) {
       // The app's validated proposals come first; a model's extra suggestions are kept only if different.
       const seen = new Set(planned.proposals.map((a) => a.type))

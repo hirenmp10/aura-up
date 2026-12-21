@@ -47,6 +47,7 @@ const STAGE_NAMES = [
   '6 serve the real Edge Functions (no AI provider configured)', '7 real Auth, sync, Coach without a provider',
   '8 restart Edge Functions pointed at a local provider stub (no outbound calls)', '9 consent, isolation and account deletion',
   '10 Coach Stop: owner RPC, UI, provider abort before deadline, no late reply',
+  '11 live AI smoke test against the local stub (SIMULATED: consent, one request, card, persistence, withdrawal)',
 ]
 
 /** Runs a command to completion; output is redacted, kept in the stage log and returned. */
@@ -231,7 +232,7 @@ async function main() {
     const envFile = join(work, `functions-${name}.env`)
     writeFileSync(envFile, [
       `ALLOWED_ORIGIN=http://127.0.0.1:${APP_PORT}`,
-      ...(ai ? ['AI_ENABLED=true', 'AI_PROVIDER=anthropic', 'AI_API_KEY=synthetic-placeholder-not-a-key', 'AI_MODEL=synthetic-model', 'AI_RETRIES=0', `AI_TIMEOUT_MS=${FUNCTION_DEADLINE_MS}`, `ANTHROPIC_BASE_URL=http://${stubHost()}:${STUB_PORT}`] : []),
+      ...(ai ? ['AI_ENABLED=true', 'AI_SIMULATED=true', 'AI_PROVIDER=anthropic', 'AI_API_KEY=synthetic-placeholder-not-a-key', 'AI_MODEL=synthetic-model', 'AI_RETRIES=0', `AI_TIMEOUT_MS=${FUNCTION_DEADLINE_MS}`, `ANTHROPIC_BASE_URL=http://${stubHost()}:${STUB_PORT}`] : []),
     ].join('\n'))
     functionsLog = join(logDir, `functions-${name}.log`)
     functions = background(`functions-${name}`, npxBin, ['--no-install', 'supabase', 'functions', 'serve', '--env-file', envFile, '--no-verify-jwt'])
@@ -275,6 +276,42 @@ async function main() {
       }
     }
     if (!timings) throw new Error('Missing Coach timing report')
+  })
+  await stage(STAGE_NAMES[10], async () => {
+    // The same script that checks a real provider. Here the functions were started with AI_SIMULATED=true, so the
+    // gateway reports a declared simulation and the verdict can only be SIMULATED, never a live one, whatever the
+    // model is called. It needs no confirmation. The stub answers at once; nothing leaves the machine.
+    const { createProviderStub } = await import('../../integration/provider-stub.mjs')
+    const stub = createProviderStub()
+    stub.setMode('answer')
+    await stub.listen(STUB_PORT)
+    try {
+      // Asynchronous on purpose: the stub answers from this process, so a blocking spawn would starve it.
+      const r = await new Promise((resolve) => {
+        const child = spawn(process.execPath, [join(root, 'scripts/e2e/live-smoke.mjs')], {
+          cwd: root,
+          env: {
+            ...process.env,
+            APP_URL: `http://127.0.0.1:${APP_PORT}`, SUPABASE_URL: conn.api, SUPABASE_ANON_KEY: conn.anon, SUPABASE_SERVICE_ROLE_KEY: conn.service,
+            OUT_DIR: join(logDir, 'live-smoke'), LIVE_SMOKE_LEDGER: join(work, 'ledger.json'), CHROMIUM_PATH: process.env.IT_CHROMIUM_PATH ?? '',
+            LIVE_SMOKE_CONFIRM: '', LIVE_SMOKE_ALLOW_PAID: '',
+          },
+        })
+        let out = ''
+        child.stdout.on('data', (c) => { out += c })
+        child.stderr.on('data', (c) => { out += c })
+        const timer = setTimeout(() => child.kill(), 300_000)
+        child.on('close', (code) => { clearTimeout(timer); resolve({ ok: code === 0, out }) })
+      })
+      log(r.out.split('\n').slice(-30).join('\n'))
+      if (!r.ok) throw new Error('live smoke test failed (see above)')
+      const verdict = JSON.parse(readFileSync(join(logDir, 'live-smoke', 'results.json'), 'utf8'))
+      if (verdict.state !== 'SIMULATED') throw new Error(`the local stub run's verdict was ${verdict.state}, expected SIMULATED`)
+      if (verdict.evidence?.requestId !== 'req_stub_synthetic') throw new Error('the stub\'s request id did not reach the verdict')
+      if (stub.count.answered !== 1) throw new Error(`expected exactly one provider call, saw ${stub.count.answered}`)
+    } finally {
+      await stub.close()
+    }
   })
 }
 

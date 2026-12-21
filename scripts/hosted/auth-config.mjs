@@ -73,6 +73,17 @@ export function planAuthConfig(current, env) {
   return { patch, changes, notes }
 }
 
+/**
+ * After --apply: '' when the project now refuses strangers, else the problem. Read back from the Management API,
+ * so a PATCH that answered 200 but did not take effect still fails the deploy instead of leaving sign-up open.
+ */
+export function friendsOnlyProblem(after, env) {
+  if (env.FRIENDS_ONLY === 'false') return ''
+  if (after?.hook_before_user_created_enabled !== true) return 'the friends-only sign-up hook is not switched on'
+  if (after?.hook_before_user_created_uri !== HOOK_URI) return `the sign-up hook points at ${JSON.stringify(after?.hook_before_user_created_uri ?? null)}, not ${HOOK_URI}`
+  return ''
+}
+
 async function api(method, path, token, body) {
   const res = await fetch(`https://api.supabase.com/v1${path}`, {
     method,
@@ -99,6 +110,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
         await api('PATCH', `/projects/${ref}/config/auth`, token, patch)
         console.log('Auth settings updated.')
       }
+    }
+    if (apply) {
+      const problem = friendsOnlyProblem(await api('GET', `/projects/${ref}/config/auth`, token), process.env)
+      if (problem) throw new Error(`Read back after applying: ${problem}. Anyone with the link could sign up.`)
+      if (process.env.FRIENDS_ONLY !== 'false') console.log('Read back: friends-only sign-up hook is on.')
     }
   } catch (err) {
     console.error(err.message)

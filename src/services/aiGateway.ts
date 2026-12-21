@@ -24,6 +24,8 @@ const MESSAGES: Record<string, string> = {
   refused: 'The AI declined to answer that.',
   invalid_response: 'The AI’s answer didn’t pass the app’s checks.',
   unsafe_response: 'The AI’s answer didn’t pass the app’s safety checks.',
+  paused: 'The AI Coach is paused for now.',
+  duplicate: 'That question was already sent once.',
 }
 
 async function signedIn() {

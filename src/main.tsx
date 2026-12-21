@@ -7,17 +7,22 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { watchGlobalErrors } from './services/errorReport'
 import { followOtherTabs } from './services/owner'
 import './index.css'
 
 followOtherTabs()
+watchGlobalErrors()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MotionConfig reducedMotion="user">
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <ErrorBoundary>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </ErrorBoundary>
     </MotionConfig>
   </StrictMode>,
 )

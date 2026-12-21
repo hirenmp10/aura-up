@@ -16,7 +16,7 @@ describe('consent enforcement in the real Coach function', () => {
   })
 
   it('reports a configured provider', async () => {
-    expect((await callFunction('coach', { token: a.token, method: 'GET' })).body).toEqual({ configured: true, provider: 'anthropic', model: 'synthetic-model' })
+    expect((await callFunction('coach', { token: a.token, method: 'GET' })).body).toEqual({ configured: true, provider: 'anthropic', model: 'synthetic-model', endpoint: 'simulated', simulated: true })
   })
 
   it('refuses a request without consent, before any provider call', async () => {
@@ -30,6 +30,34 @@ describe('consent enforcement in the real Coach function', () => {
     const r = await callFunction('coach', { token: a.token, body: coachRequest() })
     // 502 provider_error: the function reached the provider step and the closed local port refused it. 200 would mean an answer came from somewhere.
     expect([r.status, r.body.error]).toEqual([502, 'provider_error'])
+  })
+
+  it('sends a request id to the provider at most once (migration 16)', async () => {
+    const requestId = crypto.randomUUID()
+    const first = await callFunction('coach', { token: a.token, body: { ...coachRequest(), requestId } })
+    expect([first.status, first.body.error]).toEqual([502, 'provider_error'])
+    const again = await callFunction('coach', { token: a.token, body: { ...coachRequest(), requestId } })
+    expect([again.status, again.body.error]).toEqual([409, 'duplicate'])
+  })
+
+  it('the owner’s switch pauses the AI at once, and the browser cannot read or flip it', async () => {
+    for (const client of [a.client, b.client]) {
+      const { data } = await client.from('ai_settings').select('enabled')
+      expect(data ?? []).toEqual([])
+      await client.from('ai_settings').update({ enabled: false }).eq('id', true)
+    }
+    const { data: still } = await admin.from('ai_settings').select('enabled').eq('id', true).single()
+    expect(still.enabled).toBe(true)
+    const off = await admin.from('ai_settings').update({ enabled: false, reason: 'integration test' }).eq('id', true)
+    expect(off.error).toBeNull()
+    try {
+      expect((await callFunction('coach', { token: a.token, method: 'GET' })).body).toEqual({ configured: false, paused: true, provider: 'anthropic', model: 'synthetic-model', endpoint: 'simulated', simulated: true })
+      const r = await callFunction('coach', { token: a.token, body: coachRequest() })
+      expect([r.status, r.body.error]).toEqual([503, 'paused'])
+    } finally {
+      await admin.from('ai_settings').update({ enabled: true, reason: null }).eq('id', true)
+    }
+    expect((await callFunction('coach', { token: a.token, method: 'GET' })).body.configured).toBe(true)
   })
 
   it('refuses again after consent is withdrawn', async () => {

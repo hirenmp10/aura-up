@@ -3,7 +3,7 @@
 //
 // The "AI" step talks to scripts/e2e/openai-stub.mjs through the real Coach gateway and the OpenAI-compatible adapter.
 // Its answers say they are synthetic stub replies: this proves the wiring, not model quality.
-// Needs supabase/functions/.env with AI_ENABLED=true, AI_PROVIDER=openai-compatible,
+// Needs supabase/functions/.env with AI_ENABLED=true, AI_SIMULATED=true, AI_PROVIDER=openai-compatible,
 // AI_BASE_URL=http://host.docker.internal:54431/v1, AI_MODEL=synthetic-stub-model and a placeholder AI_API_KEY.
 // Without them the AI step is reported as skipped.
 //

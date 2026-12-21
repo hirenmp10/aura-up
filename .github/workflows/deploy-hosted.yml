@@ -29,6 +29,10 @@ on:
         description: Dry run (build, test and show planned changes; write nothing)
         type: boolean
         default: true
+      live_smoke:
+        description: After deploying, send ONE real request to the AI provider with a synthetic account (free providers only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,19 +52,24 @@ jobs:
     outputs:
       target: ${{ steps.mode.outputs.target }}
       dry_run: ${{ steps.mode.outputs.dry_run }}
+      live_smoke: ${{ steps.mode.outputs.live_smoke }}
     steps:
       - id: mode
         env:
           EVENT: ${{ github.event_name }}
           IN_TARGET: ${{ inputs.target }}
           IN_DRY_RUN: ${{ inputs.dry_run }}
+          IN_LIVE_SMOKE: ${{ inputs.live_smoke }}
           HEAD_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          target=everything; dry_run=true
+          target=everything; dry_run=true; live_smoke=false
           if [ "$EVENT" = workflow_dispatch ]; then
             target="$IN_TARGET"
             [ "$IN_DRY_RUN" = false ] && dry_run=false
+            [ "$IN_LIVE_SMOKE" = true ] && live_smoke=true
           else
+            # [live-smoke] in the newest commit message is the explicit go-ahead for one real AI request.
+            printf '%s' "$HEAD_MESSAGE" | grep -qF '[live-smoke]' && live_smoke=true
             marker="$(printf '%s' "$HEAD_MESSAGE" | grep -oE '\[deploy( (everything|backend|frontend))?\]' | head -n1 || true)"
             if [ -n "$marker" ]; then
               dry_run=false
@@ -70,6 +79,8 @@ jobs:
           case "$target" in everything|backend|frontend) ;; *) echo "::error::Unknown target"; exit 1 ;; esac
           echo "target=$target" >> "$GITHUB_OUTPUT"
           echo "dry_run=$dry_run" >> "$GITHUB_OUTPUT"
+          echo "live_smoke=$live_smoke" >> "$GITHUB_OUTPUT"
+          [ "$live_smoke" = true ] && echo "Live AI smoke test requested: one real request to the configured provider." | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "$dry_run" = true ]; then echo "### Dry run · $target" ; else echo "### REAL deploy · $target"; fi | tee -a "$GITHUB_STEP_SUMMARY"
 
   preflight:
@@ -124,6 +135,22 @@ jobs:
           fi
 
       - run: npm ci
+      - name: A frontend-only deploy needs every migration already applied
+        if: needs.plan.outputs.target == 'frontend'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          if [ "$HAS_SUPABASE_TOKEN" != true ]; then
+            echo "::warning::No SUPABASE_ACCESS_TOKEN, so pending migrations cannot be checked. Deploy 'everything' when migrations changed."
+            exit 0
+          fi
+          npx --no-install supabase link --project-ref "$SUPABASE_PROJECT_REF" --yes > /dev/null
+          out="$(npx --no-install supabase db push --dry-run 2>&1)"
+          if printf '%s' "$out" | grep -qi 'up to date'; then echo "ok  the hosted database has every migration"; else
+            printf '%s\n' "$out" | grep -E '^\s*•|[0-9]{14}_' || true
+            echo "::error::The hosted database is missing migrations this app needs. Deploy 'backend' or 'everything' first."; exit 1
+          fi
       - name: Unit tests
         run: npx vitest run
       - name: Build the app with the hosted public settings
@@ -176,7 +203,7 @@ jobs:
           sql="$RUNNER_TEMP/allowlist.sql"
           node scripts/hosted/allowlist.mjs "$sql"
           if [ -s "$sql" ] && [ "$DRY_RUN" = false ]; then
-            npx --no-install supabase db query --remote -f "$sql" > /dev/null
+            npx --no-install supabase db query --remote -f "$sql" --yes > /dev/null
             echo "Allowlist updated."
           fi
           rm -f "$sql"
@@ -188,6 +215,7 @@ jobs:
           AI_PROVIDER: ${{ vars.AI_PROVIDER }}
           AI_MODEL: ${{ vars.AI_MODEL }}
           AI_BASE_URL: ${{ vars.AI_BASE_URL }}
+          AI_ENDPOINT_APPROVED: ${{ vars.AI_ENDPOINT_APPROVED }}
           AI_STRICT_SCHEMA: ${{ vars.AI_STRICT_SCHEMA }}
           AI_REASONING_EFFORT: ${{ vars.AI_REASONING_EFFORT }}
           AI_PER_MINUTE: ${{ vars.AI_PER_MINUTE }}
@@ -202,7 +230,7 @@ jobs:
           umask 077; : > "$file"
           ALLOWED_ORIGIN="$(node -e "import('./scripts/hosted/auth-config.mjs').then(m => process.stdout.write(m.appOrigin(process.env.APP_URL))).catch(e => { console.error(e.message); process.exit(1) })")" || exit 1
           export ALLOWED_ORIGIN
-          for name in ALLOWED_ORIGIN AI_ENABLED AI_PROVIDER AI_MODEL AI_API_KEY AI_BASE_URL AI_STRICT_SCHEMA AI_REASONING_EFFORT \
+          for name in ALLOWED_ORIGIN AI_ENABLED AI_PROVIDER AI_MODEL AI_API_KEY AI_BASE_URL AI_ENDPOINT_APPROVED AI_STRICT_SCHEMA AI_REASONING_EFFORT \
                       AI_PER_MINUTE AI_PER_DAY AI_MONTHLY_TOKENS_PER_USER AI_MONTHLY_TOKENS_TOTAL AI_MAX_OUTPUT_TOKENS AI_TIMEOUT_MS AI_RETRIES; do
             value="${!name}"
             [ -n "$value" ] || continue
@@ -210,7 +238,7 @@ jobs:
             printf '%s=%s\n' "$name" "$value" >> "$file"
             echo "will set $name"
           done
-          if [ "$DRY_RUN" = false ]; then npx --no-install supabase secrets set --env-file "$file"; fi
+          if [ "$DRY_RUN" = false ]; then npx --no-install supabase secrets set --env-file "$file" --yes; fi
           rm -f "$file"
 
       - name: Deploy Edge Functions (coach, account)
@@ -282,7 +310,7 @@ jobs:
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       TARGET: ${{ needs.plan.outputs.target }}
     steps:
-      - name: App, deep link, Coach gateway and friends-only sign-up
+      - name: App, deep link and Coach gateway
         run: |
           set -u
           ok=0
@@ -297,3 +325,67 @@ jobs:
             code=$(curl -s -o /dev/null -w '%{http_code}' "https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/coach")
             [ "$code" = 401 ] && echo "ok  Coach gateway is deployed and refuses requests without a login" || { echo "::error::Coach gateway answered $code (expected 401)"; exit 1; }
           fi
+
+  live-ai-smoke:
+    name: Live AI smoke test (one real request, synthetic account)
+    needs: [plan, smoke]
+    # Never on a dry run of the provider itself: it runs only when asked for, after a successful smoke test or a
+    # run that did not deploy (the provider settings already on the hosted project are used either way).
+    if: ${{ !cancelled() && needs.plan.outputs.live_smoke == 'true' && needs.smoke.result != 'failure' }}
+    runs-on: ubuntu-24.04
+    environment: hosted
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    env:
+      APP_URL: ${{ vars.APP_URL || format('https://{0}.pages.dev', vars.CLOUDFLARE_PROJECT_NAME || 'aura-up') }}
+      SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || format('https://{0}.supabase.co', vars.SUPABASE_PROJECT_REF) }}
+      SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: At most one live smoke run a day
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          since="$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)"
+          recent="$(gh api "repos/$REPO/actions/runs?created=>$since&per_page=100" --jq "[.workflow_runs[] | select(.name == \"$GITHUB_WORKFLOW\" and .id != $RUN_ID)] | map(.id) | .[]" || true)"
+          for id in $recent; do
+            if gh api "repos/$REPO/actions/runs/$id/jobs" --jq '.jobs[] | select(.name | startswith("Live AI smoke")) | select(.conclusion == "success" or .conclusion == "failure") | .name' | grep -q .; then
+              echo "::error::A live AI smoke run already happened in the last 24 hours (run $id). Wait, so no unexpected requests are made."; exit 1
+            fi
+          done
+          echo "ok  no live smoke run in the last 24 hours"
+      - name: Install the browser
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Service key for the synthetic account (masked, never printed)
+        run: |
+          key="$(npx --no-install supabase projects api-keys --remote="$SUPABASE_PROJECT_REF" --reveal -o json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);const l=Array.isArray(j)?j:(j.keys??j.data??[]);const k=l.find(k=>k.name==='service_role')??l.find(k=>k.type==='secret');process.stdout.write(k?.api_key??'')})")"
+          [ -n "$key" ] || { echo "::error::Could not read the project's service key with SUPABASE_ACCESS_TOKEN"; exit 1; }
+          echo "::add-mask::$key"
+          echo "SUPABASE_SERVICE_ROLE_KEY=$key" >> "$GITHUB_ENV"
+      - name: One real Coach request through the hosted app
+        env:
+          # The dispatch input or the [live-smoke] marker is the go-ahead for exactly one request.
+          LIVE_SMOKE_CONFIRM: one-real-request
+          # Paid providers are refused here; that needs a separate, explicit spending decision.
+          LIVE_SMOKE_ALLOW_PAID: ''
+        run: node scripts/e2e/live-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-smoke
+          path: |
+            live-smoke-output/summary.md
+            live-smoke-output/results.json
+            live-smoke-output/*.png
+          retention-days: 7
