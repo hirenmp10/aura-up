@@ -1,23 +1,26 @@
-// Friends-only site, end to end on this machine: the app built for the Cloudflare gateway, the real Pages Functions
-// bundle running in workerd with a local D1 database, and a local stand-in for Cloudflare Access in front of both.
+// Friends-only site, end to end on this machine: the app built for the Cloudflare gateway, and the real Pages
+// Functions bundle (the site-wide sign-in gate and the /api gateway) running in workerd with a local D1 database.
 // Nothing is deployed and nothing leaves the machine.
 //
-// What is real here: the app, the gateway code as Wrangler bundles it for Pages, D1 (SQLite in workerd), the Access
-// token checks (RS256 tokens signed by a test key and fetched from a test certs address).
-// What is a stand-in, and labelled so: Cloudflare Access itself (a local sign-in page instead of the email one-time
-// code; Access's own protection is proven only by the deploy workflow's gate), and the AI provider: a declared
-// simulation (AI_SIMULATED=true), so every answer must show "Simulated AI answer (test stand-in)" and never "AI
-// answer". Nothing in this test is evidence of a live AI; only [evidence private] on the hosted site is.
+// What is real here: the app, the gate and gateway code as Wrangler bundles it for Pages, D1 (SQLite in workerd), the
+// Google ID token checks (RS256 tokens signed by a test key served at Google's certs address), the sessions,
+// sign-out and the per-account data on the device.
+// What is a stand-in, and labelled so: Google's sign-in library (accounts.google.com/gsi/client is answered by
+// Playwright with a test button that returns a token signed by the test key; the real library and Google's account
+// chooser are only exercised on the hosted site), and the AI provider: a declared simulation (AI_SIMULATED=true), so
+// every answer must show "Simulated AI answer (test stand-in)" and never "AI answer". Nothing in this test is
+// evidence of a live AI; only [evidence private] on the hosted site is.
 //
 // On an emulated Pixel 7 it checks:
-//   1. a visitor without a session is sent to the sign-in page, for the app and for /api;
-//   2. an invited friend signs in, finishes onboarding and sees their account (email, usage, privacy) in Profile;
+//   1. a visitor without a session gets the sign-in page, a built file and /api get 401, and the app never loads;
+//   2. an invited friend signs in with Google, finishes onboarding and sees their account (email, usage, privacy);
 //   3. nothing reaches the provider without consent; with consent the answer is labelled as simulated and the
 //      request carries the synthetic training context, and today's usage goes up;
 //   4. the owner sees everyone's usage and pauses the AI; the friend then gets the app's own answer, labelled;
 //   5. "Delete my AI records" clears the server's consent and switches sharing off on the device;
-//   6. an expired session shows "sign in again"; a token for an email that isn't invited shows "not on the invite
-//      list"; signing out works;
+//   6. an ended session shows "sign in again"; a Google account that isn't invited is refused on the sign-in page;
+//      "Sign out everywhere" ends the friend's other device; signing out returns to the sign-in page, and the next
+//      account on the same browser never sees the previous account's data;
 //   7. no page error, no Content-Security-Policy violation, no sideways scrolling.
 //
 //   node scripts/e2e/friends-site.mjs   (SKIP_BUILD=1 to reuse a Cloudflare dist/, CHROMIUM_PATH=... for another browser)
@@ -27,14 +30,14 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { createServer } from 'node:http'
 import { extname, join, normalize, resolve } from 'node:path'
 import { chromium, devices } from 'playwright'
-import { buildFunctions, migrate, testAccess } from '../cloudflare/local-stack.mjs'
+import { buildFunctions, migrate, testGoogle } from '../cloudflare/local-stack.mjs'
 
 const OUT = process.env.OUT_DIR ?? 'walkthrough-output/friends-site'
 const PORT = 4187
-const ORIGIN = `http://127.0.0.1:${PORT}`
+const ORIGIN = `http://localhost:${PORT}`
 const DIST = resolve('dist')
-// The gateway only accepts an https app origin. The local stand-in edge serves http, so it presents the site's own
-// https origin to the gateway (any other Origin is passed on unchanged and refused, as on the hosted site).
+// The gate and gateway accept only the https app origin. The local edge serves http, so it presents the site's own
+// https address to them (any other Origin is passed on unchanged and refused, as on the hosted site).
 const SITE = 'https://aura-up.pages.dev'
 const FRIEND = 'friend@example.com', OWNER = 'owner@example.com', STRANGER = 'stranger@example.com'
 const STUB_TEXT = 'Synthetic stand-in reply (not a real AI): keep sessions short and enjoyable this week.'
@@ -60,26 +63,28 @@ const siteHeaders = (() => {
   }
   return out
 })()
+let assetsServed = 0
 function asset(request) {
+  assetsServed++
   const path = decodeURIComponent(new URL(request.url).pathname)
   let file = normalize(join(DIST, path))
   if (!file.startsWith(DIST) || !existsSync(file) || statSync(file).isDirectory() || path === '/_headers') file = join(DIST, 'index.html')
   return new Response(readFileSync(file), { headers: { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', ...siteHeaders } })
 }
 
-// --- The gateway in workerd, with a declared simulation as its provider. ---
+// --- The gate and gateway in workerd, with a declared simulation as the AI provider. ---
 const { Miniflare, options } = await buildFunctions()
-const access = await testAccess()
+const google = await testGoogle()
 const provider = { calls: 0, lastBody: '' }
 const mf = new Miniflare({
   ...options,
   bindings: {
     AI_ENABLED: 'true', AI_PROVIDER: 'groq', AI_API_KEY: 'test-not-a-key', AI_MODEL: 'stand-in-model', AI_SIMULATED: 'true', AI_BASE_URL: 'http://127.0.0.1:54431/v1',
-    ACCESS_TEAM_DOMAIN: access.team, ACCESS_AUD: access.aud, BETA_EMAILS: FRIEND, OWNER_EMAILS: OWNER, APP_ORIGIN: SITE, AI_PER_DAY: '10',
+    GOOGLE_CLIENT_ID: google.clientId, BETA_EMAILS: FRIEND, OWNER_EMAILS: OWNER, APP_ORIGIN: SITE, AI_PER_DAY: '10',
   },
   serviceBindings: { ASSETS: asset },
   outboundService: async (req) => {
-    if (req.url === access.certs) return Response.json({ keys: [access.jwk] })
+    if (req.url === google.certs) return Response.json({ keys: [google.jwk] }, { headers: { 'cache-control': 'public, max-age=21600' } })
     if (req.url.endsWith('/chat/completions')) {
       provider.calls++
       provider.lastBody = await req.text()
@@ -89,45 +94,46 @@ const mf = new Miniflare({
     return new Response('blocked', { status: 599 })
   },
 })
-await migrate(mf)
+const db = await migrate(mf)
 
-// --- A local stand-in for Cloudflare Access: every request needs a session, or it is sent to the sign-in page. ---
-const sessions = new Map() // id -> email
-let next = 0
-const cookieOf = (req) => /(?:^|;\s*)CF_Authorization=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1]
-const page = (title, body) => `<!doctype html><meta name=viewport content="width=device-width"><title>${title}</title><body style="font-family:sans-serif;padding:24px"><h1>${title}</h1>${body}`
+// --- The local edge: every request goes to the Functions bundle, as on Pages with _routes.json "/*". ---
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, ORIGIN)
-  if (url.pathname === '/cdn-cgi/access/login') {
-    if (req.method === 'POST') {
-      let raw = ''
-      for await (const c of req) raw += c
-      const email = new URLSearchParams(raw).get('email')?.trim().toLowerCase() ?? ''
-      // The Access policy: invited emails only. Anyone else never reaches the app.
-      if (email !== FRIEND && email !== OWNER) return res.writeHead(403, { 'content-type': 'text/html' }).end(page('That email is not invited', ''))
-      const id = `s${++next}`
-      sessions.set(id, email)
-      return res.writeHead(302, { location: url.searchParams.get('redirect') || '/', 'set-cookie': `CF_Authorization=${id}; Path=/; HttpOnly; SameSite=Lax` }).end()
-    }
-    return res.writeHead(200, { 'content-type': 'text/html' }).end(page('Sign in (local stand-in for Cloudflare Access)',
-      `<form method=post><label>Email <input name=email type=email></label> <button>Send me a code</button></form>`))
-  }
-  if (url.pathname === '/cdn-cgi/access/logout') {
-    return res.writeHead(200, { 'content-type': 'text/html', 'set-cookie': 'CF_Authorization=; Path=/; Max-Age=0' }).end(page('You are signed out', ''))
-  }
-  const email = sessions.get(cookieOf(req))
-  if (!email) return res.writeHead(302, { location: `/cdn-cgi/access/login?redirect=${encodeURIComponent(url.pathname + url.search)}` }).end()
   let body
   if (!['GET', 'HEAD'].includes(req.method)) { const chunks = []; for await (const c of req) chunks.push(c); body = Buffer.concat(chunks) }
-  const headers = Object.fromEntries(Object.entries(req.headers).filter(([k]) => !['host', 'cookie', 'connection'].includes(k)))
-  headers['cf-access-jwt-assertion'] = await access.token({ email })
+  const headers = Object.fromEntries(Object.entries(req.headers).filter(([k]) => !['host', 'connection'].includes(k)))
   if (headers.origin === ORIGIN) headers.origin = SITE
-  const r = await mf.dispatchFetch(`${SITE}${url.pathname}${url.search}`, { method: req.method, headers, body })
+  const r = await mf.dispatchFetch(`${SITE}${url.pathname}${url.search}`, { method: req.method, headers, body, redirect: 'manual' })
   const out = {}
-  r.headers.forEach((v, k) => { out[k] = v })
+  r.headers.forEach((v, k) => { if (k !== 'set-cookie') out[k] = v })
+  const cookies = r.headers.getSetCookie()
+  if (cookies.length) out['set-cookie'] = cookies
   res.writeHead(r.status, out).end(Buffer.from(await r.arrayBuffer()))
 })
-await new Promise((r) => server.listen(PORT, '127.0.0.1', r))
+await new Promise((r) => server.listen(PORT, 'localhost', r))
+
+// --- A stand-in for Google's sign-in library: a labelled test button that returns an ID token signed by the test
+// key, for the nonce and client ID the page passed to initialize(), exactly where the real library would. ---
+const GIS_STANDIN = `window.google={accounts:{id:{
+  initialize:function(o){window.__gis=o},
+  renderButton:function(el){
+    el.innerHTML='<label>Google account (test stand-in) <input type="email" aria-label="Google account (test stand-in)"></label><button type="button">Sign in with Google (test stand-in)</button>';
+    el.querySelector('button').addEventListener('click',function(){
+      var email=el.querySelector('input').value;
+      fetch('https://accounts.google.com/gsi/test-token?email='+encodeURIComponent(email)+'&nonce='+encodeURIComponent(window.__gis.nonce)+'&aud='+encodeURIComponent(window.__gis.client_id))
+        .then(function(r){return r.text()}).then(function(t){window.__gis.callback({credential:t,select_by:'btn'})});
+    });
+  }}}};`
+async function standInGoogle(context) {
+  // Playwright tries the newest route first: anything else at Google is refused, registered before the stand-ins.
+  await context.route('https://accounts.google.com/**', (route) => route.abort())
+  await context.route('https://accounts.google.com/gsi/client', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: GIS_STANDIN }))
+  await context.route('https://accounts.google.com/gsi/test-token?*', async (route) => {
+    const u = new URL(route.request().url())
+    const token = await google.token({ email: u.searchParams.get('email'), nonce: u.searchParams.get('nonce'), aud: u.searchParams.get('aud') })
+    await route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: token })
+  })
+}
 
 // --- The walkthrough ---
 const results = []
@@ -136,17 +142,22 @@ const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePa
 const problems = []
 async function device() {
   const context = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block', reducedMotion: 'reduce' })
+  await standInGoogle(context)
   const p = await context.newPage()
   p.on('pageerror', (e) => problems.push(`page error: ${e.message}`))
+  if (process.env.DEBUG_E2E) p.on('console', (m) => console.log('console:', m.type(), m.text()))
   p.on('console', (m) => { if (m.type() === 'error' && /Content Security Policy|Refused to/i.test(m.text())) problems.push(`CSP: ${m.text()}`) })
   return { context, page: p }
 }
 const shot = (p, name) => p.screenshot({ path: `${OUT}/${name}.png`, fullPage: true })
 const noSideways = (p) => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
-async function signIn(p, email) {
-  await p.getByLabel('Email').fill(email)
-  await p.getByRole('button', { name: 'Send me a code' }).click()
+async function signIn(p, email, { expectApp = true } = {}) {
+  await p.getByLabel('Google account (test stand-in)').fill(email)
+  await p.getByRole('button', { name: 'Sign in with Google (test stand-in)' }).click()
+  // Back in the app: onboarding for a new account, otherwise the page that was open (with its navigation).
+  if (expectApp) await p.getByRole('button', { name: 'Get started' }).or(p.getByRole('link', { name: 'Home' }).first()).first().waitFor({ timeout: 15_000 })
 }
+const signInPage = (p) => p.locator('[data-aura-signin="google"]')
 async function onboard(p) {
   await p.getByRole('button', { name: 'Get started' }).click()
   await p.locator('input[type=text], input:not([type])').first().fill('Test Friend')
@@ -174,20 +185,31 @@ async function ask(p, question) {
 
 let exitCode = 1
 try {
-  // 1. Without a session, the app and its API send the visitor to sign in.
-  const anon = await fetch(`${ORIGIN}/`, { redirect: 'manual' })
-  const anonApi = await fetch(`${ORIGIN}/api/me`, { redirect: 'manual' })
-  check('a visitor without a session is sent to sign in, for the app and for /api', anon.status === 302 && anonApi.status === 302 && (anonApi.headers.get('location') ?? '').startsWith('/cdn-cgi/access/login'))
+  // 1. Without a session: the sign-in page, never the app; built files and the API refuse.
+  const anon = await fetch(`${ORIGIN}/`, { headers: { accept: 'text/html' } })
+  const anonHtml = await anon.text()
+  const script = /src="(\/assets\/[^"]+\.js)"/.exec(readFileSync(join(DIST, 'index.html'), 'utf8'))?.[1]
+  const anonAsset = await fetch(`${ORIGIN}${script}`)
+  const anonApi = await fetch(`${ORIGIN}/api/me`)
+  check('a visitor without a session gets the sign-in page; a built file and /api get 401; the app never loads',
+    anon.status === 401 && anonHtml.includes('data-aura-signin="google"') && anonAsset.status === 401 && anonApi.status === 401 && assetsServed === 0)
 
   // 2. The invited friend signs in and onboards with synthetic data.
   const a = await device()
   await a.page.goto(ORIGIN)
+  await signInPage(a.page).waitFor()
+  await shot(a.page, '0-sign-in')
   await signIn(a.page, FRIEND)
+  const cookies = await a.context.cookies()
+  const session = cookies.find((c) => c.name === '__Host-aura_session')
+  check('signing in with Google sets an HttpOnly, Secure, SameSite=Lax session cookie the page can\'t read', !!session && session.httpOnly && session.secure && session.sameSite === 'Lax' &&
+    !(await a.page.evaluate(() => document.cookie)).includes('aura_session'))
   await onboard(a.page)
   check('an invited friend signs in and finishes onboarding (synthetic profile)', true)
   await a.page.goto(`${ORIGIN}/profile`)
   await a.page.getByText('Friends-only beta.').waitFor()
   const card = await account(a.page).innerText()
+  check('Profile says how they signed in', card.includes('You signed in with this Google account'))
   check('Profile shows the signed-in email, the friends-only notice and where data lives', card.includes(FRIEND) && /stay in this browser, on this device/.test(card))
   check('Profile shows today\'s AI usage', /AI Coach: 0 of 10 questions used today/.test(card), card.match(/AI Coach:[^\n]*/)?.[0])
   check('a friend sees no owner controls', !card.includes('Owner controls'))
@@ -222,6 +244,7 @@ try {
   const o = await device()
   await o.page.goto(`${ORIGIN}/profile`)
   await signIn(o.page, OWNER)
+  await o.page.goto(ORIGIN)
   await onboard(o.page)
   await o.page.goto(`${ORIGIN}/profile`)
   await o.page.getByText('Owner controls').waitFor()
@@ -249,11 +272,11 @@ try {
   await mode.getByText(/An AI is available if you allow it/).waitFor()
   check('and switches AI sharing off on this device', true)
 
-  // 6. Expired session, a token for an email that isn't invited, sign out.
-  sessions.clear()
-  await a.page.goto(`${ORIGIN}/coach`).catch(() => {})
-  // A full reload is sent to the sign-in page, like Access; the app's own requests see the same redirect.
-  check('an expired session sends a reload to sign in', a.page.url().includes('/cdn-cgi/access/login'))
+  // 6. Ended sessions, an uninvited Google account, signing out everywhere and on this device, the next account.
+  await db.prepare('delete from auth_sessions').run()
+  await a.page.goto(`${ORIGIN}/coach`)
+  await signInPage(a.page).waitFor()
+  check('after a session ends, a reload shows the sign-in page, not the app', true)
   const e = await device()
   await e.page.goto(ORIGIN)
   await signIn(e.page, FRIEND)
@@ -263,30 +286,50 @@ try {
   await e.page.getByRole('link', { name: 'Coach' }).first().click()
   await e.page.getByTestId('coach-mode').waitFor()
   await e.page.getByRole('link', { name: 'Home' }).first().click()
-  sessions.clear()
-  // In-app navigation (no reload): the Coach checks the gateway, gets Access's redirect and says so.
+  await db.prepare('delete from auth_sessions').run()
+  // In-app navigation (no reload): the Coach checks the gateway, gets 401 and says so.
   await e.page.getByRole('link', { name: 'Coach' }).first().click()
-  await e.page.getByTestId('coach-mode').getByText(/sign-in has expired/).waitFor({ timeout: 15_000 })
-  check('after the session expires, the Coach says so and offers "Sign in again"', await e.page.getByRole('button', { name: 'Sign in again' }).isVisible())
-  // A screen not loaded yet: Access answers its script file with the sign-in redirect too.
+  await e.page.getByTestId('coach-mode').getByText(/you’re signed out/).waitFor({ timeout: 15_000 })
+  check('after the session ends, the Coach says so and offers "Sign in again"', await e.page.getByRole('button', { name: 'Sign in again' }).isVisible())
+  // A screen not loaded yet: its script file is refused too.
   await e.page.getByRole('link', { name: 'Nutrition' }).first().click()
   await e.page.getByRole('heading', { name: 'Sign in again' }).waitFor({ timeout: 15_000 })
-  check('a screen that can\'t load after expiry asks to sign in again, not "Aura-Up was updated"', !(await e.page.getByText('Aura-Up was updated').count()))
-  await shot(e.page, '5-expired')
-  const id = `s${++next}`
-  sessions.set(id, STRANGER) // as if Access were misconfigured and let an uninvited email through
+  check('a screen that can\'t load after the session ended asks to sign in again, not "Aura-Up was updated"', !(await e.page.getByText('Aura-Up was updated').count()))
+  await shot(e.page, '5-signed-out')
+  await e.page.getByRole('button', { name: 'Sign in again' }).click()
+  await signInPage(e.page).waitFor()
+
+  // A Google account that isn't invited: refused on the sign-in page, no session.
   const s = await device()
-  await s.context.addCookies([{ name: 'CF_Authorization', value: id, url: ORIGIN }])
   await s.page.goto(ORIGIN)
-  await onboard(s.page)
-  await s.page.goto(`${ORIGIN}/profile`)
-  await s.page.getByText(/isn’t on the invite list/).waitFor()
-  const strangerAsk = await s.page.evaluate(async () => (await fetch('/api/coach', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ version: 1, question: 'hi', history: [], context: {} }) })).status)
-  check('if Access ever let an uninvited email through, the gateway still refuses it and the app says why', strangerAsk === 401)
+  await signIn(s.page, STRANGER, { expectApp: false })
+  await s.page.getByText(/isn’t invited to the Aura-Up beta/).waitFor()
+  check('a Google account that isn\'t invited is refused on the sign-in page and gets no session', !(await s.context.cookies()).some((c) => c.name === '__Host-aura_session'))
   await shot(s.page, '6-not-invited')
-  await s.page.getByRole('link', { name: 'Sign out' }).click()
-  await s.page.getByText('You are signed out').waitFor()
-  check('Sign out ends the Access session', true)
+
+  // Sign out everywhere: one device ends the friend's other device too.
+  await signIn(e.page, FRIEND)
+  await a.page.goto(ORIGIN)
+  await signIn(a.page, FRIEND)
+  await e.page.goto(`${ORIGIN}/profile`)
+  await e.page.getByRole('button', { name: 'Sign out everywhere' }).click()
+  await signInPage(e.page).waitFor()
+  await a.page.goto(`${ORIGIN}/profile`)
+  await signInPage(a.page).waitFor()
+  check('"Sign out everywhere" ends the friend\'s other device too', true)
+
+  // Sign out on this device, then the owner signs in on the same browser: the friend's data never shows.
+  await signIn(a.page, FRIEND)
+  await a.page.goto(`${ORIGIN}/profile`)
+  await a.page.getByText('Friends-only beta.').waitFor()
+  await a.page.getByRole('button', { name: 'Sign out', exact: true }).click()
+  await signInPage(a.page).waitFor()
+  const afterOut = await a.page.evaluate(async () => (await fetch('/api/me')).status)
+  check('"Sign out" returns to the sign-in page and the session is gone', afterOut === 401)
+  await signIn(a.page, OWNER)
+  await a.page.getByRole('button', { name: 'Get started' }).waitFor()
+  const leaked = await a.page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('fitnessapp:v1')).map((k) => [k, (localStorage.getItem(k) ?? '').includes('Test Friend')]))
+  check('the next account on the same browser starts empty and never sees the previous account\'s data', !(await a.page.getByText('Test Friend').count()) && leaked.some(([k, has]) => has && k.includes(':user:cf-')), JSON.stringify(leaked.map(([k, has]) => `${k.replace(/[0-9a-f]{64}/, '…')}=${has}`)))
 
   check('no page error and no Content-Security-Policy violation', problems.length === 0, problems.slice(0, 3).join(' | '))
   exitCode = results.every((r) => r.ok) ? 0 : 1

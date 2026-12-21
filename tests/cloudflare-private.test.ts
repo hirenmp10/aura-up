@@ -4,18 +4,19 @@
  * (github.com/cloudflare/api-schemas). No request leaves the machine.
  */
 import { describe, expect, it } from 'vitest'
-import { appBody, checkPrivate, checkProtected, coversHost, DEFAULT_MODEL, emailsFrom, liveEvidence, rollbackPrivate, secrets, setupPrivate, wranglerToml } from '../scripts/hosted/cloudflare-private.mjs'
+import { checkPrivate, checkProtected, DEFAULT_MODEL, emailsFrom, liveEvidence, rollbackPrivate, ROUTES, secrets, setupPrivate, wranglerToml } from '../scripts/hosted/cloudflare-private.mjs'
 import { DEFAULT_MODEL as GATEWAY_MODEL } from '../cloudflare/coach/workers-ai.ts'
 
 const ACCOUNT = 'a'.repeat(32)
 const TOKEN = 'test-token-not-real'
 const APP_URL = 'https://aura-up.pages.dev'
-const AUD = 'f'.repeat(64)
+const CLIENT = '123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com'
 const D1_ID = '11111111-2222-4333-8444-555555555555'
 
 type Req = { method: string; path: string; body?: Record<string, unknown> }
 const ok = (result: unknown) => ({ status: 200, body: { success: true, errors: [], result } })
 const denied = { status: 403, body: { success: false, errors: [{ code: 10000, message: 'Authentication error' }] } }
+const notEnabled = { status: 403, body: { success: false, errors: [{ code: 9999, message: 'access.api.error.not_enabled' }] } }
 
 function fakeApi(routes: Record<string, (r: Req) => { status: number; body: unknown }>) {
   const seen: Req[] = []
@@ -32,42 +33,62 @@ function fakeApi(routes: Record<string, (r: Req) => { status: number; body: unkn
   return { fetch, seen }
 }
 
-const base = { token: TOKEN, accountId: ACCOUNT, appUrl: APP_URL, beta: 'Friend@Example.com, other@example.com', owners: 'me@example.com' }
+const base = { token: TOKEN, accountId: ACCOUNT, appUrl: APP_URL, project: 'aura-up', clientId: CLIENT, beta: 'Friend@Example.com, other@example.com', owners: 'me@example.com' }
+const project = (failOpen: boolean | undefined) => ({ name: 'aura-up', subdomain: 'aura-up.pages.dev', deployment_configs: { production: { fail_open: failOpen }, preview: { fail_open: failOpen } } })
 const ready = {
-  'GET /access/organizations': () => ok({ auth_domain: 'aura-team.cloudflareaccess.com' }),
-  'GET /access/identity_providers': () => ok([{ id: 'otp-1', type: 'onetimepin' }]),
-  'GET /access/apps': () => ok([]),
   'GET /d1/database': () => ok([]),
+  'GET /pages/projects/aura-up': () => ok(project(true)),
+  'GET /access/apps': () => notEnabled,
 }
 
 describe('friends-only deploy: reading what exists', () => {
+  it('stops before writes if Pages assigns an unexpected Google origin', async () => {
+    const api = fakeApi({ ...ready, 'GET /pages/projects/aura-up': () => ok({ ...project(false), subdomain: 'aura-up-123.pages.dev' }) })
+    const r = await setupPrivate({ ...base, appUrl: 'https://aura-up-123.pages.dev', expectedOrigin: APP_URL, apply: true, fetch: api.fetch })
+    expect(r.ok).toBe(false)
+    expect(r.lines.join(' ')).toContain('Google JavaScript origin')
+    expect(api.seen.every(q => q.method === 'GET')).toBe(true)
+  })
+
+  it('rejects mismatched project metadata before creating D1', async () => {
+    const api = fakeApi(ready)
+    const r = await setupPrivate({ ...base, appUrl: 'https://another.pages.dev', apply: true, fetch: api.fetch })
+    expect(r.ok).toBe(false)
+    expect(api.seen.every(q => q.method === 'GET')).toBe(true)
+  })
+
   it('normalises the invite list', () => {
     expect(emailsFrom(' A@x.co;b@y.org ', 'a@x.co', 'not-an-email')).toEqual(['a@x.co', 'b@y.org'])
   })
 
-  it('stops with a plain instruction when Zero Trust isn\'t set up or the token lacks a permission', async () => {
-    let api = fakeApi({ ...ready, 'GET /access/organizations': () => ({ status: 404, body: { success: false, errors: [{ code: 12130, message: 'access.api.error.not_found' }] } }) })
-    let r = await checkPrivate({ ...base, fetch: api.fetch })
+  it('needs no Cloudflare Access or Zero Trust at all', async () => {
+    const api = fakeApi(ready)
+    const r = await checkPrivate({ ...base, fetch: api.fetch })
+    expect(r.ok).toBe(true)
+    expect(r.lines.join('\n')).not.toMatch(/Zero Trust|one-time|Access application/)
+    // The only Access request is a read that notices leftover token permissions; it never decides anything.
+    expect(api.seen.filter((q) => q.path.startsWith('/access')).map((q) => q.method)).toEqual(['GET'])
+  })
+
+  it('points out Access permissions left on the token, so they can be removed', async () => {
+    const r = await checkPrivate({ ...base, fetch: fakeApi({ ...ready, 'GET /access/apps': () => ok([]) }).fetch })
+    expect(r.ok).toBe(true)
+    expect(r.lines.join('\n')).toMatch(/::warning::.*still has Cloudflare Access permissions.*Access: Apps and Policies · Edit/)
+    for (const answer of [denied, notEnabled]) {
+      const quiet = await checkPrivate({ ...base, fetch: fakeApi({ ...ready, 'GET /access/apps': () => answer }).fetch })
+      expect(quiet.lines.join('\n')).not.toContain('Access permissions')
+    }
+  })
+
+  it('names the permission to add when the token lacks one, with Cloudflare\'s own reason', async () => {
+    let r = await checkPrivate({ ...base, fetch: fakeApi({ ...ready, 'GET /d1/database': () => denied }).fetch })
     expect(r.ok).toBe(false)
-    expect(r.lines.join('\n')).toMatch(/Zero Trust isn't set up.*Free plan.*payment details/)
-
-    // What Cloudflare really answers before onboarding (seen on the user's account): 403 with code 9999.
-    api = fakeApi({ ...ready, 'GET /access/organizations': () => ({ status: 403, body: { success: false, errors: [{ code: 9999, message: 'access.api.error.not_enabled: Access is not enabled' }] } }) })
-    r = await checkPrivate({ ...base, fetch: api.fetch })
-    expect(r.ok).toBe(false)
-    expect(r.lines.join('\n')).toMatch(/Zero Trust isn't set up.*Free plan/)
-    expect(r.lines.join('\n')).not.toContain('token can\'t read Cloudflare Access')
-
-    api = fakeApi({ ...ready, 'GET /access/organizations': () => denied })
-    r = await checkPrivate({ ...base, fetch: api.fetch })
-    expect(r.lines.join('\n')).toContain('Access: Organizations, Identity Providers, and Groups · Edit')
-
-    api = fakeApi({ ...ready, 'GET /d1/database': () => denied })
-    r = await checkPrivate({ ...base, fetch: api.fetch })
     expect(r.lines.join('\n')).toContain('"D1 · Edit"')
-    // Cloudflare's own reason is shown, so a missing permission can be told apart from other refusals.
     expect(r.lines.join('\n')).toContain('(Cloudflare said: HTTP 403, code 10000 "Authentication error")')
     expect(r.lines.join('\n')).not.toContain(TOKEN)
+    r = await checkPrivate({ ...base, fetch: fakeApi({ ...ready, 'GET /pages/projects/aura-up': () => denied }).fetch })
+    expect(r.ok).toBe(false)
+    expect(r.lines.join('\n')).toContain('"Cloudflare Pages · Edit"')
   })
 
   it('reports AI Gateway read access for the evidence check, without blocking a deploy', async () => {
@@ -86,14 +107,15 @@ describe('friends-only deploy: reading what exists', () => {
     expect(r.lines.join('\n')).toContain('creates gateway "default" on the first AI request')
   })
 
-  it('needs the invite list and a pages.dev address, and never prints an email', async () => {
+  it('needs the invite list, a Google Web client ID and a pages.dev address, and never prints an email', async () => {
     const api = fakeApi(ready)
-    const empty = await checkPrivate({ ...base, beta: '', owners: '', fetch: api.fetch })
+    const empty = await checkPrivate({ ...base, beta: '', owners: '', clientId: '', fetch: api.fetch })
     expect(empty.ok).toBe(false)
     expect(empty.lines.join()).toContain('BETA_EMAILS is empty')
+    expect(empty.lines.join()).toMatch(/GOOGLE_CLIENT_ID is missing.*Authorized JavaScript origin: https:\/\/aura-up\.pages\.dev/)
     // The account is still checked, so one dry run lists everything that is missing.
-    expect(empty.lines.join('\n')).toContain('Zero Trust team: https://aura-team.cloudflareaccess.com')
     expect(empty.lines.join('\n')).toContain('will create the D1 database')
+    expect((await checkPrivate({ ...base, clientId: 'my-client', fetch: api.fetch })).lines.join()).toContain('doesn\'t look like a Google Web client ID')
     expect((await checkPrivate({ ...base, appUrl: 'https://example.com', fetch: api.fetch })).ok).toBe(false)
     const r = await checkPrivate({ ...base, fetch: api.fetch })
     expect(r.ok).toBe(true)
@@ -101,94 +123,108 @@ describe('friends-only deploy: reading what exists', () => {
     expect(r.lines.join('\n')).toContain('3 invited email(s), 1 owner(s)')
   })
 
-  it('lists what a setup run would create, and changes nothing', async () => {
+  it('lists what a setup run would create or change, and changes nothing', async () => {
     const api = fakeApi(ready)
     const r = await setupPrivate({ ...base, apply: false, fetch: api.fetch })
     expect(r.ok).toBe(true)
-    expect(r.lines.join('\n')).toMatch(/will create the Access application for aura-up\.pages\.dev and its previews/)
     expect(r.lines.join('\n')).toMatch(/will create the D1 database aura-up-coach/)
+    expect(r.lines.join('\n')).toMatch(/will set production and preview to fail closed/)
     expect(api.seen.every((q) => q.method === 'GET')).toBe(true)
   })
 })
 
 describe('friends-only deploy: setting up', () => {
-  it('switches on email codes, protects the site and its previews for the invited emails only, and creates D1', async () => {
-    const created: Req[] = []
+  it('creates D1 and makes production and previews fail closed', async () => {
+    const changed: Req[] = []
     const api = fakeApi({
       ...ready,
-      'GET /access/identity_providers': () => ok([]),
-      'POST /access/identity_providers': (r) => { created.push(r); return ok({ id: 'otp-new', type: 'onetimepin' }) },
-      'POST /access/apps': (r) => { created.push(r); return ok({ id: 'app-1', aud: AUD, ...r.body }) },
-      'POST /d1/database': (r) => { created.push(r); return ok({ uuid: D1_ID, name: 'aura-up-coach' }) },
+      'POST /d1/database': (r) => { changed.push(r); return ok({ uuid: D1_ID, name: 'aura-up-coach' }) },
+      'PATCH /pages/projects/aura-up': (r) => { changed.push(r); return ok(project(false)) },
     })
     const r = await setupPrivate({ ...base, apply: true, fetch: api.fetch })
     expect(r.ok).toBe(true)
-    expect(r.outputs).toEqual({ team_domain: 'https://aura-team.cloudflareaccess.com', aud: AUD, d1_id: D1_ID })
-    expect(created[0].body).toEqual({ name: 'Email code', type: 'onetimepin', config: {} })
-    const app = created[1].body!
-    expect(app).toMatchObject({
-      type: 'self_hosted', domain: 'aura-up.pages.dev', allowed_idps: ['otp-new'], auto_redirect_to_identity: true,
-      destinations: [{ type: 'public', uri: 'aura-up.pages.dev' }, { type: 'public', uri: '*.aura-up.pages.dev' }],
-    })
-    expect(app.policies).toEqual([{ name: 'Invited friends', decision: 'allow', precedence: 1, include: [
-      { email: { email: 'friend@example.com' } }, { email: { email: 'me@example.com' } }, { email: { email: 'other@example.com' } },
-    ] }])
-    expect(created[2].body).toEqual({ name: 'aura-up-coach' })
+    expect(r.outputs).toEqual({ d1_id: D1_ID })
+    expect(changed[0].body).toEqual({ name: 'aura-up-coach' })
+    expect(changed[1]).toMatchObject({ method: 'PATCH', body: { deployment_configs: { production: { fail_open: false }, preview: { fail_open: false } } } })
+    expect(api.seen.some((q) => q.path.startsWith('/access') && q.method !== 'GET')).toBe(false)
   })
 
-  it('updates its own application in place when the invite list changes, keeping the policy id', async () => {
-    const existing = { id: 'app-1', name: 'Aura-Up (friends only)', type: 'self_hosted', aud: AUD, domain: 'aura-up.pages.dev',
-      destinations: [{ type: 'public', uri: 'aura-up.pages.dev' }, { type: 'public', uri: '*.aura-up.pages.dev' }],
-      policies: [{ id: 'pol-1', decision: 'allow', include: [{ email: { email: 'friend@example.com' } }] }] }
-    let put: Req | undefined
-    const api = fakeApi({ ...ready, 'GET /access/apps': () => ok([existing]), 'GET /d1/database': () => ok([{ uuid: D1_ID, name: 'aura-up-coach' }]),
-      'PUT /access/apps/app-1': (r) => { put = r; return ok({ ...existing, ...r.body }) } })
-    const dry = await checkPrivate({ ...base, fetch: api.fetch })
-    expect(dry.lines.join('\n')).toContain('will update its invite list')
-    expect(dry.lines.join('\n')).not.toContain('will make it protect')
+  it('stops if Cloudflare did not really switch fail-open off', async () => {
+    const api = fakeApi({ ...ready, 'GET /d1/database': () => ok([{ uuid: D1_ID, name: 'aura-up-coach' }]), 'PATCH /pages/projects/aura-up': () => ok(project(true)) })
+    const r = await setupPrivate({ ...base, apply: true, fetch: api.fetch })
+    expect(r.ok).toBe(false)
+    expect(r.lines.at(-1)).toContain('Couldn\'t set the Pages project to fail closed')
+  })
+
+  it('changes nothing that is already right', async () => {
+    const api = fakeApi({ ...ready, 'GET /d1/database': () => ok([{ uuid: D1_ID, name: 'aura-up-coach' }]), 'GET /pages/projects/aura-up': () => ok(project(false)) })
     const r = await setupPrivate({ ...base, apply: true, fetch: api.fetch })
     expect(r.ok).toBe(true)
-    expect((put!.body!.policies as { id: string }[])[0].id).toBe('pol-1')
-    expect(api.seen.filter((q) => q.method === 'POST')).toEqual([])
-  })
-
-  it('knows when an application covers a host and its previews', () => {
-    expect(coversHost({ destinations: [{ type: 'public', uri: 'aura-up.pages.dev/*' }] }, 'aura-up.pages.dev')).toEqual({ root: true, previews: false })
-    expect(coversHost({ domain: 'aura-up.pages.dev', self_hosted_domains: ['*.aura-up.pages.dev'] }, 'aura-up.pages.dev')).toEqual({ root: true, previews: true })
-    expect(appBody({ host: 'h.pages.dev', otpId: 'o', emails: [] }).session_duration).toBe('168h')
+    expect(r.lines.join('\n')).toContain('ok  production and previews fail closed')
+    expect(api.seen.every((q) => q.method === 'GET')).toBe(true)
   })
 })
 
 describe('friends-only deploy: configuration and secrets', () => {
   it('writes bindings and non-secret settings only; the invite list goes to secrets', () => {
-    const toml = wranglerToml({ project: 'aura-up', appUrl: APP_URL, teamDomain: 'https://aura-team.cloudflareaccess.com', aud: AUD, d1Id: D1_ID, env: { AI_PER_DAY: '8', AI_PER_DAY_TOTAL: 'lots', BETA_EMAILS: 'friend@example.com', AI_API_KEY: 'k' } })
+    const toml = wranglerToml({ project: 'aura-up', appUrl: APP_URL, clientId: CLIENT, d1Id: D1_ID, env: { AI_PER_DAY: '8', AI_PER_DAY_TOTAL: 'lots', SESSION_DAYS: '14', BETA_EMAILS: 'friend@example.com', AI_API_KEY: 'k' } })
     expect(toml).toContain('[ai]\nbinding = "AI"')
     expect(toml).toContain(`database_id = "${D1_ID}"`)
     expect(toml).toContain('APP_ORIGIN = "https://aura-up.pages.dev"')
+    expect(toml).toContain(`GOOGLE_CLIENT_ID = "${CLIENT}"`)
+    expect(toml).toContain('SESSION_DAYS = "14"')
     expect(toml).toContain('AI_PROVIDER = "workers-ai"')
     expect(toml).toContain('AI_GATEWAY_ID = "default"')
     expect(toml).toContain('AI_PER_DAY = "8"')
     expect(toml).not.toContain('AI_PER_DAY_TOTAL')
-    expect(toml).not.toMatch(/@|AI_API_KEY|BETA_EMAILS/)
-    expect(() => wranglerToml({ project: 'aura-up', appUrl: APP_URL, teamDomain: 'https://aura-team.cloudflareaccess.com', aud: '', d1Id: D1_ID })).toThrow(/audience/)
+    expect(toml).not.toMatch(/@|AI_API_KEY|BETA_EMAILS|ACCESS_/)
+    expect(() => wranglerToml({ project: 'aura-up', appUrl: APP_URL, clientId: '', d1Id: D1_ID })).toThrow(/Google client ID/)
     expect(secrets({ BETA_EMAILS: 'Friend@example.com', OWNER_EMAILS: 'me@example.com' })).toEqual({ BETA_EMAILS: 'friend@example.com,me@example.com', OWNER_EMAILS: 'me@example.com' })
+  })
+
+  it('routes every request through the functions, so the gate sees every file', () => {
+    expect(ROUTES).toEqual({ version: 1, include: ['/*'], exclude: [] })
   })
 })
 
 describe('friends-only deploy: the protection gate', () => {
-  const team = 'https://aura-team.cloudflareaccess.com'
-  const respond = (map: Record<string, Response>) => (async (url: string) => map[url] ?? new Response('page', { status: 200 })) as typeof fetch
-  const to = (location: string) => new Response(null, { status: 302, headers: { location } })
+  const closed = { 'cache-control': 'no-store' }
+  const signIn = () => new Response('<div id="gsi" data-aura-signin="google"></div>', { status: 401, headers: closed })
+  const priv = () => new Response('<p>This address is private.</p>', { status: 401, headers: closed })
+  const bare = () => new Response('Sign in required', { status: 401, headers: closed })
+  const apiOut = () => new Response('{"error":"signed_out"}', { status: 401, headers: { ...closed, 'content-type': 'application/json' } })
+  const respond = (map: Record<string, () => Response>) => (async (url: string) => (map[url] ?? (() => new Response('<html>app</html>', { status: 200 })))()) as typeof fetch
+  const urls = ['https://aura-up.pages.dev/', 'https://aura-up.pages.dev/assets/index-abc.js', 'https://aura-up.pages.dev/api/me', 'https://1a2b3c4d.aura-up.pages.dev/']
+  const good = { [urls[0]]: signIn, [urls[1]]: bare, [urls[2]]: apiOut, [urls[3]]: priv }
 
-  it('passes only when every address sends visitors to this team\'s login', async () => {
-    const urls = ['https://aura-up.pages.dev/', 'https://check.aura-up.pages.dev/', 'https://aura-up.pages.dev/api/me']
-    const all = Object.fromEntries(urls.map((u) => [u, to(`${team}/cdn-cgi/access/login/aura-up.pages.dev?redirect_url=%2F`)]))
-    expect((await checkProtected({ urls, teamDomain: team, fetch: respond(all) })).ok).toBe(true)
-    const r = await checkProtected({ urls, teamDomain: team, fetch: respond({ ...all, [urls[1]]: new Response('<html>app</html>', { status: 200 }) }) })
+  it('passes only when every address asks to sign in and shows nothing else', async () => {
+    const r = await checkProtected({ urls, fetch: respond(good) })
+    expect(r.ok).toBe(true)
+    expect(r.lines).toEqual([
+      'ok  https://aura-up.pages.dev/ shows the Google sign-in page',
+      'ok  https://aura-up.pages.dev/assets/index-abc.js refuses without a session',
+      'ok  https://aura-up.pages.dev/api/me refuses without a session',
+      'ok  https://1a2b3c4d.aura-up.pages.dev/ is locked (only the app\'s own address can sign in)',
+    ])
+  })
+
+  it.each([
+    ['the app itself', () => new Response('<html>app</html>', { status: 200 })],
+    ['a redirect', () => new Response(null, { status: 302, headers: { location: 'https://elsewhere.example/' } })],
+    ['a "not set up" page', () => new Response('This site isn’t set up yet.', { status: 503, headers: closed })],
+    ['a sign-in page a shared cache may keep', () => new Response('<div data-aura-signin="google"></div>', { status: 401 })],
+    ['an unrelated 401', () => new Response('nope', { status: 401, headers: closed })],
+  ])('fails on %s', async (_name, answer) => {
+    for (const u of urls) {
+      const r = await checkProtected({ urls, fetch: respond({ ...good, [u]: answer }) })
+      expect(r.ok, u).toBe(false)
+      expect(r.lines.join('\n')).toContain(`::error::${u} is NOT protected`)
+    }
+  })
+
+  it('fails when an address cannot be reached', async () => {
+    const r = await checkProtected({ urls: [urls[0]], fetch: (async () => { throw new Error('offline') }) as typeof fetch })
     expect(r.ok).toBe(false)
-    expect(r.lines.join('\n')).toContain('https://check.aura-up.pages.dev/ is NOT protected: answered 200')
-    const elsewhere = await checkProtected({ urls: [urls[0]], teamDomain: team, fetch: respond({ [urls[0]]: to('https://evil.example/login') }) })
-    expect(elsewhere.ok).toBe(false)
   })
 })
 

@@ -11,9 +11,11 @@
 # holds [dry-run guest] (or [dry-run backend|frontend|everything]) is a dry run of that target; with neither
 # marker a push is a dry run of everything. [deploy guest] publishes
 # the app with no backend at all: no accounts, no AI, every device keeps its own data (only the
-# Cloudflare settings are needed). [deploy private] publishes the friends-only site: Cloudflare Access (email
-# one-time codes, invited emails only) in front of the app, its previews and its API, the D1 database and the
-# Workers AI coach; nothing is uploaded until the site and its API are shown to ask for the Access login.
+# Cloudflare settings are needed). [deploy private] publishes the friends-only site: Sign in with Google (invited,
+# verified Google accounts only) built into the site's own functions in front of the app, its previews and its API,
+# the D1 database and the Workers AI coach. The exact bundle is first shown to ask for sign-in in Cloudflare's
+# runtime locally; after publishing, the live site, a built file, the API and the deployment's own address are
+# checked again, and anything that doesn't ask for sign-in is rolled back (or replaced by a closed page).
 # [rollback private] puts the previous production deployment back. [evidence private] (optionally with the
 # "ref …" an answer shows, e.g. [evidence private 9f3a01bc]) reads Cloudflare's own AI Gateway log, changes
 # nothing, and is the only thing that can say LIVE_VERIFIED for the friends-only site. Set required reviewers on the
@@ -143,6 +145,8 @@ jobs:
       HAS_CLOUDFLARE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
       HAS_BETA_EMAILS: ${{ secrets.BETA_EMAILS != '' }}
       HAS_OWNER_EMAILS: ${{ secrets.OWNER_EMAILS != '' }}
+      # The Google Web client ID is public (it is in every sign-in page), so it is a variable, not a secret.
+      GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
       # Only whether they exist as plain variables (a common mix-up): their values are never read here.
       BETA_EMAILS_IS_VARIABLE: ${{ vars.BETA_EMAILS != '' }}
       OWNER_EMAILS_IS_VARIABLE: ${{ vars.OWNER_EMAILS != '' }}
@@ -173,6 +177,9 @@ jobs:
             done
             if [ "$HAS_OWNER_EMAILS" = true ]; then echo "ok  secrets.OWNER_EMAILS"
             else echo "::warning::No secrets.OWNER_EMAILS: nobody will see the 'AI Coach for everyone' switch (the AI_ENABLED variable still works)"; fi
+            if [ -n "$GOOGLE_CLIENT_ID" ]; then echo "ok  vars.GOOGLE_CLIENT_ID"
+            elif [ "$DRY_RUN" = true ]; then echo "::warning::Missing vars.GOOGLE_CLIENT_ID (the Google Web OAuth client ID); a real deploy stops here"
+            else echo "::error::Missing vars.GOOGLE_CLIENT_ID (the Google Web OAuth client ID)"; fail=1; fi
           fi
           [ "$TARGET" = guest ] || [ "$TARGET" = private ] || need vars.SUPABASE_PROJECT_REF "$SUPABASE_PROJECT_REF"
           need "APP_URL (variable, or https://<Pages project>.pages.dev)" "$APP_URL"
@@ -228,7 +235,7 @@ jobs:
             # No backend settings at all: the app runs as a guest, keeps data on the device and never signs in.
             VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npm run build
           elif [ "$TARGET" = private ]; then
-            # Friends-only: no Supabase; the Coach talks to the same-origin /api behind Cloudflare Access.
+            # Friends-only: no Supabase; the Coach talks to the same-origin /api behind Sign in with Google.
             VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= VITE_AI_GATEWAY=cloudflare npm run build
           else
             npm run build
@@ -415,7 +422,7 @@ jobs:
           fi
 
   private:
-    name: Friends-only site · Access, D1, AI coach${{ needs.plan.outputs.dry_run == 'true' && ' (dry run)' || '' }}
+    name: Friends-only site · Google sign-in, D1, AI coach${{ needs.plan.outputs.dry_run == 'true' && ' (dry run)' || '' }}
     needs: [plan, preflight]
     if: needs.plan.outputs.target == 'private' && needs.plan.outputs.action == 'deploy'
     runs-on: ubuntu-24.04
@@ -443,7 +450,7 @@ jobs:
           if [ "$EXISTS" = true ]; then
             echo "Pages project $CLOUDFLARE_PROJECT_NAME exists."
           elif [ "$DRY_RUN" = false ]; then
-            # An empty project serves nothing; Access is set up and checked below before anything is uploaded.
+            # An empty project serves nothing; it is set to fail closed below before anything is uploaded.
             npx --yes "$WRANGLER" pages project create "$CLOUDFLARE_PROJECT_NAME" --production-branch=main
           else
             echo "Dry run: would create Pages project $CLOUDFLARE_PROJECT_NAME."
@@ -455,7 +462,7 @@ jobs:
         run: |
           url="$FOUND"
           if [ -z "$url" ] && [ "$DRY_RUN" = false ]; then
-            # Cloudflare adds a suffix when <name>.pages.dev was taken, and Access must protect the real address.
+            # Cloudflare adds a suffix when <name>.pages.dev was taken; sign-in works only on the real address.
             GITHUB_OUTPUT="$RUNNER_TEMP/check.out" node scripts/hosted/cloudflare-check.mjs > /dev/null
             url="$(sed -n 's/^app_url=//p' "$RUNNER_TEMP/check.out")"
           fi
@@ -464,10 +471,12 @@ jobs:
           echo "app_url=$url" >> "$GITHUB_OUTPUT"
           echo "host=${url#https://}" >> "$GITHUB_OUTPUT"
           echo "Site address: $url"
-      - name: Cloudflare Access (email codes, invited emails only) and the D1 database
+      - name: The D1 database, fail-closed Pages settings and the Google client ID
         id: setup
         env:
+          EXPECTED_APP_ORIGIN: ${{ vars.APP_URL || format('https://{0}.pages.dev', env.CLOUDFLARE_PROJECT_NAME) }}
           APP_URL: ${{ steps.address.outputs.app_url }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           BETA_EMAILS: ${{ secrets.BETA_EMAILS }}
           OWNER_EMAILS: ${{ secrets.OWNER_EMAILS }}
         # A dry run only reads and reports what it would create or change.
@@ -477,10 +486,10 @@ jobs:
         run: |
           {
             echo "Dry run: nothing was created or uploaded. A real [deploy private] would next:"
-            echo "1. write the Pages configuration (D1 and Workers AI bindings, limits) and apply the D1 migrations"
-            echo "2. check that the site, a preview address and /api/me all ask for the Access login, and stop if not"
-            echo "3. set the invite list as Pages secrets, upload the app with its /api functions"
-            echo "4. check the published deployment the same way, and roll back if it is not protected"
+            echo "1. write the Pages configuration (Google client ID, D1 and Workers AI bindings, limits) and apply the D1 migrations"
+            echo "2. set the invite list as Pages secrets, upload the app with its sign-in gate and /api functions"
+            echo "3. check that the site, a built file, /api/me and the deployment's own address all ask for sign-in"
+            echo "4. roll back (or publish a closed page on a first deploy) if any of them does not"
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/download-artifact@v4
         if: needs.plan.outputs.dry_run == 'false'
@@ -491,8 +500,9 @@ jobs:
         if: needs.plan.outputs.dry_run == 'false'
         env:
           APP_URL: ${{ steps.address.outputs.app_url }}
-          ACCESS_TEAM_DOMAIN: ${{ steps.setup.outputs.team_domain }}
-          ACCESS_AUD: ${{ steps.setup.outputs.aud }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          SESSION_DAYS: ${{ vars.SESSION_DAYS }}
+          SESSION_IDLE_HOURS: ${{ vars.SESSION_IDLE_HOURS }}
           D1_ID: ${{ steps.setup.outputs.d1_id }}
           BETA_EMAILS: ${{ secrets.BETA_EMAILS }}
           OWNER_EMAILS: ${{ secrets.OWNER_EMAILS }}
@@ -516,12 +526,6 @@ jobs:
         if: needs.plan.outputs.dry_run == 'false'
         working-directory: cloudflare
         run: npx --yes "$WRANGLER" d1 migrations apply aura-up-coach --remote
-      - name: Gate · the site, its previews and its API ask for the Access login (nothing is published otherwise)
-        if: needs.plan.outputs.dry_run == 'false'
-        env:
-          ACCESS_TEAM_DOMAIN: ${{ steps.setup.outputs.team_domain }}
-          HOST: ${{ steps.address.outputs.host }}
-        run: node scripts/hosted/cloudflare-private.mjs gate "https://$HOST/" "https://$(openssl rand -hex 4).$HOST/" "https://$HOST/api/me"
       - name: Pages secrets (the invite list and owners; values never printed)
         if: needs.plan.outputs.dry_run == 'false'
         working-directory: cloudflare
@@ -537,20 +541,23 @@ jobs:
           npx --yes "$WRANGLER" pages deploy --project-name="$CLOUDFLARE_PROJECT_NAME" --branch=main --commit-dirty=true 2>&1 | tee "$RUNNER_TEMP/deploy.log"
           url="$(grep -oE "https://[a-z0-9-]+\.${HOST//./\\.}" "$RUNNER_TEMP/deploy.log" | tail -n1 || true)"
           echo "deployment_url=$url" >> "$GITHUB_OUTPUT"
-      - name: Gate again on what was published; roll back if it is not protected
+      - name: Gate on what was published; roll back if it does not ask for sign-in
         if: needs.plan.outputs.dry_run == 'false'
         env:
-          ACCESS_TEAM_DOMAIN: ${{ steps.setup.outputs.team_domain }}
           HOST: ${{ steps.address.outputs.host }}
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment_url }}
         run: |
-          urls=("https://$HOST/" "https://$HOST/api/me")
-          [ -n "$DEPLOYMENT_URL" ] && urls+=("$DEPLOYMENT_URL/" "$DEPLOYMENT_URL/api/me")
+          asset="$(cd dist && find assets -name '*.js' | head -n1)"
+          urls=("https://$HOST/" "https://$HOST/$asset" "https://$HOST/api/me")
+          [ -n "$DEPLOYMENT_URL" ] && urls+=("$DEPLOYMENT_URL/" "$DEPLOYMENT_URL/$asset")
           if ! node scripts/hosted/cloudflare-private.mjs gate "${urls[@]}"; then
-            echo "::error::The published site does not ask for the Access login. Rolling back."
-            # On a first deploy there is nothing to go back to; the API still refuses every request without a valid
-            # Access login, but fix Access before deploying again.
-            node scripts/hosted/cloudflare-private.mjs rollback || true
+            echo "::error::The published site does not ask for sign-in. Rolling back."
+            if ! node scripts/hosted/cloudflare-private.mjs rollback; then
+              # A first deploy has nothing to go back to: publish a page that says the site is closed, with no app.
+              mkdir -p "$RUNNER_TEMP/closed"
+              printf '%s\n' '<!doctype html><meta name="robots" content="noindex"><title>Aura-Up</title><p>This site is closed.</p>' > "$RUNNER_TEMP/closed/index.html"
+              (cd "$RUNNER_TEMP/closed" && npx --yes "$WRANGLER" pages deploy . --project-name="$CLOUDFLARE_PROJECT_NAME" --branch=main --commit-dirty=true) || echo "::error::Could not publish the closed page either: pause the project in the Cloudflare dashboard"
+            fi
             exit 1
           fi
           echo "ok  friends-only site published at https://$HOST" | tee -a "$GITHUB_STEP_SUMMARY"

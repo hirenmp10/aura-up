@@ -1,67 +1,36 @@
 /**
- * The Cloudflare AI gateway (cloudflare/coach), run against a real SQLite database standing in for D1, real RS256
- * Access tokens and a mocked Workers AI binding. No Cloudflare service or AI provider is called.
+ * The Cloudflare AI gateway (cloudflare/coach), run against a real SQLite database standing in for D1, Google-shaped
+ * RS256 ID tokens signed with a test key (served as Google's key set) and a mocked Workers AI binding.
+ * No Cloudflare, Google or AI provider service is called.
  */
 import { existsSync, readFileSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { clearAccessKeys, readAccess, userKey } from '../cloudflare/coach/access'
+import { GOOGLE_CERTS, clearGoogleKeys, readAuth, userKeyFor } from '../cloudflare/coach/auth'
 import { handleRequest, readProvider } from '../cloudflare/coach/handler'
 import { d1Store } from '../cloudflare/coach/store'
-import type { D1Database, D1PreparedStatement, GatewayEnv } from '../cloudflare/coach/types'
+import type { GatewayEnv } from '../cloudflare/coach/types'
 import { CONSENT_VERSION } from '../supabase/functions/_shared/protocol'
+import { d1 } from './d1-stand-in'
 
-// ---- D1 stand-in over node:sqlite (same SQL dialect as D1) ----
-function d1(): D1Database & { raw: DatabaseSync } {
-  const raw = new DatabaseSync(':memory:')
-  raw.exec(readFileSync('cloudflare/migrations/0001_coach.sql', 'utf8'))
-  type Stmt = D1PreparedStatement & { exec(): Record<string, unknown>[] }
-  const statement = (sql: string, values: unknown[] = []): Stmt => {
-    const args = values.map((v) => (typeof v === 'boolean' ? Number(v) : v)) as (string | number | null)[]
-    // D1 binds ?1, ?2 … by number. Node 22.12's node:sqlite (CI) binds only plain ? by position, so each ?N becomes ? with its value.
-    if (/\?\d/.test(sql) && /\?(?!\d)/.test(sql)) throw new Error(`stand-in: mixed ? and ?N in ${sql}`)
-    const order: number[] = []
-    const text = sql.replace(/\?(\d+)/g, (_, n: string) => (order.push(Number(n) - 1), '?'))
-    const bound = order.length ? order.map((i) => args[i]) : args
-    const exec = () => raw.prepare(text).all(...bound) as Record<string, unknown>[]
-    return {
-      exec,
-      bind: (...v) => statement(sql, v),
-      first: async <T,>() => (exec()[0] as T) ?? null,
-      all: async <T,>() => ({ results: exec() as T[], success: true }),
-      run: async () => ({ results: exec(), success: true }),
-    }
-  }
-  return {
-    raw,
-    prepare: (sql) => statement(sql),
-    // Like D1: the whole batch runs as one transaction with nothing else in between.
-    async batch<T>(statements: D1PreparedStatement[]) {
-      raw.exec('begin')
-      try {
-        const out = (statements as Stmt[]).map((st) => ({ results: st.exec() as T[], success: true }))
-        raw.exec('commit')
-        return out
-      } catch (e) {
-        raw.exec('rollback')
-        throw e
-      }
-    },
-  }
-}
-
-// ---- Access tokens signed with a real RSA key ----
-const TEAM = 'https://aura-test.cloudflareaccess.com'
-const AUD = 'a'.repeat(64)
+// ---- Google ID tokens signed with a real RSA key ----
+const CLIENT = '123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com'
+const NONCE = 'n'.repeat(43)
 const pair = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify'])
 const otherPair = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify'])
-const jwk = { ...(await crypto.subtle.exportKey('jwk', pair.publicKey)), kid: 'k1' }
+const jwk = { ...(await crypto.subtle.exportKey('jwk', pair.publicKey)), kid: 'k1', alg: 'RS256', use: 'sig' }
 const b64 = (data: string | Uint8Array) => Buffer.from(data).toString('base64url')
 const NOW = Date.parse('2026-12-21T12:00:00Z')
+/** Google's stable account id for a test email (a real `sub` is a number; any stable string works here). */
+const subOf = (email: unknown) => `g-${String(email ?? 'none').toLowerCase()}`
+const keyOf = (email: string) => userKeyFor(subOf(email))
 
 async function token(claims: Record<string, unknown> = {}, opts: { kid?: string; key?: CryptoKey; alg?: string } = {}) {
-  const head = b64(JSON.stringify({ alg: opts.alg ?? 'RS256', kid: opts.kid ?? 'k1' }))
-  const body = b64(JSON.stringify({ iss: TEAM, aud: [AUD], email: 'friend@example.com', exp: NOW / 1000 + 600, iat: NOW / 1000, ...claims }))
+  const head = b64(JSON.stringify({ alg: opts.alg ?? 'RS256', kid: opts.kid ?? 'k1', typ: 'JWT' }))
+  const email = 'email' in claims ? claims.email : 'friend@example.com'
+  const body = b64(JSON.stringify({
+    iss: 'https://accounts.google.com', aud: CLIENT, sub: subOf(email), email, email_verified: true, nonce: NONCE,
+    iat: NOW / 1000, exp: NOW / 1000 + 3600, jti: crypto.randomUUID(), ...claims,
+  }))
   const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', opts.key ?? pair.privateKey, new TextEncoder().encode(`${head}.${body}`))
   return `${head}.${body}.${b64(new Uint8Array(sig))}`
 }
@@ -77,78 +46,116 @@ function setup(over: Record<string, unknown> = {}, ai: (model: string, inputs: R
     DB: db,
     AI: { run: async (model, inputs, options) => { calls.ai++; calls.inputs.push(inputs); calls.options.push(options); return ai(model, inputs, options) } },
     AI_ENABLED: 'true', AI_PROVIDER: 'workers-ai',
-    ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, BETA_EMAILS: 'friend@example.com, other@example.com',
+    GOOGLE_CLIENT_ID: CLIENT, BETA_EMAILS: 'friend@example.com, other@example.com',
     APP_ORIGIN: 'https://aura-up.pages.dev',
     ...over,
   }
   let now = NOW
   const fetchFn = (async (url: string) => {
-    if (url === `${TEAM}/cdn-cgi/access/certs`) { calls.certs++; return new Response(JSON.stringify({ keys: [jwk] })) }
+    if (url === GOOGLE_CERTS) { calls.certs++; return new Response(JSON.stringify({ keys: [jwk] }), { headers: { 'cache-control': 'public, max-age=21600' } }) }
     return new Response('no', { status: 404 })
   }) as typeof fetch
   const logs: unknown[] = []
-  const call = async (path: string, init: { method?: string; body?: unknown; jwt?: string | null; headers?: Record<string, string> } = {}) => {
+  const raw = async (path: string, init: { method?: string; body?: unknown; cookie?: string; headers?: Record<string, string> } = {}) => {
     const method = init.method ?? (init.body ? 'POST' : 'GET')
     // Browsers add Origin to every request that is not GET or HEAD, same-origin ones included.
-    const headers: Record<string, string> = { 'content-type': 'application/json', ...(method !== 'GET' && { origin: 'https://aura-up.pages.dev' }), ...init.headers }
-    const jwt = init.jwt === undefined ? await token() : init.jwt
-    if (jwt) headers['cf-access-jwt-assertion'] = jwt
+    const headers: Record<string, string> = { 'content-type': 'application/json', ...(method !== 'GET' && { origin: 'https://aura-up.pages.dev' }), ...(init.cookie && { cookie: init.cookie }), ...init.headers }
     const res = await handleRequest(new Request(`https://aura-up.pages.dev${path}`, {
       method, headers, ...(init.body !== undefined && { body: JSON.stringify(init.body) }),
     }), env, { fetch: fetchFn, clock: () => now, log: (e) => logs.push(e) })
-    return { status: res.status, body: await res.json().catch(() => null) }
+    return { status: res.status, body: await res.json().catch(() => null), cookies: res.headers.getSetCookie() }
+  }
+  /** Signs in the way the sign-in page does (nonce cookie + Google credential); the session cookie, or null if refused. */
+  const signIn = async (credential: string, nonce = NONCE) => {
+    const res = await raw('/api/auth/google', { body: { credential }, cookie: `__Host-aura_nonce=${nonce}` })
+    const set = res.cookies.find((c) => c.startsWith('__Host-aura_session=') && !c.includes('Max-Age=0'))
+    return { ...res, session: set ? set.split(';')[0] : null }
+  }
+  const sessions = new Map<string, string | null>()
+  /** `jwt` is the Google credential this person signs in with (once; the session is reused), null for nobody. */
+  const call = async (path: string, init: { method?: string; body?: unknown; jwt?: string | null; headers?: Record<string, string> } = {}) => {
+    const jwt = init.jwt === undefined ? await token() : init.jwt
+    if (jwt && !sessions.has(jwt)) sessions.set(jwt, (await signIn(jwt)).session)
+    const session = jwt ? sessions.get(jwt) ?? undefined : undefined
+    const { status, body } = await raw(path, { ...init, cookie: session })
+    return { status, body }
   }
   const agree = (jwt?: string) => call('/api/consent', { body: { version: CONSENT_VERSION, granted: true }, jwt })
-  return { db, env, calls, call, agree, logs, advance: (ms: number) => { now += ms } }
+  return { db, env, calls, call, raw, signIn, agree, logs, advance: (ms: number) => { now += ms } }
 }
 
-beforeEach(() => clearAccessKeys())
+beforeEach(() => clearGoogleKeys())
 
 describe('cloudflare gateway: who may use it', () => {
-  it('refuses everything until Access, the allow-list, the app origin and the database are set', async () => {
-    for (const missing of ['ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'BETA_EMAILS', 'APP_ORIGIN', 'DB']) {
+  it('refuses everything until the Google client ID, the invite list, the app origin and the database are set', async () => {
+    for (const missing of ['GOOGLE_CLIENT_ID', 'BETA_EMAILS', 'APP_ORIGIN', 'DB']) {
       const t = setup({ [missing]: undefined })
       expect((await t.call('/api/coach', { body: ASK })).status, missing).toBe(503)
+      expect((await t.raw('/api/auth/google', { body: { credential: await token() }, cookie: `__Host-aura_nonce=${NONCE}` })).status, missing).toBe(503)
       expect(t.calls.ai).toBe(0)
     }
-    expect(readAccess({ ACCESS_TEAM_DOMAIN: 'https://evil.example.com', ACCESS_AUD: AUD, BETA_EMAILS: 'a@b.co' })).toBeNull()
+    expect(readAuth({ GOOGLE_CLIENT_ID: 'evil.example.com', BETA_EMAILS: 'a@b.co' })).toBeNull()
+    expect(readAuth({ GOOGLE_CLIENT_ID: CLIENT, BETA_EMAILS: 'not-an-email' })).toBeNull()
+    expect(readAuth({ GOOGLE_CLIENT_ID: CLIENT, BETA_EMAILS: '', OWNER_EMAILS: 'boss@example.com' })?.allowed).toEqual(new Set(['boss@example.com']))
   })
 
-  it('accepts only a valid Access token for an allowed email', async () => {
+  it('signs in only a valid Google ID token for an invited, verified email, with this browser\'s nonce', async () => {
     const t = setup()
-    await t.agree()
-    expect((await t.call('/api/coach', { body: ASK })).status).toBe(200)
-    const refused = [
-      null,
-      'not-a-jwt',
-      await token({ aud: ['b'.repeat(64)] }),
-      await token({ iss: 'https://other.cloudflareaccess.com' }),
-      await token({ exp: NOW / 1000 - 1 }),
-      await token({ nbf: NOW / 1000 + 3600 }),
-      await token({ email: 'stranger@example.com' }),
-      await token({ email: undefined }),
-      await token({}, { key: otherPair.privateKey }),
-      await token({}, { kid: 'unknown' }),
-      await token({}, { alg: 'HS256' }),
+    const good = await t.signIn(await token())
+    expect(good.status).toBe(200)
+    expect(good.session).toMatch(/^__Host-aura_session=[A-Za-z0-9_-]{43}$/)
+    const set = good.cookies.find((c) => c.startsWith('__Host-aura_session='))!
+    for (const attr of ['Path=/', 'Secure', 'HttpOnly', 'SameSite=Lax', `Max-Age=${7 * 86400}`]) expect(set).toContain(attr)
+    expect(good.cookies).toContain('__Host-aura_nonce=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0')
+    const refused: [string, number, string][] = [
+      ['not-a-jwt', 401, 'invalid_credential'],
+      [await token({ aud: '999-other.apps.googleusercontent.com' }), 401, 'invalid_credential'],
+      [await token({ iss: 'https://evil.example.com' }), 401, 'invalid_credential'],
+      [await token({ exp: NOW / 1000 - 400 }), 401, 'invalid_credential'],
+      [await token({ iat: NOW / 1000 + 3600, exp: NOW / 1000 + 7200 }), 401, 'invalid_credential'],
+      [await token({ iat: NOW / 1000 - 7200, exp: NOW / 1000 + 600 }), 401, 'invalid_credential'],
+      [await token({ nonce: 'x'.repeat(43) }), 401, 'invalid_credential'],
+      [await token({ nonce: undefined }), 401, 'invalid_credential'],
+      [await token({ sub: undefined }), 401, 'invalid_credential'],
+      [await token({ email: undefined }), 401, 'invalid_credential'],
+      [await token({ email_verified: false }), 403, 'unverified_email'],
+      [await token({ email_verified: 'true' }), 403, 'unverified_email'],
+      [await token({ email: 'stranger@example.com' }), 403, 'not_invited'],
+      [await token({}, { key: otherPair.privateKey }), 401, 'invalid_credential'],
+      [await token({}, { kid: 'unknown' }), 401, 'invalid_credential'],
+      [await token({}, { alg: 'HS256' }), 401, 'invalid_credential'],
     ]
-    for (const jwt of refused) expect((await t.call('/api/coach', { body: ASK, jwt })).status, String(jwt).slice(0, 30)).toBe(401)
-    expect(t.calls.ai).toBe(1)
+    for (const [credential, status, error] of refused) {
+      const r = await t.signIn(credential)
+      expect([r.status, r.body?.error, r.session], credential.slice(-20)).toEqual([status, error, null])
+    }
+    // The issuer may also be written without https://, as Google documents.
+    expect((await t.signIn(await token({ iss: 'accounts.google.com' }))).status).toBe(200)
+    // Upper-case emails are matched case-insensitively.
+    expect((await t.signIn(await token({ email: 'Other@Example.COM' }))).status).toBe(200)
+    // Without the nonce cookie this browser's sign-in page set, a stolen token is useless.
+    expect((await t.raw('/api/auth/google', { body: { credential: await token() } })).status).toBe(401)
+    expect((await t.raw('/api/auth/google', { body: { credential: await token() }, cookie: '__Host-aura_nonce=' + 'y'.repeat(43) })).status).toBe(401)
+    expect(t.calls.ai).toBe(0)
   })
 
-  it('accepts any of several Access audience tags (production and preview apps), and only those', async () => {
-    const PREVIEW = 'b'.repeat(64)
-    const t = setup({ ACCESS_AUD: `${AUD}, ${PREVIEW}` })
-    expect((await t.call('/api/me', { jwt: await token({ aud: [PREVIEW] }) })).status).toBe(200)
-    expect((await t.call('/api/me', { jwt: await token({ aud: 'c'.repeat(64) }) })).status).toBe(401)
-    expect(readAccess({ ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: `${AUD},not-a-tag`, BETA_EMAILS: 'a@b.co' })).toBeNull()
+  it('accepts sign-in only as a POST from the app itself', async () => {
+    const t = setup()
+    const credential = await token()
+    expect((await t.raw('/api/auth/google', { body: { credential }, cookie: `__Host-aura_nonce=${NONCE}`, headers: { origin: 'https://evil.example' } })).status).toBe(403)
+    expect((await t.raw('/api/auth/google', { body: { credential }, cookie: `__Host-aura_nonce=${NONCE}`, headers: { origin: '' } })).status).toBe(403)
+    expect((await t.raw('/api/auth/google', { method: 'GET' })).status).toBe(405)
+    expect((await t.raw('/api/auth/google', { body: { credential: 'x'.repeat(5000) }, cookie: `__Host-aura_nonce=${NONCE}` })).status).toBe(413)
   })
 
-  it('ignores an Authorization header from the browser: only the Access header counts', async () => {
+  it('ignores an Authorization header and a Google token sent instead of the session', async () => {
     const t = setup()
     await t.agree()
     const res = await t.call('/api/coach', { body: ASK, jwt: null, headers: { authorization: `Bearer ${await token()}` } })
     expect(res.status).toBe(401)
-    expect(t.calls.ai).toBe(0)
+    expect((await t.raw('/api/me', { cookie: `__Host-aura_session=${'a'.repeat(43)}` })).status).toBe(401)
+    expect((await t.raw('/api/me', { cookie: `__Host-aura_session=${await token()}` })).status).toBe(401)
+    expect(t.calls.ai).toBe(1 - 1)
   })
 
   it('refuses calls from another website', async () => {
@@ -158,15 +165,101 @@ describe('cloudflare gateway: who may use it', () => {
     expect((await t.call('/api/coach', { body: ASK, headers: { origin: 'https://aura-up.pages.dev' } })).status).toBe(200)
   })
 
-  it('caches Access keys instead of fetching them on every request', async () => {
+  it('caches Google\'s keys, and fetches again (at most once a minute) for a key id it hasn\'t seen', async () => {
     const t = setup()
-    await t.agree()
-    for (let i = 0; i < 3; i++) await t.call('/api/coach', { body: ASK })
+    for (const email of ['friend@example.com', 'other@example.com']) await t.signIn(await token({ email }))
     expect(t.calls.certs).toBe(1)
+    await t.signIn(await token({}, { kid: 'rotated' }))
+    expect(t.calls.certs).toBe(1)
+    t.advance(61_000)
+    await t.signIn(await token({ iat: (NOW + 61_000) / 1000, exp: (NOW + 61_000) / 1000 + 3600 }, { kid: 'rotated' }))
+    expect(t.calls.certs).toBe(2)
   })
 
-  it('serves only /api/coach and /api/consent', async () => {
+  it('serves only its own routes', async () => {
     expect((await setup().call('/api/other')).status).toBe(404)
+  })
+})
+
+describe('cloudflare gateway: sessions', () => {
+  it('takes each Google token once, and only one that carries its id (jti)', async () => {
+    const t = setup()
+    const once = await token()
+    expect((await t.signIn(once)).status).toBe(200)
+    const again = await t.signIn(once)
+    expect(again.status).toBe(401)
+    expect(again.session).toBeNull()
+    expect(t.logs).toContainEqual({ event: 'sign_in_refused', reason: 'replayed' })
+    expect((await t.signIn(await token({ jti: undefined }))).status).toBe(401)
+    // Only a hash of the token id is kept, and only until the token would have expired anyway.
+    const rows = t.db.raw.prepare('select * from auth_used_tokens').all() as { jti_hash: string; expires_at: number }[]
+    expect(rows).toHaveLength(1)
+    expect(rows[0].jti_hash).toMatch(/^[0-9a-f]{64}$/)
+    expect(rows[0].expires_at).toBe(NOW + 3_600_000 + 300_000)
+  })
+  it('stores only a hash of the session token, and ends it on sign-out', async () => {
+    const t = setup()
+    const { session } = await t.signIn(await token())
+    const value = session!.split('=')[1]
+    const rows = t.db.raw.prepare('select * from auth_sessions').all() as Record<string, unknown>[]
+    expect(rows).toHaveLength(1)
+    expect(JSON.stringify(rows)).not.toContain(value)
+    expect(rows[0]).toMatchObject({ user_key: await keyOf('friend@example.com'), email: 'friend@example.com', expires_at: NOW + 7 * 86_400_000 })
+    expect((await t.raw('/api/me', { cookie: session! })).status).toBe(200)
+    const out = await t.raw('/api/auth/logout', { method: 'POST', body: {}, cookie: session! })
+    expect(out.status).toBe(200)
+    expect(out.cookies).toContain('__Host-aura_session=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0')
+    expect((await t.raw('/api/me', { cookie: session! })).status).toBe(401)
+    expect(t.db.raw.prepare('select count(*) as n from auth_sessions').get()).toEqual({ n: 0 })
+    // Signing out without a session still clears the cookie.
+    expect((await t.raw('/api/auth/logout', { method: 'POST', body: {} })).status).toBe(200)
+    expect((await t.raw('/api/auth/logout', { method: 'GET' })).status).toBe(405)
+  })
+
+  it('ends a session at its expiry, after 72 hours unused, or when the email leaves the invite list', async () => {
+    let t = setup({ SESSION_DAYS: '1', SESSION_IDLE_HOURS: '720' })
+    let { session } = await t.signIn(await token())
+    t.advance(23 * 3_600_000)
+    expect((await t.raw('/api/me', { cookie: session! })).status).toBe(200)
+    t.advance(2 * 3_600_000)
+    expect((await t.raw('/api/me', { cookie: session! })).status).toBe(401)
+
+    t = setup()
+    ;({ session } = await t.signIn(await token()))
+    t.advance(71 * 3_600_000)
+    expect((await t.raw('/api/me', { cookie: session! })).status).toBe(200) // and this use resets the idle timer
+    t.advance(71 * 3_600_000)
+    expect((await t.raw('/api/me', { cookie: session! })).status).toBe(200)
+    t.advance(73 * 3_600_000)
+    expect((await t.raw('/api/me', { cookie: session! })).status).toBe(401)
+
+    t = setup()
+    ;({ session } = await t.signIn(await token()))
+    t.env.BETA_EMAILS = 'other@example.com'
+    expect((await t.raw('/api/me', { cookie: session! })).status).toBe(401)
+    expect(t.db.raw.prepare('select count(*) as n from auth_sessions').get()).toEqual({ n: 0 })
+  })
+
+  it('signs one person out everywhere, and only an owner can sign everyone out', async () => {
+    const t = setup({ OWNER_EMAILS: 'boss@example.com' })
+    const phone = (await t.signIn(await token())).session!
+    const laptop = (await t.signIn(await token())).session!
+    const other = (await t.signIn(await token({ email: 'other@example.com' }))).session!
+    const boss = (await t.signIn(await token({ email: 'boss@example.com' }))).session!
+    expect((await t.raw('/api/auth/logout-all', { method: 'POST', body: {}, cookie: phone })).status).toBe(200)
+    expect((await t.raw('/api/me', { cookie: laptop })).status).toBe(401)
+    expect((await t.raw('/api/me', { cookie: other })).status).toBe(200)
+    expect((await t.raw('/api/admin/sessions', { method: 'POST', body: {}, cookie: other })).status).toBe(403)
+    expect((await t.raw('/api/admin/sessions', { method: 'POST', body: {}, cookie: boss })).status).toBe(200)
+    for (const s of [other, boss]) expect((await t.raw('/api/me', { cookie: s })).status).toBe(401)
+    expect(JSON.stringify(t.logs)).not.toContain('@example.com')
+  })
+
+  it('a database error never lets anyone in', async () => {
+    const t = setup()
+    const { session } = await t.signIn(await token())
+    t.db.raw.exec('drop table auth_sessions')
+    expect((await t.raw('/api/me', { cookie: session! })).status).toBe(401)
   })
 })
 
@@ -190,7 +283,7 @@ describe('cloudflare gateway: consent and privacy', () => {
     await t.call('/api/coach', { body: { ...ASK, requestId: '11111111-1111-4111-8111-111111111111' } })
     const dump = JSON.stringify(['ai_consent', 'ai_usage', 'ai_requests', 'ai_settings'].map((table) => t.db.raw.prepare(`select * from ${table}`).all()))
     for (const secret of ['friend@example.com', 'squats', 'strength', 'Keep going']) expect(dump).not.toContain(secret)
-    expect(dump).toContain(await userKey('Friend@Example.com'))
+    expect(dump).toContain(await keyOf('friend@example.com'))
   })
 
   it('sends the model only the question, history and the context the app chose to share', async () => {
@@ -371,13 +464,19 @@ describe('cloudflare gateway: account, privacy controls and owner switch', () =>
     await t.call('/api/coach', { body: ASK, jwt: await token(A) })
     const me = (await t.call('/api/me', { jwt: await token(A) })).body
     expect(me).toEqual({
-      email: 'friend@example.com', owner: false,
+      email: 'friend@example.com', account: await keyOf('friend@example.com'), owner: false, session: { expiresAt: NOW + 7 * 86_400_000 },
       consent: { current: CONSENT_VERSION, latest: { version: CONSENT_VERSION, granted: true } },
       usage: { today: 1, perDay: 10 },
       ai: { configured: true, paused: false, provider: 'workers-ai', model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' },
     })
     const other = (await t.call('/api/me', { jwt: await token(B) })).body
-    expect(other).toMatchObject({ email: 'other@example.com', consent: { latest: null }, usage: { today: 0 } })
+    expect(other).toMatchObject({ email: 'other@example.com', account: await keyOf('other@example.com'), consent: { latest: null }, usage: { today: 0 } })
+    expect(other.account).not.toBe(me.account)
+    // Sign-in tells the page the same opaque account id, so the app opens this person's own data on the device.
+    const fresh = await token(A)
+    expect((await t.signIn(fresh)).body).toMatchObject({ signedIn: true, account: me.account })
+    // The same Google token never signs in twice.
+    expect((await t.signIn(fresh)).status).toBe(401)
     expect(JSON.stringify(other)).not.toContain('everyoneToday')
   })
 
@@ -397,7 +496,7 @@ describe('cloudflare gateway: account, privacy controls and owner switch', () =>
     await t.agree(await token(B))
     await t.call('/api/coach', { body: { ...ASK, requestId: '55555555-5555-4555-8555-555555555555' }, jwt: await token(A) })
     await t.call('/api/coach', { body: ASK, jwt: await token(A) })
-    const keyA = await userKey(A.email)
+    const keyA = await keyOf(A.email)
     t.db.raw.prepare("insert into ai_usage (user_key, day, requests, tokens) values (?, '2026-10-01', 3, 500)").run(keyA)
     expect((await t.call('/api/me', { method: 'DELETE', jwt: await token(A) })).body).toEqual({ deleted: true })
     const left = (table: string) => t.db.raw.prepare(`select count(*) as n from ${table} where user_key = ?`).get(keyA) as { n: number }
@@ -430,7 +529,7 @@ describe('cloudflare gateway: account, privacy controls and owner switch', () =>
 
   it('cleans up old request ids and counters', async () => {
     const t = setup()
-    const key = await userKey(A.email)
+    const key = await keyOf(A.email)
     t.db.raw.prepare("insert into ai_usage (user_key, day, requests) values (?, '2026-09-01', 1)").run(key)
     t.db.raw.prepare('insert into ai_requests (user_key, request_id, created_at) values (?, ?, ?)').run(key, 'old', NOW - 2 * 86_400_000)
     await t.call('/api/me', { jwt: await token(A) })

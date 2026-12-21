@@ -1,5 +1,7 @@
 # Sprint 09 report — live AI Coach for a friends-only site
 
+> Historical setup. For the current private beta use the [Sprint 10 Google sign-in guide](../sprint-10/REPORT.md). Skip Zero Trust onboarding and Access permissions.
+
 Branch `claude/sprint-09-live-coach` (built on `claude/sprint-08-hosting`, PR #10 not merged). `main` is unchanged. Nothing has been deployed: every Cloudflare run so far was a dry run.
 
 **Status: LOCALLY VERIFIED, not LIVE_VERIFIED.** All AI answers in local and CI tests come from a declared stand-in provider and are labelled as such. Live verification needs the steps in "What you need to do".
