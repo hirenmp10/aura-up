@@ -28,3 +28,6 @@ supabase/.branches
 walkthrough-output/
 demo-prototypes/
 live-smoke-output/
+
+# Wrangler local state for the Cloudflare gateway
+cloudflare/.wrangler/

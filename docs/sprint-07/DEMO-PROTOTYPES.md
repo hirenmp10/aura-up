@@ -31,6 +31,12 @@ These checks catch poses that are physically impossible or contradict a cue. The
 | Knees about 90° (±15°) when the hips are up | | | 74–89°, line up to 180° | |
 | Depth | knee 63°, hip 58° at the bottom | | | |
 
+**Captions (added in Sprint 08).** Each on-screen caption is also measured against the pose drawn at its keyframe.
+For example, "Hands under shoulders" must be within 5 cm, "Thighs about level" within 15° of level, and "Chest just
+above the floor" 10–25 cm. A caption with no rule fails the check, so a new caption has to say what it means.
+`checkCaptions` in `exercises.mjs` holds the rules, and each review sheet now reports the result. All four prototypes
+pass. That only means the captions describe the drawing; a qualified reviewer still has to judge the technique.
+
 The checks found and fixed three real mistakes during development: the push-up elbow went through the floor, the bridge knees were at 48–65°, and the push-up arms were not straight at the top.
 
 ## Is 3-D worth it?

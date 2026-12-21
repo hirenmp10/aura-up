@@ -10,6 +10,8 @@ const SHELL = __SHELL__
 const SHELL_CACHE = `fitnessapp-shell-${VERSION}`
 /** Large camera files, fetched only when Live Trainer is first used. */
 const CAMERA_CACHE = `fitnessapp-camera-${VERSION}`
+/** How long a page load waits for the network before the cached app is shown. */
+const NAVIGATION_TIMEOUT_MS = 4000
 const isCameraFile = (path) => path.startsWith('/models/') || /^\/assets\/vision_wasm[^/]*\.(wasm|js)$/.test(path)
 
 self.addEventListener('install', (event) => {
@@ -36,8 +38,16 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin || request.headers.has('authorization')) return
 
   if (request.mode === 'navigate') {
-    // Online gets the live page; offline gets the cached shell for any route.
-    event.respondWith(fetch(request).catch(() => caches.match('/index.html', { cacheName: SHELL_CACHE })))
+    // Online gets the live page; offline gets the cached shell for any route. On a connection
+    // that is up but barely working (a gym basement), the cached shell is used after a few
+    // seconds rather than leaving a blank screen until the browser gives up.
+    event.respondWith((async () => {
+      const network = fetch(request)
+      const cached = await caches.match('/index.html', { cacheName: SHELL_CACHE })
+      if (!cached) return network
+      const slow = new Promise((resolve) => setTimeout(() => resolve(cached), NAVIGATION_TIMEOUT_MS))
+      return Promise.race([network.catch(() => cached), slow])
+    })())
     return
   }
   if (SHELL.includes(url.pathname)) {

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { AccountCard } from '../components/Account'
 import { DataPrivacy } from '../components/DataPrivacy'
+import { GuestData } from '../components/GuestData'
 import { ReminderSettings } from '../components/Reminders'
 import { ExperienceFields, GoalFields, PersonalFields, PreferenceFields } from '../components/ProfileFields'
 import { Button, Card, DemoBanner, Field, NumberInput, PageHeader, SectionTitle, Sheet } from '../components/ui'
@@ -78,6 +79,7 @@ export default function Profile() {
       <ReminderSettings />
 
       <AccountCard />
+      {!user && <GuestData />}
 
       <Card className="mt-4">
         <SectionTitle title="Your data" />
