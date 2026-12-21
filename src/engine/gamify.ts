@@ -9,6 +9,7 @@ import type { Data } from '../store/useStore'
 import { mondayOf } from './generator'
 import { BODY_PARTS, goalStatus } from './measurements'
 import { recordEvents } from './strength'
+import { weekStreak as weekRun } from './motivation'
 
 const MAX_REWARDED_DAYS = 5
 const unique = (dates: string[]) => [...new Set(dates)].sort()
@@ -98,14 +99,11 @@ export function level(xp: number) {
 }
 
 /** Consecutive weeks meeting your training days (capped at five). The current week can't break it. */
+/** The weekly target streaks are measured against: the user's own days, never more than five. */
+export const streakTarget = (d: Pick<Data, 'profile'>) => Math.min(MAX_REWARDED_DAYS, Math.max(1, d.profile?.daysPerWeek ?? 1))
+
 export function weekStreak(d: Data, today: string) {
-  const f = facts(d)
-  const target = Math.min(MAX_REWARDED_DAYS, Math.max(1, d.profile?.daysPerWeek ?? 1))
-  const met = (week: string) => inWeek(f.trained, week).length >= target
-  const current = mondayOf(today)
-  let n = met(current) ? 1 : 0
-  for (let week = addDays(current, -7); met(week); week = addDays(week, -7)) n++
-  return n
+  return weekRun(facts(d).workouts, streakTarget(d), today).weeks
 }
 
 export function badges(d: Data, today: string) {

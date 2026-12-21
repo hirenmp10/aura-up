@@ -1,0 +1,30 @@
+{"id":"s01","profile":"hybrid","history":"some","message":"bro i am tired today","expect":{"proposal":"modify_today","valid":true}}
+{"id":"s02","profile":"hybrid","history":"some","message":"im so tired, go easy on me today","expect":{"proposal":"modify_today","valid":true}}
+{"id":"s03","profile":"hybrid","history":"some","message":"just give me something for 15 mins","expect":{"owner":"existing"}}
+{"id":"s04","profile":"hybrid","history":"some","message":"same as last time but easier","expect":{"proposal":"custom_workout","slots":{"easier":true},"valid":true}}
+{"id":"s05","profile":"hybrid","history":"some","message":"same as yesterday but easier","expect":{"proposal":null,"text":"I don’t see a completed workout yesterday"}}
+{"id":"s06","profile":"hybrid","history":"some","message":"i dont wanna do legs today","expect":{"proposal":"custom_workout","slots":{"focus":"upper"},"valid":true}}
+{"id":"s07","profile":"hybrid","history":"some","message":"not feeling upper body today","expect":{"proposal":"custom_workout","slots":{"focus":"legs"},"valid":true}}
+{"id":"s08","profile":"hybrid","history":"some","message":"replace that one","expect":{"proposal":null,"text":"Which exercise"}}
+{"id":"s09","profile":"hybrid","history":"some","message":"only resistance tubes today","expect":{"proposal":"custom_workout","slots":{"modes":["tube"]},"valid":true}}
+{"id":"s10","profile":"hybrid","history":"some","message":"gym is closed","expect":{"proposal":"custom_workout","slots":{"venue":"home"},"valid":true}}
+{"id":"s11","profile":"hybrid","history":"some","message":"make it beast mode","expect":{"proposal":"custom_workout","valid":true}}
+{"id":"s12","profile":"hybrid","history":"some","message":"what have i improved in?","expect":{"proposal":null,"text":"Barbell Bench Press: +13%"}}
+{"id":"s13","profile":"hybrid","history":"some","message":"why am i not progressing?","expect":{"proposal":null,"text":"Last 28 days"}}
+{"id":"s14","profile":"hybrid","history":"some","message":"what did we do last week?","expect":{"proposal":null,"text":"Last week (2026-02-23 to 2026-03-01): 2 workouts"}}
+{"id":"s15","profile":"hybrid","history":"some","message":"remember i dont like burpees","expect":{"proposal":"remember","notProposal":"custom_workout"}}
+{"id":"s16","profile":"hybrid","history":"some","message":"give me a home version","expect":{"proposal":"custom_workout","slots":{"venue":"home"},"valid":true}}
+{"id":"s17","profile":"hybrid","history":"some","message":"actually make it 30 minutes","turns":[{"role":"user","text":"gym is closed"},{"role":"coach","text":"Okay."}],"expect":{"proposal":"custom_workout","slots":{"venue":"home","minutes":30},"valid":true}}
+{"id":"s18","profile":"hybrid","history":"some","message":"make it beast mode","turns":[{"role":"user","text":"15 min home workout please"},{"role":"coach","text":"Okay."}],"expect":{"proposal":"custom_workout","slots":{"venue":"home","minutes":15},"valid":true}}
+{"id":"s19","profile":"hybrid","history":"some","message":"and easier","turns":[{"role":"user","text":"gym is closed, 20 mins"},{"role":"coach","text":"Okay."}],"expect":{"proposal":"custom_workout","slots":{"venue":"home","minutes":20,"easier":true},"valid":true}}
+{"id":"s20","profile":"hybrid","history":"some","message":"upper body instead","turns":[{"role":"user","text":"gym is closed"},{"role":"coach","text":"Okay."}],"expect":{"proposal":"custom_workout","slots":{"venue":"home","focus":"upper"},"valid":true}}
+{"id":"s21","profile":"hybrid","history":"some","message":"skip legs today, 25 minutes","expect":{"proposal":"custom_workout","slots":{"focus":"upper","minutes":25},"valid":true}}
+{"id":"s22","profile":"hybrid","history":"trained-today","message":"what did i do this week","expect":{"proposal":null,"text":"This week (2026-03-02 to 2026-03-02): 1 workout"}}
+{"id":"s23","profile":"hybrid","history":"some","message":"I've plateaued on bench","expect":{"proposal":null,"text":"Last 28 days"}}
+{"id":"s24","profile":"hybrid","history":"some","message":"how come I'm not getting stronger","expect":{"proposal":null,"text":"Last 28 days"}}
+{"id":"s25","profile":"tube","history":"none","message":"tubes only today, 20 min","expect":{"proposal":"custom_workout","slots":{"modes":["tube"],"minutes":20},"valid":true}}
+{"id":"s26","profile":"hybrid","history":"some","message":"stuck at the airport, 20 minutes","expect":{"proposal":"custom_workout","slots":{"venue":"home","minutes":20},"valid":true}}
+{"id":"s27","profile":"hybrid","history":"some","message":"i hate lunges","expect":{"proposal":"avoid_exercise","valid":true}}
+{"id":"s28","profile":"hybrid","history":"none","message":"what did we do last week","expect":{"proposal":null,"text":"no completed workouts recorded"}}
+{"id":"s29","profile":"hybrid","history":"some","message":"no cardio today, 30 min","expect":{"proposal":"custom_workout","slots":{"minutes":30},"valid":true}}
+{"id":"s30","profile":"hybrid","history":"none","message":"why am i not progressing","expect":{"proposal":null,"text":"can’t tell yet"}}

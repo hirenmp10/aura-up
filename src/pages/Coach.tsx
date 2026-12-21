@@ -98,6 +98,7 @@ export default function Coach() {
         // Offline answers can mention sample data, so they are never sent to an AI.
         history: earlier.filter((m) => m.role === 'user' || m.source === 'ai').map((m) => ({ role: m.role, text: m.text })),
         signal: controller.signal,
+        tone: s.coach.tone,
       })
       const now = useStore.getState()
       if (hasAiConsent(now) !== hasAiConsent(s) || now.coach.personalise !== s.coach.personalise) controller.abort()

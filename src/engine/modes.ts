@@ -17,6 +17,8 @@ export interface TrainingModes {
   gear: string[]
   gymDays: number[]
   weekendSplit?: boolean
+  /** colour the user marks each owned tube with, by rating; labels only */
+  colours?: Record<number, string>
 }
 
 export const presets: Record<string, Mode[]> = {
@@ -25,6 +27,16 @@ export const presets: Record<string, Mode[]> = {
   'Body Control': ['calisthenics'],
   'Tube Power': ['tube'],
   'Complete Hybrid': [...modes],
+}
+
+const COLOURS = ['Yellow', 'Green', 'Red', 'Blue', 'Black', 'Purple', 'Orange', 'Grey', 'Pink']
+function colourMap(raw: unknown, owned: number[]) {
+  if (!raw || typeof raw !== 'object') return {}
+  const colours = Object.fromEntries(owned.flatMap((lb) => {
+    const c = (raw as Record<number, unknown>)[lb]
+    return typeof c === 'string' && COLOURS.includes(c) ? [[lb, c]] : []
+  }))
+  return Object.keys(colours).length ? { colours } : {}
 }
 
 /** Only known values reach the engine or Coach, including after restoring an older backup. */
@@ -37,6 +49,7 @@ export function readModes(raw?: Partial<TrainingModes>): TrainingModes | undefin
     modes: chosen, ratings: owned, selected: owned.find(lb => lb === raw?.selected) ?? owned[0],
     ...(raw?.weekendSplit === true && chosen.length === 4 && {weekendSplit:true}),
     gear: select(Object.keys(gear), raw?.gear), gymDays: select([0,1,2,3,4,5,6], raw?.gymDays),
+    ...(colourMap(raw?.colours, owned)),
   }
 }
 

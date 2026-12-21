@@ -150,7 +150,9 @@ export async function logout(page) {
 export async function finishOnboarding(page, name) {
   await page.getByRole('button', { name: 'Get started' }).click()
   await page.locator('input[type=text], input:not([type])').first().fill(name)
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  // Step through however many onboarding steps there are; give up after 8 so a broken flow still fails.
+  const start = page.getByRole('button', { name: 'Start training' })
+  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await page.getByRole('button', { name: 'Start training' }).click()
   await page.getByText(GREETING).first().waitFor()
 }

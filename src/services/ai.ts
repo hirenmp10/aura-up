@@ -11,6 +11,8 @@ import { doneSets } from '../lib/calc'
 import { muscleFrequency } from '../engine/analytics'
 import { nutritionIntent } from '../nutrition/coach'
 import { planReply, type PlannedReply } from '../coach/planner'
+import { styleReply } from '../coach/tone'
+import type { CoachTone } from '../store/coach'
 import { understand } from '../coach/understand'
 import { readModes } from '../engine/modes'
 import { isFoodLog, parseFoodLog } from '../nutrition/parseLog'
@@ -45,6 +47,8 @@ export interface AskOptions {
   getContext?: () => Record<string, unknown>
   context?: Record<string, unknown>
   history?: ChatTurn[]
+  /** coaching style for the app's own replies (the AI gets it in context.profile.tone) */
+  tone?: CoachTone
   signal?: AbortSignal
 }
 
@@ -90,9 +94,10 @@ function offlineProposal(question: string): { text: string; proposals: AiAction[
   if (isFoodLog(q)) {
     const log = parseFoodLog(q)
     const missed = log.unknown.length ? ` I didn’t recognise: ${log.unknown.join(', ')}.` : ''
+    const notes = log.notes.length ? ` ${log.notes.join(' ')}` : ''
     return log.items.length
-      ? { text: `Here’s what I read. Check it before adding.${missed}`, proposals: [{ type: 'log_food', meal: log.meal, items: log.items }] }
-      : { text: `I couldn’t match any foods.${missed} Search for them on the Nutrition screen.`, proposals: [] }
+      ? { text: `Here’s what I read. Check it before adding.${missed}${notes} Values are estimates.`, proposals: [{ type: 'log_food', meal: log.meal, items: log.items }] }
+      : { text: `I couldn’t match any foods.${missed}${notes} Search for them on the Nutrition screen, or add your own food there.`, proposals: [] }
   }
   if (/weekly report|report (for|of) (this|the|my) week/i.test(q)) return { text: 'Here’s your week, calculated from what you recorded.', proposals: [{ type: 'weekly_report' }] }
   if (/recovery (session|workout|day)|active recovery/i.test(q)) return { text: 'Here’s a gentle recovery option.', proposals: [{ type: 'recovery_session', minutes: 20 }] }
@@ -144,7 +149,7 @@ export async function askCoach(question: string, state: CoachState, options: Ask
     planned.proposals = [...memory, ...planned.proposals].slice(0, MAX_ACTIONS)
   }
   const offline = () => {
-    if (planned) return answer({ text: planned.text, proposals: planned.proposals, planned: planned.kind })
+    if (planned) return answer({ text: styleReply(planned.text, options.tone, planned), proposals: planned.proposals, planned: planned.kind })
     if (facts) return answer(facts)
     if (route === 'local') {
       const proposal = offlineProposal(effective)

@@ -149,10 +149,10 @@ export function monthlySummaries(workouts: WorkoutLog[], today: string, count = 
     .map((month) => period(list.filter((w) => w.date.startsWith(month)), `${month}-01`, month))
 }
 
-/** Share of main-muscle sets per group over the last 28 days. */
-export function muscleDistribution(workouts: WorkoutLog[], today: string) {
+/** Share of main-muscle sets per group from `from` to today (default: the last 28 days). */
+export function muscleDistribution(workouts: WorkoutLog[], today: string, from = addDays(today, -27)) {
   const totals = new Map<MuscleGroup, number>()
-  for (const w of real(workouts).filter((x) => x.date >= addDays(today, -27) && x.date <= today)) {
+  for (const w of real(workouts).filter((x) => x.date >= from && x.date <= today)) {
     for (const item of w.exercises) {
       const sets = item.sets.filter((s) => s.done).length
       if (sets) for (const g of musclesFor(item.exerciseId).primary) totals.set(g, (totals.get(g) ?? 0) + sets)

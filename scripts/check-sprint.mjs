@@ -56,10 +56,14 @@ try {
   await p.goto(origin)
   await click('Get started')
   await p.getByPlaceholder('e.g. Priya').fill('Alex')
-  for(const title of ['About you','Your goal','Experience']) {await see(title);await click('Continue')}
+  for(const title of ['About you','Your goals','Experience']) {await see(title);await click('Continue')}
   await see('Preferences')
-  // Sample history is off by default; leaving it untouched must give an empty log.
   await click('Calisthenics')
+  await click('Continue')
+  await see('Coaching')
+  await click('Continue')
+  // The plan preview comes last; sample history is off by default, so the log must start empty.
+  await see('Your plan')
   await click('Start training')
   await p.locator('h1').filter({hasText:'Alex'}).waitFor()
   assert.equal((await state()).workouts.length,0)

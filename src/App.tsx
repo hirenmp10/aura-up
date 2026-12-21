@@ -1,4 +1,5 @@
 import { AnimatePresence } from 'framer-motion'
+import { AuraMark } from './components/AuraMark'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { initAuth, loadAccount, logout, useAuth } from './auth/useAuth'
@@ -53,7 +54,14 @@ export default function App() {
 }
 
 function Waiting({ text }: { text: string }) {
-  return <p role="status" className="grid min-h-dvh animate-pulse place-items-center font-bold text-fog">{text}</p>
+  return (
+    <div role="status" className="grid min-h-dvh place-items-center">
+      <div className="flex flex-col items-center gap-3">
+        <AuraMark size={56} className="motion-safe:animate-pulse" />
+        <p className="font-bold text-fog">{text}</p>
+      </div>
+    </div>
+  )
 }
 
 function WhenAuthKnown({ children }: { children: React.ReactNode }) {

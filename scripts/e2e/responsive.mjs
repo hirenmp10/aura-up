@@ -1,5 +1,5 @@
 // Mobile responsiveness check: builds the app without a backend (guest mode, nothing leaves the machine),
-// opts in to the labelled sample history so charts have content, then opens every main screen at six
+// opts in to the labelled sample history so charts have content, then opens every main screen at eight
 // widths. Fails on sideways scrolling, a missing heading, or navigation targets smaller than 40 px.
 //
 //   node scripts/e2e/responsive.mjs           (SKIP_BUILD=1 to reuse dist/, CHROMIUM_PATH=... for another browser)
@@ -11,8 +11,8 @@ import { chromium } from 'playwright'
 const OUT = process.env.OUT_DIR ?? 'walkthrough-output/responsive'
 const PORT = 4179
 const ORIGIN = `http://127.0.0.1:${PORT}`
-const WIDTHS = [[320, 640], [360, 740], [390, 844], [768, 1024], [1024, 768], [1366, 900]]
-const ROUTES = ['/', '/workouts', '/builder', '/calendar', '/nutrition', '/progress', '/analytics', '/body', '/muscles', '/rewards', '/coach', '/profile']
+const WIDTHS = [[320, 640], [360, 740], [390, 844], [412, 915], [430, 932], [768, 1024], [1024, 768], [1366, 900]]
+const ROUTES = ['/', '/workouts', '/builder', '/calendar', '/nutrition', '/progress', '/analytics', '/body', '/muscles', '/rewards', '/coach', '/profile', '/session']
 mkdirSync(OUT, { recursive: true })
 
 const env = { ...process.env, VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' }
@@ -40,7 +40,7 @@ await page.goto(ORIGIN)
 await page.getByRole('button', { name: /Splash|Aura/i }).click({ timeout: 5000 }).catch(() => {})
 await page.getByRole('button', { name: 'Get started' }).click()
 await page.getByPlaceholder('e.g. Priya').fill('Sam')
-for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Continue' }).click()
+for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Continue' }).click()
 await page.getByText('Explore with sample history').click()
 await page.getByRole('button', { name: 'Start training' }).click()
 await page.locator('h1').first().waitFor()

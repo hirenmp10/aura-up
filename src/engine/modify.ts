@@ -93,3 +93,18 @@ export function editExercise(s: PlannedSession, exerciseId: string, patch: Parti
 }
 
 export const removeExercise = (s: PlannedSession, exerciseId: string) => rebuild(s, keepGroups(s.exercises, (p) => p.exerciseId !== exerciseId))
+
+/**
+ * One set more (up to the level's cap) and 15 s less rest (never under 30 s).
+ * Weights are left alone: a heavier load needs logged evidence, not a button press.
+ */
+export function makeHarder(s: PlannedSession, c: Pick<Constraints, 'level'>): PlannedSession {
+  const cap = c.level === 'beginner' ? 3 : c.level === 'intermediate' ? 4 : 5
+  const list = s.exercises.map((p) => {
+    const e = exerciseById(p.exerciseId)
+    if (e.pattern === 'mobility' || e.measure === 'min') return p
+    return { ...p, sets: Math.min(cap, p.sets + 1), restSec: Math.max(30, p.restSec - 15) }
+  })
+  if (list.every((p, i) => p.sets === s.exercises[i].sets && p.restSec === s.exercises[i].restSec)) return s
+  return rebuild(s, list, `Made harder: one more set (up to ${cap} for your level), shorter rest. Weights unchanged.`)
+}

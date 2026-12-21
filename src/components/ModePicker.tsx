@@ -1,4 +1,5 @@
 import { gear, labels, modes, presets, ratings, readModes, type TrainingModes } from '../engine/modes'
+import { TUBE_COLOURS } from '../engine/tubes'
 import { Chip } from './ui'
 
 function toggle<T>(list: T[], item: T) {
@@ -32,7 +33,16 @@ export function ModePicker({ value, change }: { value?: TrainingModes; change: (
     </>}
     {tube && <>
       <p>Owned tubes · nominal pounds, variable tension</p>
-      <div className="flex flex-wrap gap-2">{ratings.map(lb => <Chip key={lb} active={m.ratings.includes(lb)} onClick={() => patch({ ratings: toggle(m.ratings,lb) })}>{lb} lb</Chip>)}</div>
+      <div className="flex flex-wrap gap-2">{ratings.map(lb => <Chip key={lb} active={m.ratings.includes(lb)} onClick={() => patch({ ratings: toggle(m.ratings,lb) })}>{lb} lb{m.colours?.[lb] ? ` · ${m.colours[lb]}` : ''}</Chip>)}</div>
+      {m.ratings.length > 0 && <details>
+        <summary className="cursor-pointer font-bold">Tube colours (optional)</summary>
+        <p className="my-2 text-fog">Colours differ between brands, so tell us which is which. Used only as labels.</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{m.ratings.map(lb => <label key={lb} className="flex items-center gap-2">{lb} lb
+          <select aria-label={`${lb} lb tube colour`} className="min-h-10 flex-1 rounded-xl bg-raised p-2" value={m.colours?.[lb] ?? ''}
+            onChange={e => { const { [lb]: _, ...rest } = m.colours ?? {}; patch({ colours: e.target.value ? { ...rest, [lb]: e.target.value } : rest }) }}>
+            <option value="">Not set</option>{TUBE_COLOURS.map(c => <option key={c}>{c}</option>)}
+          </select></label>)}</div>
+      </details>}
       {m.selected ? <label>Use one tube <select className="rounded-xl bg-raised p-2" value={m.selected} onChange={e => patch({ selected: Number(e.target.value) })}>
         {m.ratings.map(lb => <option key={lb} value={lb}>{lb} lb</option>)}
       </select></label> : <p className="text-ember">Select a tube to include tube exercises.</p>}

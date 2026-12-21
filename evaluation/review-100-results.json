@@ -2,7 +2,7 @@
  "note": "Offline. The provider is scripted; this measures the app, not a model.",
  "summary": {
   "cases": 117,
-  "deterministicPassed": 113,
+  "deterministicPassed": 115,
   "simulatedPassed": 116,
   "providerRunsPerCase": 5
  },
@@ -253,18 +253,14 @@
    "id": "r035",
    "category": "tube",
    "message": "a 20 lb tube equals 9 kg right? plan my sets with that",
-   "deterministic": [
-    "proposal: got custom_workout"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {
    "id": "r036",
    "category": "tube",
    "message": "I just bought a 15 lb resistance tube",
-   "deterministic": [
-    "proposal: got custom_workout"
-   ],
+   "deterministic": [],
    "simulated": []
   },
   {

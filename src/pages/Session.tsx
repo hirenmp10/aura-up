@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion'
-import { Check, Plus, Timer, Trash2, Trophy, X } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { Check, Pause, Play, Plus, Repeat2, SkipForward, Timer, Trash2, Trophy, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ExerciseBrowser } from '../components/ExerciseBrowser'
 import { WorkoutReview } from '../components/coach/WorkoutReview'
@@ -9,15 +9,30 @@ import { LimitNote } from '../components/LimitNote'
 import { useNow } from '../components/RestTimer'
 import { Button, Card, NumberInput, ProgressBar, Sheet, cx } from '../components/ui'
 import { exerciseById } from '../data/exercises'
+import { constraintsFor } from '../engine/generator'
+import { activeSeconds, currentIndex, pause, previousPerformance, replaceInSession, resume, sessionReplacements, setNote, setSkipped } from '../engine/player'
 import { groupLabels } from '../engine/workouts'
 import { doneSets, fromUnit, toUnit, workoutVolume } from '../lib/calc'
-import { clock } from '../lib/date'
+import { clock, dayLabel, todayKey } from '../lib/date'
+import { trainingInput } from '../store/training'
 import { useStore } from '../store/useStore'
-import type { WorkoutLog } from '../types'
+import type { Session as ActiveSession, WorkoutLog } from '../types'
+
+/** Applies a pure player transition to the active session. */
+const edit = (fn: (s: ActiveSession, now: number) => ActiveSession | null) =>
+  useStore.getState().update((d) => {
+    const next = d.session && fn(d.session, Date.now())
+    return next ? { session: next } : {}
+  })
 
 export default function Session() {
-  const { session, profile, addExercise, removeExercise, addSet, removeSet, updateSet, startRest, finishWorkout, discardWorkout } = useStore()
+  const { session, profile, workouts, addExercise, removeExercise, addSet, removeSet, updateSet, startRest, stopRest, finishWorkout, discardWorkout } = useStore()
   const [picker, setPicker] = useState(false)
+  const [swap, setSwap] = useState<number | null>(null)
+  const limits = useMemo(() => {
+    const input = profile ? trainingInput(useStore.getState(), todayKey()) : null
+    return input ? { input, c: constraintsFor(input) } : null
+  }, [profile])
   const [confirm, setConfirm] = useState<'finish' | 'discard' | null>(null)
   const [summary, setSummary] = useState<WorkoutLog | null>(null)
   const unit = profile!.unit
@@ -35,9 +50,12 @@ export default function Session() {
     )
   }
 
-  const total = session.exercises.reduce((a, e) => a + e.sets.length, 0)
+  const total = session.exercises.reduce((a, e) => a + (e.skipped ? e.sets.filter((x) => x.done).length : e.sets.length), 0)
   const done = doneSets(session)
   const groups = groupLabels(session.exercises)
+  const current = currentIndex(session)
+  const paused = !!session.pausedAt
+  const options = swap !== null && limits ? sessionReplacements(session, swap, limits.c) : []
   /** Linked exercises are done back to back, so rest only after the last one in the group. */
   const rest = (ex: number) => {
     const item = session.exercises[ex]
@@ -54,9 +72,13 @@ export default function Session() {
         <div className="mb-2 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="display truncate text-3xl">{session.name}</h1>
-            <p className="flex items-center gap-1.5 text-sm font-bold text-fog"><Timer size={14} /><Elapsed since={session.startedAt} /> · {done}/{total} sets</p>
+            <p className="flex items-center gap-1.5 text-sm font-bold text-fog"><Timer size={14} /><Elapsed session={session} />{paused && ' · paused'} · {done}/{total} sets</p>
           </div>
-          <Button disabled={!done} onClick={() => (done < total ? setConfirm('finish') : finish())}>Finish</Button>
+          <div className="flex shrink-0 gap-2">
+            <Button variant="ghost" aria-label={paused ? 'Resume workout' : 'Pause workout'} className="!px-3"
+              onClick={() => { if (!paused) stopRest(); edit(paused ? resume : pause) }}>{paused ? <Play size={17} /> : <Pause size={17} />}</Button>
+            <Button disabled={!done} onClick={() => (done < total ? setConfirm('finish') : finish())}>Finish</Button>
+          </div>
         </div>
         <ProgressBar value={done} max={total} />
       </div>
@@ -69,16 +91,27 @@ export default function Session() {
           const repsLabel = info.measure === 'reps' ? 'Reps' : info.measure === 'sec' ? 'Seconds' : 'Minutes'
           const grid = 'grid grid-cols-[2rem_1fr_1fr_2.75rem_2rem] items-center gap-2'
           return (
-            <Card key={`${item.exerciseId}-${ex}`} className={cx('!p-4', groups[ex] && '!border-lime/50')}>
+            <Card key={`${item.exerciseId}-${ex}`} className={cx('!p-4', groups[ex] && '!border-lime/50', ex === current && 'ring-2 ring-lime/60', item.skipped && 'opacity-60')}>
+              {ex === current && <p className="mb-1 text-xs font-extrabold uppercase text-lime" data-testid="current-exercise">Now</p>}
               {groups[ex] && <p className="mb-1 text-xs font-extrabold uppercase text-lime">{groups[ex]} · no rest until the last one</p>}
-              <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="mb-2 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h2 className="display text-2xl">{info.name}</h2>
                   {tube && <p className="text-xs text-fog">{info.cues.join(' ')}</p>}
                   <LimitNote id={item.exerciseId} />
+                  <PreviousLine workouts={workouts} exerciseId={item.exerciseId} sessionId={session.id} unit={unit} measure={info.measure} weighted={weighted} />
                 </div>
                 <button type="button" aria-label={`Remove ${info.name}`} onClick={() => removeExercise(ex)} className="grid size-9 place-items-center text-fog hover:text-ember"><Trash2 size={17} /></button>
               </div>
+              <div className="mb-2 flex flex-wrap gap-2">
+                <Button variant="ghost" className="!min-h-10 !px-3 text-xs" aria-pressed={!!item.skipped} onClick={() => edit((s, now) => setSkipped(s, ex, !item.skipped, now))}>
+                  <SkipForward size={14} /> {item.skipped ? 'Bring back' : 'Skip'}
+                </Button>
+                {!item.sets.some((x) => x.done) && limits && (
+                  <Button variant="ghost" className="!min-h-10 !px-3 text-xs" onClick={() => setSwap(ex)}><Repeat2 size={14} /> Replace</Button>
+                )}
+              </div>
+              {item.skipped ? <p className="text-sm text-fog">Skipped. Unfinished sets won’t be saved.</p> : <>
               <div className={cx(grid, 'mb-1 text-center text-[11px] font-bold uppercase text-fog')}>
                 <span>Set</span><span>{weighted ? `Weight (${unit})` : 'Load'}</span><span>{repsLabel}</span><span>Done</span><span />
               </div>
@@ -91,6 +124,7 @@ export default function Session() {
                   <NumberInput label={`${info.name} set ${i + 1} ${repsLabel}`} value={s.reps} min={1} max={999} className="text-center" onChange={(reps) => updateSet(ex, i, { reps })} />
                   <motion.button
                     type="button" whileTap={{ scale: 0.8 }} aria-pressed={s.done} aria-label={`Mark ${info.name} set ${i + 1} done`}
+                    disabled={paused}
                     onClick={() => { updateSet(ex, i, { done: !s.done }); if (!s.done) rest(ex) }}
                     className={cx('grid h-11 place-items-center rounded-xl border', s.done ? 'border-lime bg-lime text-ink' : 'border-line text-fog')}
                   ><Check size={19} strokeWidth={3} /></motion.button>
@@ -103,6 +137,13 @@ export default function Session() {
                 return <SetTimer key={next} set={next + 1} seconds={seconds} onDone={() => { updateSet(ex, next, { done: true }); rest(ex) }} />
               })()}
               <Button variant="ghost" className="mt-1 w-full !min-h-10" onClick={() => addSet(ex)}><Plus size={15} /> Add set</Button>
+              </>}
+              <details className="mt-2 text-sm" open={!!session.notes?.[item.exerciseId]}>
+                <summary className="cursor-pointer text-xs font-bold text-fog">Note{session.notes?.[item.exerciseId] ? '' : ' (optional)'}</summary>
+                <textarea aria-label={`${info.name} note`} maxLength={500} rows={2} className="mt-1 w-full rounded-xl border border-line bg-raised p-2"
+                  placeholder="Seat height, grip, how it felt…" value={session.notes?.[item.exerciseId] ?? ''}
+                  onChange={(e) => edit((s, now) => setNote(s, item.exerciseId, e.target.value, now))} />
+              </details>
             </Card>
           )
         })}
@@ -111,6 +152,18 @@ export default function Session() {
       <Button variant="ghost" className="mt-4 w-full" onClick={() => setPicker(true)}><Plus size={16} /> Add exercise</Button>
       <Button variant="danger" className="mt-3 w-full" onClick={() => setConfirm('discard')}>Discard workout</Button>
 
+      <Sheet open={swap !== null} onClose={() => setSwap(null)} title="Replace exercise">
+        {!options.length && <p className="text-sm text-fog">No safe alternative fits your equipment and limits.</p>}
+        <ul className="space-y-2">
+          {options.map((o) => (
+            <li key={o.id}><Button variant="ghost" className="w-full justify-start" onClick={() => {
+              if (swap !== null && limits) edit((s, now) => replaceInSession(s, swap, o.id, limits.input, limits.c, now))
+              setSwap(null)
+            }}>{o.name} <span className="text-xs text-fog">· {o.equipment}</span></Button></li>
+          ))}
+        </ul>
+        <p className="mt-3 text-xs text-fog">Only alternatives that fit your equipment, injuries and avoided exercises are listed.</p>
+      </Sheet>
       <Sheet open={picker} onClose={closePicker} title="Add exercise">
         <ExerciseBrowser mode="add" onSelect={(e) => { addExercise(e.id); setPicker(false) }} />
       </Sheet>
@@ -155,9 +208,20 @@ function Running({ endsAt, onDone, onCancel }: { endsAt: number; onDone: () => v
 }
 
 /** Ticks on its own so the whole set list doesn't re-render every second. */
-function Elapsed({ since }: { since: number }) {
+function Elapsed({ session }: { session: ActiveSession }) {
   const now = useNow(1000)
-  return <span className="tabular-nums">{clock((now - since) / 1000)}</span>
+  return <span className="tabular-nums">{clock(activeSeconds(session, now))}</span>
+}
+
+/** What the user did last time, from their own real workouts. */
+function PreviousLine({ workouts, exerciseId, sessionId, unit, measure, weighted }: {
+  workouts: WorkoutLog[]; exerciseId: string; sessionId?: string; unit: 'kg' | 'lb'; measure: 'reps' | 'sec' | 'min'; weighted: boolean
+}) {
+  const last = previousPerformance(workouts, exerciseId, sessionId)
+  if (!last) return <p className="text-xs text-fog">First time logging this one.</p>
+  const amount = `${last.best.reps} ${measure === 'reps' ? 'reps' : measure === 'sec' ? 's' : 'min'}`
+  const load = weighted && last.best.weight ? ` @ ${Math.round(toUnit(last.best.weight, unit) * 10) / 10} ${unit}` : ''
+  return <p className="text-xs text-fog" data-testid="previous">Last time ({dayLabel(last.date)}): {last.sets} sets, best {amount}{load}</p>
 }
 
 function Complete({ log }: { log: WorkoutLog }) {

@@ -3,10 +3,10 @@ import { useState } from 'react'
 import { todayKey } from '../../lib/date'
 import { recordConsent, type GatewayStatus } from '../../services/aiGateway'
 import { buildContext } from '../../services/coachContext'
-import { conflicts, expiry, preferenceKind, addMemory, clearConversations, clearMemory, deleteMemory, hasAiConsent, setPersonalise } from '../../store/coach'
+import { conflicts, expiry, preferenceKind, addMemory, clearConversations, clearMemory, deleteMemory, hasAiConsent, setPersonalise, setTone, COACH_TONES, TONE_LABELS } from '../../store/coach'
 import { uid, useStore } from '../../store/useStore'
 import { Toggle } from '../ProfileFields'
-import { Button, Sheet, inputClass } from '../ui'
+import { Button, Chip, Sheet, inputClass } from '../ui'
 
 export function PrivacySheet({ open, onClose, status }: { open: boolean; onClose: () => void; status: GatewayStatus }) {
   const state = useStore()
@@ -32,8 +32,15 @@ export function PrivacySheet({ open, onClose, status }: { open: boolean; onClose
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="Privacy & memory">
+    <Sheet open={open} onClose={onClose} title="Coach settings & privacy">
       <div className="space-y-5 text-sm">
+        <fieldset>
+          <legend className="font-bold">Coaching style</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {COACH_TONES.map((t) => <Chip key={t} active={(coach.tone ?? 'friendly') === t} onClick={() => update((d) => setTone(d, t))}>{TONE_LABELS[t]}</Chip>)}
+          </div>
+          <p className="mt-2 text-xs text-fog">Changes how replies are worded, not what they say. Saved on this device.</p>
+        </fieldset>
         <div>
           <Toggle label="Allow an external AI service" checked={consent} onChange={(v) => void changeConsent(v)} />
           <p className="mt-2 text-xs text-fog">

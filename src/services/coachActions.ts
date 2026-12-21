@@ -10,7 +10,7 @@ import { exerciseById, TRAINING_LIBRARY } from '../data/exercises'
 import { isAllowed } from '../engine/constraints'
 import { recoveryTrends } from '../engine/analytics'
 import { constraintsFor, generateSession, FOCUS_TITLES } from '../engine/generator'
-import { makeEasier, shorten, substitutes, swapExercise, withoutEquipment } from '../engine/modify'
+import { makeEasier, makeHarder, shorten, substitutes, swapExercise, withoutEquipment } from '../engine/modify'
 import { applyReadiness, readiness } from '../engine/readiness'
 import { reportText, weeklyReport } from '../engine/report'
 import { moveProblem } from '../engine/schedule'
@@ -36,9 +36,20 @@ export interface Proposal {
   /** absent for information-only results: there is nothing to confirm */
   apply?: (d: Data, newId: () => string) => Partial<Data>
   confirmLabel?: string
+  /** set on workout proposals: the session the card shows and the limits every edit is checked against */
+  session?: PlannedSession
+  limits?: Constraints
 }
 
-export const previewKey = (p: ProposalResult) => JSON.stringify(p)
+/** The card's own edits to a proposed workout. Each one is re-checked; nothing is saved until confirmed. */
+export type WorkoutEdit = { kind: 'easier' } | { kind: 'harder' } | { kind: 'shorten'; minutes: number } | { kind: 'swap'; from: string; to: string }
+
+/** Session and limits are left out, so previews pinned before they existed still match. */
+export const previewKey = (p: ProposalResult) => {
+  if ('rejected' in p) return JSON.stringify(p)
+  const { session: _s, limits: _l, ...rest } = p
+  return JSON.stringify(rest)
+}
 export type ProposalResult = Proposal | { rejected: string }
 
 const no = (rejected: string): ProposalResult => ({ rejected })
@@ -61,13 +72,7 @@ export function propose(action: AiAction, d: Data, today: string): ProposalResul
     // The check-in limits apply to anything proposed.
     const safe = ready ? applyReadiness(session, ready, input, limits) : session
     if (!safe?.exercises.length || safe.exercises.some(p => !isAllowed(exerciseById(p.exerciseId), limits))) return no('No safe exercises fit that with your limits and equipment.')
-    return {
-      title,
-      lines: [`About ${safe.minutes} minutes, replacing today’s plan:`, ...sessionLines(safe)],
-      warnings: [...(note ? [note] : []), ...safe.notes],
-      confirmLabel: 'Use this workout',
-      apply: (now) => setDaySession(now, today, safe),
-    }
+    return workoutProposal(safe, title, limits, note ? [note] : [], today)
   }
 
 
@@ -299,16 +304,73 @@ export function propose(action: AiAction, d: Data, today: string): ProposalResul
   }
 }
 
+function workoutProposal(session: PlannedSession, title: string, limits: Constraints, extra: string[], today: string): Proposal {
+  return {
+    title,
+    lines: [`About ${session.minutes} minutes, replacing today’s plan:`, ...sessionLines(session)],
+    warnings: [...extra, ...session.notes],
+    confirmLabel: 'Use this workout',
+    session,
+    limits,
+    apply: (now) => setDaySession(now, today, session),
+  }
+}
+
+/**
+ * Applies the card's edits to a workout proposal, rebuilt from current data.
+ * Every step is checked against the same limits as the original: equipment, injuries,
+ * avoided exercises and today's check-in. One failing edit rejects the whole result.
+ */
+export function refineWorkout(action: AiAction, edits: WorkoutEdit[], d: Data, today: string): ProposalResult {
+  const base = propose(action, d, today)
+  if (!edits.length || 'rejected' in base) return base
+  if (!base.session || !base.limits) return no('This suggestion can’t be edited.')
+  const input = trainingInput(d, today)!
+  const limits = base.limits
+  const check = d.checkIns.find((x) => x.date === today)
+  const ready = check ? readiness(check) : null
+  let session = base.session
+  for (const edit of edits) {
+    let next = session
+    if (edit.kind === 'easier') next = makeEasier(session)
+    else if (edit.kind === 'harder') {
+      if (ready && ready.suggestion !== 'normal') return no('Today’s check-in asks for an easier day, so I can’t make this harder.')
+      next = makeHarder(session, limits)
+      if (next === session) return no('This is already at the most sets for your level.')
+    } else if (edit.kind === 'shorten') {
+      if (!(edit.minutes >= 10 && edit.minutes < session.minutes)) return no(`Pick a time shorter than ${session.minutes} minutes and at least 10.`)
+      next = shorten(session, edit.minutes)
+    } else {
+      if (!session.exercises.some((p) => p.exerciseId === edit.from)) return no('That exercise isn’t in this workout any more.')
+      const options = substitutes(edit.from, limits, session.exercises.map((p) => p.exerciseId))
+      if (!options.some((o) => o.id === edit.to)) return no('That replacement doesn’t fit your equipment and limits.')
+      next = swapExercise(session, edit.from, edit.to, input, limits)
+    }
+    if (!next.exercises.length || next.exercises.some((p) => !isAllowed(exerciseById(p.exerciseId), limits))) return no('That change leaves no safe workout.')
+    session = next
+  }
+  const kept = base.warnings.filter((w) => !base.session!.notes.includes(w))
+  const result = workoutProposal(session, base.title, limits, kept, today)
+  return { ...result, title: `${base.title} (edited)` }
+}
+
+/** Replacement choices for one exercise in a proposed workout, already checked against its limits. */
+export function replacementsFor(result: Proposal, exerciseId: string, max = 4) {
+  if (!result.session || !result.limits) return []
+  return substitutes(exerciseId, result.limits, result.session.exercises.map((p) => p.exerciseId)).slice(0, max)
+}
+
 /**
  * Applies or declines one proposal on a message, and records the decision.
  * The proposal is rebuilt from current data, so a stale preview can't be applied.
  */
-export function decide(d: Data, conversationId: string, messageId: string, index: number, decision: 'accepted' | 'rejected', today: string, newId: () => string): { patch: Partial<Data>; error: string | null } {
+export function decide(d: Data, conversationId: string, messageId: string, index: number, decision: 'accepted' | 'rejected', today: string, newId: () => string, edits: WorkoutEdit[] = []): { patch: Partial<Data>; error: string | null } {
   const message = d.coach.conversations.find((c) => c.id === conversationId)?.messages.find((m) => m.id === messageId)
   const item = message?.proposals?.[index]
   if (!message || !item || item.decision) return { patch: {}, error: 'That suggestion is no longer available.' }
-  const result = propose(item.action, d, today)
-  if (decision === 'accepted' && item.preview && previewKey(result) !== item.preview) return {patch:{},error:'Your data changed. Ask for a fresh preview.'}
+  // The pinned preview is of the original suggestion; edits are re-applied on top of it.
+  if (decision === 'accepted' && item.preview && previewKey(propose(item.action, d, today)) !== item.preview) return {patch:{},error:'Your data changed. Ask for a fresh preview.'}
+  const result = decision === 'accepted' ? refineWorkout(item.action, edits, d, today) : propose(item.action, d, today)
   if (decision === 'accepted') {
     if (message.date !== today) return { patch: {}, error: 'That suggestion is out of date. Ask again.' }
     if ('rejected' in result) return { patch: {}, error: result.rejected }

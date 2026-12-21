@@ -31,6 +31,23 @@ const REVIEW = /review|difficult|too hard|couldn['’]?t finish|flagged|final tw
 const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`)
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
+/** The training area a logged workout mostly hit: legs, upper body or both. */
+function areaOf(w: WorkoutLog): Focus {
+  const groups = w.exercises.filter((e) => e.sets.some((s) => s.done)).map((e) => exerciseById(e.exerciseId)?.muscle)
+  const legs = groups.filter((g) => g === 'Legs').length
+  const upper = groups.filter((g) => g && ['Chest', 'Back', 'Shoulders', 'Arms'].includes(g)).length
+  return legs && legs >= upper * 2 ? 'legs' : upper && upper >= legs * 2 ? 'upper' : 'full'
+}
+
+/** "a full-body session", "an upper-body session", "a leg session". */
+function sessionOf(focus: Focus) {
+  const label = ({ full: 'full-body', upper: 'upper-body', lower: 'lower-body', legs: 'leg' } as Partial<Record<Focus, string>>)[focus] ?? focus
+  return `${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label} session`
+}
+
+/** Monday of the week that holds a date key. */
+const mondayOf = (key: string) => addDays(key, -((new Date(`${key}T12:00:00`).getDay() + 6) % 7))
+
 /** Best completed set of one exercise in each workout that has one, oldest first: heaviest, then most reps. */
 function bestSets(id: string, logs: WorkoutLog[]) {
   return logs.flatMap((w) => {
@@ -79,7 +96,7 @@ function neglected(workouts: WorkoutLog[], today: string): { focus: Focus; evide
 const CARRY = ['minutes', 'venue', 'modes', 'pounds', 'easier', 'harder', 'tired', 'focus', 'beast', 'onlyKit', 'basedOnHistory'] as const
 const hasSlots = (u: Understanding) => CARRY.some((k) => u[k] !== undefined)
 /** Turns that ask about something else end a refinement chain. */
-const otherIntent = (u: Understanding) => !!(u.compareLast || u.improving || u.replaceLast || u.dislikes || u.days || u.quitGym || u.skill || u.tomorrow || u.explain || u.setModes || u.progressOf)
+const otherIntent = (u: Understanding) => !!(u.compareLast || u.improving || u.replaceLast || u.dislikes || u.days || u.quitGym || u.skill || u.tomorrow || u.explain || u.setModes || u.progressOf || u.weekSummary || u.repeat)
 const REFINES = /^(?:ok(?:ay)?|and|but|actually|also|now|then|instead|make it|can you make it|maybe|what about|how about)\b|\b(?:though|instead|too)\W*$/
 const FRESH = /\b(?:give me|make me|build me|create|design|suggest|plan me|i want|i need|can i get)\b[^.]{0,30}\b(?:workout|session|routine)\b/
 
@@ -176,6 +193,33 @@ export function planReply(question: string, state: CoachState, history: ChatTurn
     return reply('replace_last', `Here are swaps for the last ${n === 1 ? 'exercise' : `${n} exercises`} in today’s plan (${list(names)}). Replacements train the same movement or muscle and fit your equipment and limits.`, [{ type: 'replace_last', count: n }])
   }
 
+  if (u.weekSummary) {
+    const start = u.weekSummary === 'this' ? mondayOf(today) : addDays(mondayOf(today), -7)
+    const end = u.weekSummary === 'this' ? today : addDays(start, 6)
+    const week = logs.filter((w) => w.date >= start && w.date <= end)
+    const label = `${u.weekSummary === 'this' ? 'This week' : 'Last week'} (${start} to ${end})`
+    if (!week.length) return reply('week_summary', `${label}: no completed workouts recorded.`)
+    const sets = week.reduce((n, w) => n + doneSets(w), 0)
+    const minutes = week.reduce((n, w) => n + (w.durationMin || 0), 0)
+    return reply('week_summary', [`${label}: ${plural(week.length, 'workout')}, ${plural(sets, 'completed set')}, ${minutes} min.`, ...week.map(sessionSummary)].join('\n'))
+  }
+
+  if (u.repeat) {
+    const day = addDays(today, -1)
+    const yesterday = logs.filter((w) => w.date === day).at(-1)
+    const source = u.repeat === 'yesterday' ? yesterday : logs.at(-1)
+    if (!source) return reply('repeat', u.repeat === 'yesterday' && logs.length ? `I don’t see a completed workout yesterday. Your last one was ${logs.at(-1)!.name} on ${logs.at(-1)!.date}. Say “same as last time” to base today on it.` : 'There’s no completed workout recorded yet to repeat.')
+    const focus = areaOf(source)
+    const minutes = Math.max(10, Math.min(120, u.minutes ?? source.durationMin ?? input.profile.sessionMinutes))
+    const easier = !!(u.easier || u.tired)
+    const modes = todaysModes(u, kit)
+    const action: AiAction = { type: 'custom_workout', focus, minutes, ...(u.venue && { venue: u.venue }), ...(modes && { modes }), ...(easier && { easier: true }) }
+    const names = [...new Set(source.exercises.filter((e) => e.sets.some((x) => x.done)).map((e) => exerciseById(e.exerciseId)?.name).filter(Boolean))].slice(0, 4)
+    return reply('repeat',
+      `Based on ${source.name} on ${source.date} (${list(names as string[])}): ${sessionOf(focus)} of up to ${minutes} minutes${easier ? ', with fewer sets and longer rests' : ''}. It uses the same focus and your current kit, not an exact copy of every set. It only replaces today.`,
+      [action], [sessionSummary(source)])
+  }
+
   if (u.compareLast) {
     const recent = logs.slice(-u.compareLast)
     if (!recent.length) return reply('compare', 'There are no completed workouts recorded yet, so there’s nothing to compare.')
@@ -214,7 +258,20 @@ export function planReply(question: string, state: CoachState, history: ChatTurn
     const verdict = !trends.length
       ? 'No single exercise has three logged sessions yet, so I can’t measure a trend honestly.'
       : up.length > flat.length ? 'Yes — on the evidence you’ve logged, most repeated exercises are moving up.' : up.length ? 'Partly. Some exercises are moving up, others are flat or down.' : 'Not on these numbers: your repeated exercises are flat or down.'
-    return reply('improving', [verdict, ...lines, 'Trends compare first and last best sets; they can’t judge technique or how a set felt.'].join('\n'))
+    const factors: string[] = []
+    if (u.stalled) {
+      const recent = logs.filter((w) => w.date >= addDays(today, -27))
+      const planned = input.profile.trainingDays.length * 4
+      factors.push(`Last 28 days: ${plural(recent.length, 'completed workout')} against about ${planned} planned.`)
+      const rated = recent.filter((w) => w.feedback)
+      if (rated.length) {
+        const avg = rated.reduce((n, w) => n + w.feedback!.difficulty, 0) / rated.length
+        factors.push(`Average difficulty you rated: ${avg.toFixed(1)}/5${avg < 2.5 ? ', so sessions may be too easy to drive change' : avg > 4 ? ', so recovery may be holding you back' : ''}.`)
+      }
+      if (flat.length) factors.push(`Flat or down: ${list(flat.slice(0, 3).map((t) => exerciseById(t.exerciseId).name))}. Adding a rep or a small load step there is the usual next move.`)
+      factors.push('Sleep, food and stress also matter, and I can’t see them from your log.')
+    }
+    return reply('improving', [verdict, ...lines, ...factors, 'Trends compare first and last best sets; they can’t judge technique or how a set felt.'].join('\n'))
   }
 
   if (u.skill === 'pullup') {
@@ -245,12 +302,16 @@ export function planReply(question: string, state: CoachState, history: ChatTurn
   }
 
   // A one-off session shaped by today's constraints.
-  const changesToday = u.venue || u.pounds || u.beast || u.modes?.length || u.basedOnHistory || (u.tired && u.wantsWorkout) || (u.focus && u.wantsWorkout && u.focus !== session?.focus)
+  const changesToday = u.skipFocus || u.venue || u.pounds || u.beast || u.modes?.length || u.basedOnHistory || (u.tired && u.wantsWorkout) || (u.focus && u.wantsWorkout && u.focus !== session?.focus)
   // "This weekend" on a Saturday or Sunday means today.
   const weekendNow = /^(this|on the|at the|over the) weekend$/.test(u.when ?? '') && [0, 6].includes(new Date(`${today}T12:00:00`).getDay())
   if (u.tomorrow && !weekendNow && (u.wantsWorkout || u.venue)) {
     const when = u.when ?? 'tomorrow'
     return reply('tomorrow', `That’s about ${when}, so I’ve left today’s plan alone. Ask me ${when === 'tomorrow' ? 'tomorrow' : 'on the day'} and I’ll build the session around what you have then. To keep it in mind until then, say “Remember …”.`)
+  }
+  // "bro i'm tired today": a lighter version of today's own plan, still behind confirmation.
+  if (u.tired && !u.wantsWorkout && !u.tomorrow && !otherIntent(u) && session?.exercises.length) {
+    return reply('easier_today', `Thanks for telling me. Here’s a lighter version of today’s ${session.title}: fewer sets and longer rests. Nothing changes until you confirm.`, [{ type: 'modify_today', change: 'easier' }])
   }
   // Recovery requests keep their dedicated recovery session.
   if (u.wantsWorkout && changesToday && u.focus !== 'mobility') {
@@ -266,11 +327,11 @@ export function planReply(question: string, state: CoachState, history: ChatTurn
     const where = u.venue === 'home' ? 'at home' : u.venue === 'gym' ? 'at the gym' : ''
     const shown = (modes ?? []).filter((m) => m !== 'home' && m !== 'gym')
     const kitText = u.pounds ? ` with your ${u.pounds} lb tube` : shown.length ? ` with ${list(shown.map((m) => labels[m]))}` : ''
-    const opener = u !== asked ? 'Updated. ' : u.venue === 'home' && /gym/.test(u.text) ? 'No gym today — no problem. ' : u.tired ? 'Thanks for telling me you’re tired; I’ll keep it lighter. ' : u.beast ? 'Beast Mode it is. ' : ''
+    const opener = u !== asked ? 'Updated. ' : u.skipFocus ? `No ${u.skipFocus === 'legs' ? 'legs' : u.skipFocus === 'upper' ? 'upper body' : u.skipFocus} today. ` : u.venue === 'home' && /gym/.test(u.text) ? 'No gym today — no problem. ' : u.tired ? 'Thanks for telling me you’re tired; I’ll keep it lighter. ' : u.beast ? 'Beast Mode it is. ' : ''
     const basis = pick ? `${pick.evidence} ${focus === 'full' && !u.focus ? 'That’s fairly balanced, so it’s full-body.' : 'I picked the area you’ve trained least.'} ` : ''
     const owned = u.pounds && kit?.ratings.length && !kit.ratings.includes(u.pounds) ? ` Your profile lists ${list(kit.ratings.map((r) => `${r} lb`))}; this one-off uses the ${u.pounds} lb you mentioned.` : ''
     return reply('custom_workout',
-      `${opener}Here’s a ${focus === 'full' ? 'full-body' : focus} session of up to ${minutes} minutes ${where}${kitText}${easier ? ', with fewer sets and longer rests' : ''}. ${basis}It only replaces today; your weekly plan stays the same.${owned}`.replace(/\s+/g, ' ').trim(),
+      `${opener}Here’s ${sessionOf(focus)} of up to ${minutes} minutes ${where}${kitText}${easier ? ', with fewer sets and longer rests' : ''}. ${basis}It only replaces today; your weekly plan stays the same.${owned}`.replace(/\s+/g, ' ').trim(),
       [action], pick ? [pick.evidence] : [])
   }
   return null

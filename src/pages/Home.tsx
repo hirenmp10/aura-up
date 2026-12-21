@@ -1,8 +1,11 @@
-﻿import { motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { ArrowRight, Flame, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Rings } from '../components/Rings'
+import { AtAGlance } from '../components/home/AtAGlance'
+import { QuickActions } from '../components/home/QuickActions'
+import { weekStreak } from '../engine/gamify'
 import { Adjustments } from '../components/training/Adjustments'
 import { CheckInCard } from '../components/training/CheckInCard'
 import { InsightsCard } from '../components/training/InsightsCard'
@@ -11,12 +14,13 @@ import { useTraining } from '../components/training/useTraining'
 import { WeekStrip } from '../components/training/WeekStrip'
 import { Card, DemoBanner, ProgressBar, SectionTitle, Segmented, cx } from '../components/ui'
 import { WaterTracker } from '../components/WaterTracker'
-import { streaks, sumFood } from '../lib/calc'
+import { sumFood } from '../lib/calc'
 import { dayLabel, fmt, lastDays, todayKey } from '../lib/date'
 import { useStore } from '../store/useStore'
 
 export default function Home() {
-  const { profile, targets, food, water, workouts } = useStore()
+  const state = useStore()
+  const { profile, targets, food, water, workouts } = state
   const t = useTraining()
   const today = todayKey()
   const todays = workouts.filter((w) => w.date === today)
@@ -24,6 +28,7 @@ export default function Home() {
   const eaten = sumFood(food.filter((f) => f.date === today))
   const waterMl = water.filter((w) => w.date === today).reduce((a, w) => a + w.ml, 0)
 
+  const streak = weekStreak(state, today)
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
   const rings = [
@@ -39,14 +44,19 @@ export default function Home() {
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-fog">{fmt(today, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <h1 className="display mt-1 text-4xl sm:text-5xl">{greeting}, <span className="text-lime">{profile!.name}</span></h1>
         </div>
-        <Link to="/progress" className="flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-panel px-3 py-2 text-sm font-extrabold" aria-label={`${streaks(workouts).current} day streak`}>
-          <Flame size={17} className="text-ember" /> {streaks(workouts).current}
+        <Link to="/progress" className="flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-panel px-3 py-2 text-sm font-extrabold" aria-label={`${streak} week streak of meeting your training target`}>
+          <Flame size={17} className="text-ember" /> {streak} wk
         </Link>
       </header>
       <DemoBanner />
-      <Link to="/workouts" className="mb-4 inline-block text-sm font-bold text-lime">Change training mode for today →</Link>
+      <QuickActions t={t} />
 
       <div className="grid gap-4 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-7"><TodayCard t={t} />
+          <Link to="/workouts" className="mt-2 inline-block text-sm font-bold text-lime">Change training mode for today →</Link></div>
+        <div className="min-w-0 lg:col-span-5"><CheckInCard t={t} /></div>
+        <div className="min-w-0 lg:col-span-12"><AtAGlance t={t} /></div>
+
         <Card className="lg:col-span-5">
           <SectionTitle title="Today's activity" />
           <div className="flex items-center justify-between gap-4">
@@ -64,9 +74,6 @@ export default function Home() {
           </div>
         </Card>
 
-        <div className="min-w-0 lg:col-span-7"><TodayCard t={t} /></div>
-
-        <div className="min-w-0 lg:col-span-5"><CheckInCard t={t} /></div>
         <div className="min-w-0 lg:col-span-7"><WeekStrip t={t} /></div>
         <div className="min-w-0 lg:col-span-6"><Adjustments /></div>
         <div className="min-w-0 lg:col-span-6"><InsightsCard t={t} /></div>

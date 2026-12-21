@@ -4,6 +4,10 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Logo } from '../components/Layout'
 import { ExperienceFields, GoalFields, PersonalFields, PreferenceFields, Toggle } from '../components/ProfileFields'
+import { CoachingFields } from '../components/onboarding/CoachingFields'
+import { PlanPreview } from '../components/onboarding/PlanPreview'
+import type { ExercisePrefs } from '../engine/types'
+import type { CoachTone } from '../store/coach'
 import { Button, DemoTag, Photo } from '../components/ui'
 import { IMAGES } from '../data/images'
 import { useAuth } from '../auth/useAuth'
@@ -13,9 +17,11 @@ import { useStore } from '../store/useStore'
 
 const STEPS = [
   { title: 'About you', sub: 'Used to personalise your targets.', Fields: PersonalFields },
-  { title: 'Your goal', sub: 'What are you training for?', Fields: GoalFields },
+  { title: 'Your goals', sub: 'What are you training for?', Fields: GoalFields },
   { title: 'Experience', sub: 'So we start at the right level.', Fields: ExperienceFields },
   { title: 'Preferences', sub: 'You can change these any time.', Fields: PreferenceFields },
+  { title: 'Coaching', sub: 'Optional. Skip ahead if you like.', Fields: null },
+  { title: 'Your plan', sub: 'Check it, edit anything, then start.', Fields: null },
 ]
 
 export default function Onboarding() {
@@ -24,6 +30,8 @@ export default function Onboarding() {
   const signedIn = useAuth((s) => !!s.user)
   // Sample data is always opt-in, so nobody mistakes it for their own history.
   const [demo, setDemo] = useState(false)
+  const [prefs, setPrefs] = useState<ExercisePrefs>({ favorites: [], avoided: [] })
+  const [tone, setTone] = useState<CoachTone>('friendly')
   const complete = useStore((s) => s.completeOnboarding)
   const navigate = useNavigate()
 
@@ -56,6 +64,8 @@ export default function Onboarding() {
         if (!last) return setStep(step + 1)
         navigate('/', { replace: true })
         complete({ ...profile, name: profile.name.trim() }, demo)
+        // Only answers the user actually gave are saved; the defaults match a fresh profile.
+        useStore.getState().update((d) => ({ exercisePrefs: prefs, coach: { ...d.coach, ...(tone !== 'friendly' && { tone }) } }))
       }}
     >
       <div className="flex items-center gap-4">
@@ -73,7 +83,9 @@ export default function Onboarding() {
         <motion.div key={step} className="flex-1 pt-8" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.2 }}>
           <h1 className="display text-5xl">{title}</h1>
           <p className="mb-6 mt-2 text-fog">{sub}</p>
-          <Fields value={profile} onChange={(patch) => setProfile((p) => ({ ...p, ...patch }))} />
+          {Fields ? <Fields value={profile} onChange={(patch) => setProfile((p) => ({ ...p, ...patch }))} />
+            : step === 4 ? <CoachingFields prefs={prefs} onPrefs={setPrefs} tone={tone} onTone={setTone} />
+            : <PlanPreview profile={profile} prefs={prefs} edit={setStep} />}
           {last && (
             <div className="mt-6 rounded-2xl border border-iris/40 bg-iris/10 p-4">
               <Toggle label="Explore with sample history" checked={demo} onChange={setDemo} />

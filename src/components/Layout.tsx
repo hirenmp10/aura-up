@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Apple, ChartNoAxesCombined, Dumbbell, House, MessageCircle, Play, UserRound, Zap } from 'lucide-react'
+import { Apple, ChartNoAxesCombined, Dumbbell, House, MessageCircle, Play, UserRound } from 'lucide-react'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
@@ -10,6 +10,7 @@ import { useStore } from '../store/useStore'
 import { syncLabel } from './Account'
 import { ReminderBanner } from './Reminders'
 import { RestTimer } from './RestTimer'
+import { AuraMark } from './AuraMark'
 import { Button, cx, Sheet } from './ui'
 
 const NAV = [
@@ -24,7 +25,7 @@ const NAV = [
 export function Logo() {
   return (
     <span className="flex items-center gap-2">
-      <span className="grid size-9 place-items-center rounded-xl bg-lime text-ink"><Zap size={20} fill="currentColor" /></span>
+      <AuraMark size={36} className="rounded-xl ring-1 ring-lime/30" />
       <span className="display text-2xl italic">Aura<span className="text-lime">-Up</span></span>
     </span>
   )

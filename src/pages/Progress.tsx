@@ -1,40 +1,50 @@
 import { motion } from 'framer-motion'
 import { Award, ChevronDown, Lock, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Practice } from '../components/Practice'
+import { TubeJourney } from '../components/TubeJourney'
+import { SkillJourney } from '../components/SkillJourney'
 import { ProgressInsights } from '../components/training/ProgressInsights'
 import { WeeklyReportCard } from '../components/training/WeeklyReportCard'
 import { Button, Card, DemoBanner, DemoTag, Empty, NumberInput, PageHeader, ProgressBar, SectionTitle, Segmented, cx, inputClass } from '../components/ui'
 import { achievements } from '../data/achievements'
 import { exerciseById } from '../data/exercises'
 import { groupLabels } from '../engine/workouts'
-import { doneSets, fromUnit, streaks, toUnit, workoutVolume } from '../lib/calc'
-import { addDays, dayLabel, fmt, todayKey } from '../lib/date'
+import { doneSets, fromUnit, toUnit, workoutVolume } from '../lib/calc'
+import { bestWeekStreak } from '../engine/motivation'
+import { streakTarget, weekStreak } from '../engine/gamify'
+import { dayLabel, fmt, todayKey } from '../lib/date'
+import { RANGE_OPTIONS, filterRange, type Range } from '../engine/ranges'
 import { useStore } from '../store/useStore'
 import { ToolLinks } from '../components/ToolLinks'
 
 const TABS = ['insights', 'weight', 'workouts', 'awards'] as const
-const RANGES = ['30d', '90d', 'all'] as const
 const axis = { stroke: '#9aa3a8', fontSize: 11, tickLine: false, axisLine: false } as const
 const tooltip = { contentStyle: { background: '#222628', border: '1px solid #2c3134', borderRadius: 12 }, labelStyle: { color: '#9aa3a8' }, itemStyle: { color: '#f2f4ef' } }
 
 export default function Progress() {
-  const [tab, setTab] = useState<(typeof TABS)[number]>('insights')
-  const workouts = useStore((s) => s.workouts)
-  const { current, best } = streaks(workouts)
+  const [params] = useSearchParams()
+  const asked = params.get('tab') as (typeof TABS)[number] | null
+  const [tab, setTab] = useState<(typeof TABS)[number]>(asked && TABS.includes(asked) ? asked : 'insights')
+  const state = useStore()
+  const real = state.workouts.filter((w) => !w.demo)
+  // Weekly streaks: weeks that met the user's own target. Rest days never break one.
+  const current = weekStreak(state, todayKey())
+  const best = Math.max(current, bestWeekStreak(real, streakTarget(state)))
   return (
     <>
       <PageHeader eyebrow="Track" title="Progress" />
       <ToolLinks tools={['analytics', 'body', 'rewards']} />
       <DemoBanner />
       <div className="mb-4 grid grid-cols-3 gap-3">
-        {[[workouts.length, 'total workouts'], [current, 'day streak'], [best, 'best streak']].map(([v, l]) => (
+        {[[real.length, 'total workouts'], [current, 'week streak'], [best, 'best (weeks)']].map(([v, l]) => (
           <Card key={l} className="!p-4"><p className="display text-4xl text-lime">{v}</p><p className="text-xs font-bold text-fog">{l}</p></Card>
         ))}
       </div>
       <div className="mb-4 max-w-md"><Segmented id="ptab" options={TABS} value={tab} onChange={setTab} /></div>
-      {tab === 'insights' ? <div className="space-y-4"><WeeklyReportCard /><Practice /><ProgressInsights /></div> : tab === 'weight' ? <Weight /> : tab === 'workouts' ? <History /> : <Awards />}
+      {tab === 'insights' ? <div className="space-y-4"><WeeklyReportCard /><SkillJourney /><Practice /><TubeJourney /><ProgressInsights /></div> : tab === 'weight' ? <Weight /> : tab === 'workouts' ? <History /> : <Awards />}
     </>
   )
 }
@@ -42,18 +52,18 @@ export default function Progress() {
 function Weight() {
   const { weights, profile, logWeight, removeWeight } = useStore()
   const unit = profile!.unit
-  const [range, setRange] = useState<(typeof RANGES)[number]>('90d')
+  const [range, setRange] = useState<Range>('3m')
   const [date, setDate] = useState(todayKey())
   const [kg, setKg] = useState(profile!.weightKg)
   const [shownWeights, setShownWeights] = useState(PAGE)
-  const from = range === 'all' ? '' : addDays(todayKey(), range === '30d' ? -30 : -90)
-  const data = weights.filter((w) => w.date >= from).map((w) => ({ date: fmt(w.date), weight: toUnit(w.kg, unit) }))
+  const data = filterRange(weights, range, todayKey()).map((w) => ({ date: fmt(w.date), weight: toUnit(w.kg, unit) }))
   const change = data.length > 1 ? +(data[data.length - 1].weight - data[0].weight).toFixed(1) : null
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-2">
-        <SectionTitle title="Body weight" action={<div className="w-44"><Segmented id="range" options={RANGES} value={range} onChange={setRange} /></div>} />
+        <SectionTitle title="Body weight" />
+        <div className="mb-3" role="group" aria-label="Weight date range"><Segmented id="range" options={RANGE_OPTIONS} value={range} onChange={setRange} /></div>
         {change !== null && <p className="mb-3 text-sm text-fog">Change in range: <b className="text-chalk">{change > 0 ? '+' : ''}{change} {unit}</b></p>}
         {data.length ? (
           <div className="h-64">
@@ -105,7 +115,8 @@ function History() {
   const [confirm, setConfirm] = useState<string | null>(null)
   const [metric, setMetric] = useState<'volume' | 'minutes'>('volume')
   const [shown, setShown] = useState(PAGE)
-  const data = workouts.slice(-12).map((w) => ({
+  const [range, setRange] = useState<Range>('28d')
+  const data = filterRange(workouts, range, todayKey()).map((w) => ({
     date: fmt(w.date),
     value: metric === 'volume' ? Math.round(toUnit(workoutVolume(w), unit)) : w.durationMin,
   }))
@@ -114,8 +125,9 @@ function History() {
   return (
     <div className="space-y-4">
       <Card>
-        <SectionTitle title="Last 12 sessions" action={<div className="w-44"><Segmented id="hmetric" options={['volume', 'minutes'] as const} value={metric} onChange={setMetric} /></div>} />
-        <div className="h-56">
+        <SectionTitle title={`Sessions${range === 'all' ? ', all time' : ` in the last ${range}`}`} action={<div className="w-44"><Segmented id="hmetric" options={['volume', 'minutes'] as const} value={metric} onChange={setMetric} /></div>} />
+        <div className="mb-3" role="group" aria-label="Session date range"><Segmented id="hrange" options={RANGE_OPTIONS} value={range} onChange={setRange} /></div>
+        {data.length ? <div className="h-56">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ left: -8, right: 6 }}>
               <CartesianGrid stroke="#2c3134" vertical={false} />
@@ -125,7 +137,7 @@ function History() {
               <Bar dataKey="value" fill="#c8f542" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
-        </div>
+        </div> : <Empty>No sessions in this range.</Empty>}
       </Card>
       <ul className="space-y-2">
         {workouts.slice(-shown).reverse().map((w) => (
@@ -171,7 +183,11 @@ function History() {
 
 function Awards() {
   const state = useStore()
-  const list = achievements(state)
+  // Badges are earned from the user's own records only, never from sample data.
+  const list = achievements({
+    workouts: state.workouts.filter((w) => !w.demo), food: state.food.filter((f) => !f.demo), water: state.water.filter((w) => !w.demo),
+    weights: state.weights.filter((w) => !w.demo), targets: state.targets, targetDays: streakTarget(state),
+  })
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {list.map((a, i) => (
