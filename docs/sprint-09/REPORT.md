@@ -1,0 +1,71 @@
+# Sprint 09 report — live AI Coach for a friends-only site
+
+Branch `claude/sprint-09-live-coach` (built on `claude/sprint-08-hosting`, PR #10 not merged). `main` is unchanged. Nothing has been deployed: every Cloudflare run so far was a dry run.
+
+**Status: LOCALLY VERIFIED, not LIVE_VERIFIED.** All AI answers in local and CI tests come from a declared stand-in provider and are labelled as such. Live verification needs the steps in "What you need to do".
+
+## The 15 Sprint 09 items
+
+| # | Item | State | Where |
+|---|------|-------|-------|
+| 1 | Workers AI backend | Done, tested locally | `cloudflare/coach/workers-ai.ts`, `handler.ts`; model `@cf/meta/llama-3.3-70b-instruct-fp8-fast` through AI Gateway `default` |
+| 2 | D1 configuration and migrations | Done; migrations run in Miniflare and in the deploy job (`d1 migrations apply --remote`) | `cloudflare/migrations/`, `cloudflare/coach/store.ts` |
+| 3 | Coach connected to the gateway | Done | `src/services/cloudflareGateway.ts`, `aiGateway.ts`, `pages/Coach.tsx` |
+| 4 | Email OTP sign-in | Cloudflare Access One-time PIN, created by `cloudflare-private.mjs setup`. The app handles signed out, not invited and expired sessions ("Sign in again") | `scripts/hosted/cloudflare-private.mjs`, `ErrorBoundary.tsx` |
+| 5 | Production, previews and the backend protected | One Access app covers `aura-up.pages.dev` and `*.aura-up.pages.dev`. The gateway also checks the Access JWT itself (RS256, audience, issuer, expiry, email list), so `/api/*` refuses requests even if Access is bypassed. The deploy gate checks host, a random preview and `/api/me` before and after the deploy | `cloudflare/coach/access.ts`, workflow `private` job |
+| 6 | Auth, consent, isolation, deletion, privacy | Consent per terms version; hashed user key; no email, question, answer or context stored; one person cannot see or stop another's request; "Delete my AI records"; strict Origin check on writes | `store.ts`, `FriendsAccount.tsx` |
+| 7 | Personalised coaching | The app sends goal, experience, equipment, avoided areas, recent sets and feelings for the exercise asked about, the plan for today, readiness and saved coach memory. Personal details (name, email, weight, health notes, photos) are never sent. Personalisation can be switched off | `src/services/coachContext.ts` |
+| 8 | Home, Gym, Calisthenics, Resistance Tubes, Beast Mode | Unchanged; the regression suites pass | browser suites below |
+| 9 | Adaptive recommendations and exercise feedback | Existing local engine (readiness, progression, safe swaps), plus model answers checked by the same action and safety rules | `src/engine/`, `coachActions.ts` |
+| 10 | Offline fallback with truthful labels | Every answer is labelled Live AI, Local coach or Stand-in; network loss falls back to the local coach | `src/services/ai.ts`, `Coach.tsx` |
+| 11 | Daily limits, global quota, kill switch | 10 questions per person per day, 40 for everyone, a per-minute limit, a monthly token budget, a 900-token output cap. Owners can pause the AI for everyone from Profile with no redeploy. `AI_ENABLED=false` is a second switch that takes effect on the next deploy | `handler.ts`, `FriendsAccount.tsx` |
+| 12 | Deployment automation and rollback | `[deploy private]` / `[dry-run private]` / `[rollback private]` / `[evidence private]` markers on `deploy/hosted`, with an Access gate before and after the deploy and automatic rollback if the second gate fails | `.github/workflows/deploy-hosted.yml` |
+| 13 | Free-tier limits checked against official docs | Done; table in `FRIENDS-SITE.md` with sources | below |
+| 14 | Browser, mobile, integration, privacy and regression tests | Done | below |
+| 15 | Live verification procedure | `[evidence private <ref>]` reads AI Gateway log metadata (never content) and reports LIVE_VERIFIED only for a Workers AI log entry with the configured model, success, not cached and output tokens > 0, matching the reference shown under the answer | `cloudflare-private.mjs evidence`, `FRIENDS-SITE.md` |
+
+## Test evidence (local, 2026-12-21)
+
+- Type checks: `tsc` for the app and for `cloudflare/` pass.
+- Unit and component tests: 57 files, 823 tests pass (on Node 22.23 and on CI's Node 22.12), including 35 gateway tests and 20+ deployment-script tests.
+- Gateway in the real Workers runtime (Miniflare, pinned Wrangler 4.176.1): 17 of 17 checks pass. They cover the Access JWT, Origin, consent, limits, `/api/me`, owner pause and resume, and deletion keeping this month's quota.
+- Friends-site browser run: 23 of 23 checks pass. It uses the built site behind a local Access stand-in, with sign-in, consent, a question answered through the gateway, account panel, delete records, sign out and expired session.
+- Regression browser suites: guest site 16/16, coach card 7/7, player 11/11, ranges 17/17, responsive 104/104, mobile 112/112.
+- Coach evaluations: 528 cases, 0 failed; the held-out set runs clean.
+- Workflow lint (actionlint) is clean. A secret scan of the diff found nothing.
+
+## CI
+
+- GitHub Actions runs Node 22.12, where the built-in SQLite used by the test database stand-in binds only plain `?` placeholders. D1 (and newer Node) also accept numbered `?1`, which the gateway uses. The stand-in now rewrites `?N` to `?`. I reproduced the failure on Node 22.12 and confirmed the fix: 57 files and 823 tests pass there and on Node 22.23. Only the test stand-in changed; the gateway code did not, and D1 itself supports `?N`.
+- The Integration workflow (real Supabase stack) passed on both branches before the fix.
+- `deploy/hosted` rehearsal `[dry-run private]`: see the final summary for what it found about the Cloudflare account. It reads only, and creates or changes nothing.
+
+## Blockers (need you)
+
+1. **Zero Trust onboarding asks for payment details, even on the Free plan.** Cloudflare says the Free plan is not charged. Per your instruction this step is stopped until you decide. Without it there is no email sign-in, and the private deploy will not proceed.
+2. **API token permissions.** The token needs D1 Edit, Access: Apps and Policies Edit, Access: Organizations, Identity Providers and Groups Edit, and AI Gateway Read. Workers AI and Pages permissions come from Sprint 08. The rehearsal reports which ones are missing.
+3. **Secrets** `BETA_EMAILS` (who may sign in) and `OWNER_EMAILS` (who may pause the AI), added in GitHub → Settings → Environments → hosted.
+
+## Expected cost: $0
+
+On the Workers Free plan, extra use is refused, never billed.
+
+| Service | Free allowance | Our worst case per day |
+|---|---|---|
+| Workers AI | 10,000 Neurons/day | 40 questions × about 400 Neurons ≈ 16,000 at the extreme. That is refused past 10,000, not billed. Typical use is about 165 per question, about 6,600 |
+| Workers / Pages Functions | 100,000 requests/day | a few hundred |
+| D1 | 5M rows read, 100,000 written per day; 5 GB | under 1,000 rows |
+| Access (Zero Trust Free) | up to 50 users (Cloudflare's plans page; the docs don't give a number) | your friends list |
+| AI Gateway logs | free | metadata only |
+
+If you ever move the account to Workers Paid, Workers AI past 10,000 Neurons costs $0.011 per 1,000 Neurons. The 40-a-day cap keeps that under about $0.07 a day.
+
+## What you need to do (in order)
+
+1. Cloudflare dashboard → Zero Trust → choose the Free plan (this is the payment-details screen).
+2. Edit the existing API token to add the four permissions above.
+3. GitHub → Settings → Environments → hosted: add `BETA_EMAILS` and `OWNER_EMAILS`.
+4. Tell me "approve deploy private". I then push `[deploy private]`, which runs the gates and rolls back on failure.
+5. Open the site, sign in with the emailed code, ask one question using made-up details, and send me the "ref …" shown under the answer. I then run `[evidence private <ref>]` and report LIVE_VERIFIED only if Cloudflare's log confirms it.
+
+The public guest site stays on hold until step 5 passes.
