@@ -175,6 +175,24 @@ describe('pause and resume', () => {
 })
 
 describe('plank timing', () => {
+  it('accepts moderate perspective with aligned hips but rejects a broad front view', () => {
+    const pose = plankPose()
+    pose[12].x = 0.49
+    expect(setup('plank').hold(pose, 1500).holdMs).toBeGreaterThan(1300)
+    pose[24].x = 0.74
+    const blocked = setup('plank').hold(pose, 1500)
+    expect(blocked).toMatchObject({ status: 'wrong-view', phase: 'Not counting', holdMs: 0 })
+  })
+
+  it('drops Holding on the first missed frame and never credits gaps or pauses', () => {
+    const p = setup('plank')
+    const before = p.hold(plankPose(), 900).holdMs
+    expect(p.hold(null, 40)).toMatchObject({ phase: 'Not counting', holdMs: before })
+    expect(p.hold(plankPose(), 40).holdMs).toBe(before)
+    expect(p.tracker.pause().phase).toBe('Paused')
+    expect(p.tracker.resume().phase).not.toBe('Holding')
+  })
+
   it('counts only time spent in position', () => {
     const p = setup('plank')
     expect(p.hold(plankPose(), 5000).holdMs).toBeGreaterThan(4800)

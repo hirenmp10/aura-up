@@ -91,6 +91,13 @@ try {
   const logs = (s2.workouts ?? []).filter((w) => !w.demo)
   check('exactly one workout is saved, with no active session left', logs.length === 1 && !s2.session && (s1.workouts ?? []).length === 1, `${logs.length} saved`)
   check('the saved workout keeps the note and lists the skipped exercise', logs[0]?.notes?.[logs[0].exercises[0].exerciseId] === 'slow on the way down' && (logs[0]?.skippedIds ?? []).length >= 1)
+  await page.goto(ORIGIN + '/muscles', { waitUntil: 'domcontentloaded' })
+  const filter = page.getByRole('combobox', { name: /Completed sets/ })
+  await filter.waitFor()
+  const id = logs[0].exercises[0].exerciseId
+  await filter.selectOption(id)
+  check('the map only offers the completed exercise, excluding skipped sets', await filter.locator('option').count() === 2 && await filter.inputValue() === id)
+  await page.screenshot({ path: `${OUT}/3-muscles.png`, fullPage: true })
 } catch (e) {
   check('journey completed', false, String(e).split('\n')[0])
   await page.screenshot({ path: `${OUT}/error.png`, fullPage: true })

@@ -41,7 +41,7 @@ const said = () => page.evaluate(() => window.__said)
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 // Remote stock photos may be unreachable offline or in a sandbox; that is not an app error.
-page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource: net::ERR_/.test(m.text())) errors.push(m.text()) })
+page.on('console', (m) => { if (m.type() === 'error' && m.text().trim() !== 'INFO: Created TensorFlow Lite XNNPACK delegate for CPU.' && !/Failed to load resource: net::ERR_/.test(m.text())) errors.push(m.text()) })
 try {
   await page.goto(ORIGIN)
   await page.getByRole('button', { name: 'Get started' }).click()
@@ -144,6 +144,11 @@ try {
   await page.getByRole('button', { name: 'Scan meal' }).click()
   await page.getByLabel('Camera preview').waitFor()
   await page.waitForTimeout(800)
+  const labels = page.getByRole('button', { name: /Live labels/ })
+  await labels.click()
+  await page.getByText(/Scanning for supported foods|Check portions after capture/).waitFor({ timeout: 15000 })
+  check('live detector loads and runs locally', await labels.getAttribute('aria-pressed') === 'true')
+  await labels.click()
   await page.screenshot({ path: `${OUT}/6-camera.png` })
   await page.getByRole('button', { name: 'Capture' }).click()
   await page.getByTestId('photo-meal').waitFor()
@@ -166,6 +171,11 @@ try {
   check('typed ingredients give a meal you can make now', await page.getByText('You have it all').count() > 0)
   await page.screenshot({ path: `${OUT}/8-cook.png`, fullPage: true })
 
+  await page.getByLabel('What’s in your kitchen?').fill('carrot, orange')
+  await page.getByLabel('Only show meals with no missing ingredients').check()
+  const salad = page.getByRole('listitem').filter({ hasText: 'Carrot and orange ribbons' })
+  await salad.getByText('Portions & preparation').click()
+  check('a pantry match includes preparation steps', await salad.getByText(/Toss the ribbons/).isVisible())
   // Yoga & calm: yoga flows, breathing and meditation with a voice and sound made in the browser
   await page.goto(ORIGIN + '/workouts?tab=calm')
   await page.getByTestId('calm-home').waitFor()

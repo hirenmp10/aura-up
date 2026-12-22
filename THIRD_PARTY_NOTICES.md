@@ -69,3 +69,10 @@ Pexels Licence (https://www.pexels.com/license/), from `images.pexels.com`:
 | --- | --- |
 | `/photos/bowl.jpg` | https://www.pexels.com/photo/1484518/ |
 | `/photos/yoga.jpg` | https://www.pexels.com/photo/3822227/ |
+
+### Food camera — EfficientDet-Lite0 (int8)
+
+Google MediaPipe Object Detector, COCO labels. Original unmodified model from
+https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite
+(SHA-256 0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb).
+Model documentation: https://ai.google.dev/edge/mediapipe/solutions/vision/object_detector

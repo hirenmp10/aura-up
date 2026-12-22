@@ -358,8 +358,8 @@ export default function Live() {
             </div>
             <div className="flex justify-between gap-2 text-xs font-bold text-fog">
               <span>{clock(elapsed)}</span>
-              {!manual && <span>{pose && cameraOn ? pose.phase : '—'}</span>}
-              {!manual && <span className={cx(confidence >= 70 ? 'text-lime' : confidence >= 45 ? 'text-chalk' : 'text-ember')}>Tracking {cameraOn ? `${confidence}%` : 'off'}</span>}
+              {!manual && <span>{paused ? 'Paused' : pose && cameraOn ? pose.phase : '—'}</span>}
+              {!manual && <span className={cx(confidence >= 70 ? 'text-lime' : confidence >= 45 ? 'text-chalk' : 'text-ember')}>Visibility {cameraOn ? `${confidence}%` : 'off'}</span>}
             </div>
             <p role="status" className="min-h-10 rounded-2xl bg-raised px-3 py-2 text-sm font-bold">
               {paused ? 'Paused.' : manual ? (spec.kind === 'hold' ? 'The timer runs while the set is active.' : 'Tap after each rep.')

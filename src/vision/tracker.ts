@@ -42,7 +42,15 @@ function wrongView(spec: ExerciseSpec, b: Bodies, landmarks: Landmark[]) {
   const torso = distance(b.main.shoulder, b.main.hip)
   if (!seen || torso < 0.05) return null
   const ratio = distance(b.left.shoulder, b.right.shoulder) / torso
-  if (spec.view === 'side' && ratio > 0.65) return 'Camera angle needs adjustment: turn side-on.'
+  if (spec.view === 'side' && ratio > 0.65) {
+    // A near shoulder can project much wider than the hips in a low, oblique plank.
+    // Keep the posture, visibility and straightness checks even in this narrow exception.
+    const hipsSeen = [23, 24].every(i => (landmarks[i]?.visibility ?? 0) >= spec.minVisibility)
+    const obliquePlank = spec.id === 'plank' && ratio <= 0.85 && hipsSeen
+      && distance(b.left.hip, b.right.hip) / torso < 0.45
+      && Math.abs(b.main.ankle.x - b.main.shoulder.x) > 1.5 * torso
+    if (!obliquePlank) return 'Camera angle needs adjustment: turn side-on.'
+  }
   if (spec.view === 'front' && ratio < 0.3) return 'Camera angle needs adjustment: face the camera.'
   return null
 }
@@ -77,15 +85,17 @@ export function createTracker(spec: ExerciseSpec) {
   const bad = (t: number, status: Status, feedback: string, confidence: number) => {
     badSince ??= t
     holding = false
-    if (t - badSince < GRACE_MS) return emit({ confidence })
+    const stopped = spec.kind === 'hold' ? { phase: 'Not counting' } : {}
+    if (t - badSince < GRACE_MS) return emit(spec.kind === 'hold'
+      ? { ...stopped, confidence, status, feedback } : { confidence })
     abandon()
     smoother.reset()
     if (status === 'not-visible' && seen) {
       const first = !lost
       lost = true
-      return emit({ status: 'lost', confidence, feedback: 'Tracking lost. Move fully into frame.', event: first ? 'lost' : undefined })
+      return emit({ ...stopped, status: 'lost', confidence, feedback: 'Tracking lost. Move fully into frame.', event: first ? 'lost' : undefined })
     }
-    return emit({ status, confidence, feedback })
+    return emit({ ...stopped, status, confidence, feedback })
   }
 
   function update(frame: PoseFrame): TrackerState {
@@ -182,7 +192,7 @@ export function createTracker(spec: ExerciseSpec) {
     pause() {
       paused = true
       abandon()
-      return emit({ status: 'paused', feedback: 'Paused.' })
+      return emit({ phase: 'Paused', status: 'paused', feedback: 'Paused.' })
     },
     resume() {
       paused = false
@@ -190,7 +200,7 @@ export function createTracker(spec: ExerciseSpec) {
       badSince = null
       lost = false
       smoother.reset()
-      return emit({ status: 'searching', feedback: 'Return to starting position.' })
+      return emit({ phase: spec.phases[0], status: 'searching', feedback: 'Return to starting position.' })
     },
     get state() { return state },
   }

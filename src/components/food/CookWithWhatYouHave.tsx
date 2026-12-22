@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { foodById } from '../../data/foodDb'
 import { ingredientById } from '../../data/ingredients'
 import { scale, servingView } from '../../nutrition/foods'
+import { kitchenSteps } from '../../nutrition/kitchen'
 import { cookSuggestions, pantryFrom, splitList } from '../../nutrition/photo'
 import { Link } from 'react-router-dom'
 import { AI_SETTINGS_PATH, photoForVision, recognisePhoto, VISION_AVAILABLE } from '../../services/vision'
@@ -25,6 +26,7 @@ export function CookWithWhatYouHave() {
   const state = useStore()
   const ctx = planContext(state)
   const [text, setText] = useState('')
+  const [exact, setExact] = useState(false)
   const [camera, setCamera] = useState(false)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
@@ -34,11 +36,17 @@ export function CookWithWhatYouHave() {
   if (!ctx) return null
 
   const { have, unknown } = pantryFrom(splitList(text))
-  const recipes = have.length ? cookSuggestions(have, ctx) : []
+  const recipes = have.length ? cookSuggestions(have, ctx).filter(r => !exact || !r.missing.length) : []
 
-  const fromPhoto = async (blob: Blob) => {
+  const fromPhoto = async (blob: Blob, local?: import('../../vision/food').FoodBoxes) => {
     setCamera(false)
     setNote(null)
+    setNeedsConsent(false)
+    if (local) {
+      setText(t => [...new Set([...splitList(t), ...local.map(b => b.name)])].join(', '))
+      setNote(local.length ? 'Check the on-device suggestions before cooking.' : 'Nothing recognized. Type ingredients or try photo mode.')
+      return
+    }
     if (!VISION_AVAILABLE) { setNote('Photo recognition is only on the friends’ site. Type what you have instead.'); return }
     setBusy(true)
     try {
@@ -78,6 +86,10 @@ export function CookWithWhatYouHave() {
         {note && <p className="mt-2 text-sm text-fog" role="status">{note}</p>}
         {note && needsConsent && <Link to={AI_SETTINGS_PATH} className="mt-2 inline-flex items-center rounded-full bg-lime px-4 py-2 text-sm font-extrabold text-ink" data-testid="turn-on-ai">Turn on AI</Link>}
         {have.length > 0 && <p className="mt-3 text-sm"><span className="font-bold">Using:</span> {have.map(nameOf).join(', ')} <span className="text-fog">(plus oil, spices, sugar and tea, assumed in the kitchen)</span></p>}
+        <label className="mt-3 flex items-center gap-2 text-sm font-bold">
+          <input type="checkbox" className="size-4 accent-lime" checked={exact} onChange={e => setExact(e.target.checked)} />
+          Only show meals with no missing ingredients
+        </label>
         {unknown.length > 0 && <p className="mt-1 text-xs text-fog">Not in the app’s ingredient list, so not used: {unknown.join(', ')}</p>}
       </Card>
 
@@ -100,6 +112,17 @@ export function CookWithWhatYouHave() {
                   </div>
                   {r.missing.length > 0 && <p className="mt-1 text-sm text-ember">Need: {r.missing.map(nameOf).join(', ')}</p>}
                   <p className="mt-2 text-sm">≈ {r.nutrients.kcal} kcal · P {r.nutrients.protein} g · C {r.nutrients.carbs} g · F {r.nutrients.fat} g <span className="text-fog">per standard serving, from the food table</span></p>
+                  <details className="my-3 rounded-2xl bg-raised p-3 text-sm">
+                    <summary className="cursor-pointer font-bold text-lime">Portions &amp; preparation</summary>
+                    <p className="mt-2 text-fog">For one serving · finished weights</p>
+                    {r.template.items.map(i => {
+                      const item = foodById(i.foodId)!
+                      return <p key={i.foodId}>{item.name} · {Math.round(item.portions[0].grams * i.servings)} g</p>
+                    })}
+                    <ol className="mt-3 list-decimal space-y-2 pl-5">
+                      {kitchenSteps(r.template).map((line,i) => <li key={i}>{line}</li>)}
+                    </ol>
+                  </details>
                   <Button variant="ghost" className="mt-2 !min-h-10 text-sm" onClick={() => logRecipe(r.template.name, r.template.items)}>Log to {meal}</Button>
                 </Card>
               </li>
@@ -110,7 +133,7 @@ export function CookWithWhatYouHave() {
       {logged && <p className="text-sm font-bold text-lime" role="status">Logged {logged} to today’s {meal.toLowerCase()}.</p>}
 
       <Sheet open={camera} onClose={() => setCamera(false)} title="Photo of your ingredients">
-        {camera && <CameraCapture hint="Show the ingredients clearly, labels facing you" onPhoto={(b) => void fromPhoto(b)} />}
+        {camera && <CameraCapture hint="Show the ingredients clearly, labels facing you" onPhoto={fromPhoto} />}
       </Sheet>
     </div>
   )

@@ -4,6 +4,7 @@
  * estimate is exactly as good as the table and the portion guess, and is always shown as an estimate the person
  * checks and corrects before logging. Names the table doesn't know stay unmatched instead of being guessed.
  */
+import { KITCHEN } from './kitchen'
 import { FOOD_DB, foodById } from '../data/foodDb'
 import { INGREDIENTS, STAPLES } from '../data/ingredients'
 import { TEMPLATES, type Template } from '../data/mealTemplates'
@@ -141,7 +142,8 @@ export function cookSuggestions(have: string[], ctx: Pick<PlanContext, 'diet' | 
   const mine = new Set(have)
   const staples = new Set(STAPLES)
   const out: Recipe[] = []
-  for (const template of TEMPLATES) {
+  for (const template of [...TEMPLATES, ...KITCHEN]) {
+    if (template.items.some(i => ctx.prefs.dislikes.includes(i.foodId))) continue
     if (template.items.some((i) => restrictionReason(i.foodId, ctx.diet, ctx.prefs, ctx.custom))) continue
     const needs = [...new Set(template.items.flatMap((i) => Object.keys(foodById(i.foodId)?.recipe ?? {})))].filter((x) => !staples.has(x))
     if (!needs.length) continue
