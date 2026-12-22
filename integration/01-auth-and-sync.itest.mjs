@@ -161,7 +161,7 @@ describe('grouped workout through real sync', () => {
     expect(shape(remote)).toEqual(firstShape)
     await step(page, 'history', async () => {
       await page.goto(`${cfg.app}/progress`)
-      await page.getByRole('button', { name: 'workouts', exact: true }).click()
+      await page.getByRole('button', { name: 'history', exact: true }).click()
       await page.locator('button[aria-expanded]').filter({ hasText: 'Integration circuit' }).click()
       await page.getByText('Superset A').waitFor()
     })

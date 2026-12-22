@@ -136,8 +136,8 @@ jobs:
     timeout-minutes: 20
     env:
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      APP_URL: ${{ vars.APP_URL || format('https://{0}.pages.dev', vars.CLOUDFLARE_PROJECT_NAME || 'aura-up') }}
-      CLOUDFLARE_PROJECT_NAME: ${{ vars.CLOUDFLARE_PROJECT_NAME || 'aura-up' }}
+      APP_URL: ${{ needs.plan.outputs.target == 'guest' && 'https://aura-up-guest.pages.dev' || vars.APP_URL || format('https://{0}.pages.dev', vars.CLOUDFLARE_PROJECT_NAME || 'aura-up') }}
+      CLOUDFLARE_PROJECT_NAME: ${{ needs.plan.outputs.target == 'guest' && 'aura-up-guest' || vars.CLOUDFLARE_PROJECT_NAME || 'aura-up' }}
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || format('https://{0}.supabase.co', vars.SUPABASE_PROJECT_REF) }}
       VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       VITE_INVITE_ONLY: ${{ vars.FRIENDS_ONLY != 'false' }}
@@ -373,7 +373,7 @@ jobs:
     runs-on: ubuntu-24.04
     environment:
       name: hosted
-      url: ${{ vars.APP_URL || steps.after.outputs.app_url || steps.cloudflare.outputs.app_url || format('https://{0}.pages.dev', vars.CLOUDFLARE_PROJECT_NAME || 'aura-up') }}
+      url: ${{ needs.plan.outputs.target == 'guest' && (steps.after.outputs.app_url || steps.cloudflare.outputs.app_url || 'https://aura-up-guest.pages.dev') || vars.APP_URL || steps.after.outputs.app_url || steps.cloudflare.outputs.app_url || format('https://{0}.pages.dev', vars.CLOUDFLARE_PROJECT_NAME || 'aura-up') }}
     timeout-minutes: 10
     outputs:
       app_url: ${{ steps.after.outputs.app_url || steps.cloudflare.outputs.app_url }}
@@ -381,11 +381,17 @@ jobs:
       DRY_RUN: ${{ needs.plan.outputs.dry_run }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_PROJECT_NAME: ${{ vars.CLOUDFLARE_PROJECT_NAME || 'aura-up' }}
+      CLOUDFLARE_PROJECT_NAME: ${{ needs.plan.outputs.target == 'guest' && 'aura-up-guest' || vars.CLOUDFLARE_PROJECT_NAME || 'aura-up' }}
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: scripts/hosted
+      - name: Prevent guest uploads to the private project
+        if: needs.plan.outputs.target == 'guest'
+        env:
+          PRIVATE_PROJECT: ${{ vars.CLOUDFLARE_PROJECT_NAME || 'aura-up' }}
+        run: |
+          [ "$CLOUDFLARE_PROJECT_NAME" = aura-up-guest ] && [ "${PRIVATE_PROJECT,,}" != aura-up-guest ] || exit 1
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.WRANGLER_NODE_VERSION }}
@@ -628,7 +634,7 @@ jobs:
     env:
       # A custom domain (vars.APP_URL) first, then the address Cloudflare gave the project, which has a suffix
       # when the plain <name>.pages.dev was already taken.
-      APP_URL: ${{ vars.APP_URL || needs.frontend.outputs.app_url || format('https://{0}.pages.dev', vars.CLOUDFLARE_PROJECT_NAME || 'aura-up') }}
+      APP_URL: ${{ needs.plan.outputs.target == 'guest' && (needs.frontend.outputs.app_url || 'https://aura-up-guest.pages.dev') || vars.APP_URL || needs.frontend.outputs.app_url || format('https://{0}.pages.dev', vars.CLOUDFLARE_PROJECT_NAME || 'aura-up') }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       TARGET: ${{ needs.plan.outputs.target }}
     steps:

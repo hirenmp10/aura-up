@@ -23,19 +23,32 @@ function normalize(line: string) {
 }
 // Units and bounds are input validation rules, never clinical reference intervals.
 export const fields = [
-  ['Weight', 'kg', 20, 400, 'measured', 'body weight'],
+  ['Weight', 'kg', 20, 400, 'measured', 'body weight', 'wt', 'body mass', 'body wt'],
   ['Height', 'cm', 80, 250, 'measured', 'stature'],
-  ['Waist', 'cm', 10, 300, 'measured', 'waist circumference'],
+  ['Waist', 'cm', 10, 300, 'measured', 'waist circumference', 'waist girth'],
   ['BMI', '', 1, 200, 'calculated', 'body mass index'],
-  ['Body fat', '%', 0, 100, 'estimate', 'percent body fat', 'body fat percentage', 'fat percentage', 'pbf'],
+  [
+    'Body fat',
+    '%',
+    0,
+    100,
+    'estimate',
+    'percent body fat',
+    'body fat percentage',
+    'fat percentage',
+    'pbf',
+    'body fat rate',
+    'body fat percent',
+    'fat percent',
+  ],
   ['Fat mass', 'kg', 0, 400, 'estimate', 'body fat mass'],
   ['Fat-free mass', 'kg', 0, 400, 'estimate', 'fat free mass', 'ffm', 'fat-free body weight'],
   ['Skeletal muscle mass', 'kg', 0, 400, 'estimate', 'smm'],
   ['Subcutaneous fat', '%', 0, 100, 'estimate'],
   ['Visceral fat', 'rating', 0, 200, 'estimate', 'visceral fat rating', 'visceral fat level'],
-  ['Body water', '%', 0, 100, 'estimate', 'total body water', 'water'],
+  ['Body water', '%', 0, 100, 'estimate', 'total body water', 'water', 'body moisture', 'water percentage'],
   ['Bone mass', 'kg', 0, 100, 'estimate'],
-  ['BMR', 'kcal', 1, 10000, 'estimate', 'basal metabolic rate'],
+  ['BMR', 'kcal', 1, 10000, 'estimate', 'basal metabolic rate', 'basal metabolism'],
   ['Metabolic age', 'years', 1, 150, 'estimate', 'body age'],
   ['Protein', '%', 0, 100, 'estimate', 'protein rate'],
 ] as const
@@ -59,12 +72,45 @@ export function validDate(value: string, today: string) {
   const d = new Date(value)
   return Number.isFinite(+d) && d.toISOString().slice(0, 10) === value
 }
+// Join only recognized label/value cells. Never match free prose or assign whole columns by position.
+function* rows(text: string) {
+  const cells = text
+    .split(/[\r\n|;\t]+/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+  const label = /^(?:[a-z -]+)(?:\s*\([a-z%]+\))?:?$/i
+  const numeric = /^\d+(?:[.,]\d+)?(?:\s*[a-z%²/]+)?$/i
+  for (let i = 0; i < cells.length; i++) {
+    let raw = cells[i]
+    if (raw.length > 120) continue
+    const name = normalize(raw)
+      .replace(/[: ]+$/, '')
+      .replace(/\s*\([a-z%]+\)$/i, '')
+      .toLowerCase()
+    if (
+      label.test(normalize(raw)) &&
+      fields.some(([key, , , , , ...aliases]) => [key, ...aliases].some((a) => a.toLowerCase() === name)) &&
+      numeric.test(normalize(cells[i + 1] || ''))
+    ) {
+      raw += ' ' + cells[++i]
+      if (/^\d+(?:[.,]\d+)?$/.test(cells[i]) && /^(kg|lbs?|cm|mm|m|in|kcal|kj|%)$/i.test(cells[i + 1] || ''))
+        raw += ' ' + cells[++i]
+    }
+    yield raw
+  }
+}
 export function parseReport(text = '', source: Source = 'manual'): Draft {
   if (text.length > 50000) throw Error('Input too long')
   const draft: Draft = { source, date: '', device: '', originals: [], values: {} }
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of rows(text)) {
     if (line.length > 120) continue
-    const clean = normalize(line)
+    // English OCR may read the lowercase l in lb as an uppercase I. Retain the raw match and low confidence.
+    const clean = normalize(source === 'OCR' ? line.replace(/(\d\s*)Ib(s?)$/, '$1lb$2') : line)
+      .replace(
+        /\b(pounds?|kilograms?|inches|centimeters?|metres?)$/i,
+        (u) => ({ p: 'lb', k: 'kg', i: 'in', c: 'cm', m: 'm' })[u[0].toLowerCase()]!,
+      )
+      .replace(/^((?:body )?fat) %[: ]+(\d+(?:[.,]\d+)?)$/i, 'Body fat $2 %')
     const india = clean.match(/^(?:date|measurement date|test date)[: ]+(\d\d)[./-](\d\d)[./-](\d{4})$/i)
     if (india) {
       const normalized = india[3] + '-' + india[2] + '-' + india[1]
@@ -73,20 +119,22 @@ export function parseReport(text = '', source: Source = 'manual'): Draft {
       draft.originalDate = line.trim()
       continue
     }
-    const date = clean.match(/^(?:measurement date|date|test date)[: ]+(\d{4}[-/]\d\d[-/]\d\d)$/i)
+    const date = clean.match(
+      /^(?:measurement date|date|test date)[: ]+(\d{4}[-/]\d\d[-/]\d\d)(?:[T ]\d\d:\d\d(?::\d\d)?)?$/i,
+    )
     if (date) {
       const normalized = date[1].replaceAll('/', '-')
       draft.date = draft.originalDate && draft.date !== normalized ? '' : normalized
       draft.originalDate = date[1]
     }
-    const model = clean.match(/^(?:device|model|scale)[: ]+([a-z0-9][a-z0-9 ._-]{0,39})$/i)
+    const model = clean.match(/^(?:device|model|scale|device model|manufacturer)[: ]+([a-z0-9][a-z0-9 ._-]{0,39})$/i)
     if (model) {
       draft.device = model[1]
       draft.originalDevice = model[1]
     }
-    const normalizedLine = clean.replace(/^([a-z -]+?)\s*\((kg|lb|cm|%|kcal)\)[: ]+(\d+(?:[.,]\d+)?)$/i, '$1 $3 $2')
+    const normalizedLine = clean.replace(/^([a-z -]+?)\s*\((kg|lbs?|mm|cm|%|kcal|kj)\)[: ]+(\d+(?:[.,]\d+)?)$/i, '$1 $3 $2')
     const m = normalizedLine.match(
-      /^([a-z -]+?)\s*[:=]?\s*(\d{1,5}(?:[.,]\d{1,3})?)\s*(kg|lbs?|cm|m|in|%|kcal(?:\/day)?|years?|yrs?|rating|kg\/m²)?$/i,
+      /^([a-z -]+?)\s*[:=]?\s*(\d{1,5}(?:[.,]\d{1,3})?)\s*(kg|lbs?|cm|mm|m|in|kj|%|kcal(?:\/day)?|years?|yrs?|rating|kg\/m²)?$/i,
     )
     if (!m) continue
     const field = fields.find(([name, , , , , ...aliases]) =>
@@ -96,19 +144,23 @@ export function parseReport(text = '', source: Source = 'manual'): Draft {
     const [key, unit] = field
     const given = m[3]?.toLowerCase() ?? ''
     const factor =
-      given === unit ||
-      (unit === 'years' && /^y/.test(given)) ||
-      (key === 'BMI' && given === 'kg/m²') ||
-      (key === 'BMR' && given === 'kcal/day') ||
-      (!given && unit === 'rating')
-        ? 1
-        : unit === 'kg' && /^lb/.test(given)
-          ? 0.45359237
-          : unit === 'cm' && given === 'm'
-            ? 100
-            : unit === 'cm' && given === 'in'
-              ? 2.54
-              : 0
+      unit === 'cm' && given === 'mm'
+        ? 0.1
+        : key === 'BMR' && given === 'kj'
+          ? 1 / 4.184
+          : given === unit ||
+              (unit === 'years' && /^y/.test(given)) ||
+              (key === 'BMI' && given === 'kg/m²') ||
+              (key === 'BMR' && given === 'kcal/day') ||
+              (!given && unit === 'rating')
+            ? 1
+            : unit === 'kg' && /^lb/.test(given)
+              ? 0.45359237
+              : unit === 'cm' && given === 'm'
+                ? 100
+                : unit === 'cm' && given === 'in'
+                  ? 2.54
+                  : 0
     const n = Number(m[2].replace(',', '.'))
     const value = factor ? String(Math.round(n * factor * 100) / 100) : ''
     draft.originals.push({
@@ -153,4 +205,29 @@ export function confirmReport(d: Draft, checked: boolean, today: string): Report
 export function bmi(kg: number, cm: number) {
   if (!Number.isFinite(kg + cm) || kg <= 0 || cm <= 0) throw Error('Invalid dimensions')
   return Math.round((10 * kg) / (cm / 100) ** 2) / 10
+}
+
+export function compareReports(a: Report, b: Report, today: string) {
+  if (!a.confirmed || !b.confirmed || errors(a, today).length || errors(b, today).length || a.date === b.date) return []
+  const [before, after] = a.date < b.date ? [a, b] : [b, a]
+  const matched = !!before.device.trim() && before.device.trim().toLowerCase() === after.device.trim().toLowerCase()
+  return fields.flatMap(([key, unit, , , kind]) => {
+    if (!before.values[key] || !after.values[key] || (kind === 'estimate' && !matched) || unit === 'rating') return []
+    const change = Math.round((Number(after.values[key]) - Number(before.values[key])) * 100) / 100
+    return [
+      key +
+        ' · ' +
+        before.values[key] +
+        ' → ' +
+        after.values[key] +
+        ' ' +
+        unit +
+        ' (' +
+        (change > 0 ? '+' : '') +
+        change +
+        ' ' +
+        (unit === '%' ? 'percentage points' : unit) +
+        ')',
+    ]
+  })
 }

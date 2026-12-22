@@ -91,7 +91,9 @@ describe('deploy workflow: the plan step', () => {
     expect(stepScript('Create the Pages project if it does not exist')).not.toContain('2>/dev/null')
   })
   it('the smoke test checks the address Cloudflare actually gave the project', () => {
-    expect(yml).toContain("APP_URL: ${{ vars.APP_URL || needs.frontend.outputs.app_url || format(")
+    expect(yml).toContain("APP_URL: ${{ needs.plan.outputs.target == 'guest' && (needs.frontend.outputs.app_url || 'https://aura-up-guest.pages.dev') || vars.APP_URL || needs.frontend.outputs.app_url || format(")
+    expect(yml).toContain("CLOUDFLARE_PROJECT_NAME: ${{ needs.plan.outputs.target == 'guest' && 'aura-up-guest' || vars.CLOUDFLARE_PROJECT_NAME")
+    expect(stepScript("Prevent guest uploads to the private project")).toContain("!= aura-up-guest")
   })
   it('the live AI test needs its own marker and does not turn a dry run into a deploy', () => {
     expect(push('Check AI [live-smoke]')).toMatchObject({ dry_run: 'true', live_smoke: 'true' })

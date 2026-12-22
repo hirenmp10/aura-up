@@ -64,6 +64,19 @@ try {
   const pdf = await sample.pdf()
   await sample.setContent('<img src="data:image/png;base64,' + png.toString('base64') + '">')
   const scanned = await sample.pdf()
+  await sample.setContent(
+    '<div style="padding:30px;font:30px/1.6 Arial">Model: Example Two<br>Body weight 150 lb<br>Stature 175 cm<br>Waist 32 in</div>',
+  )
+  const photo = await sample.screenshot({ type: 'jpeg', quality: 90 })
+  await page
+    .locator('input[type=file][accept*=pdf]')
+    .setInputFiles({ name: 'synthetic.jpg', mimeType: 'image/jpeg', buffer: photo })
+  await page.getByText('Reading locally…').waitFor({ state: 'hidden', timeout: 45000 })
+  assert(
+    (await page.getByLabel('Weight', { exact: true }).inputValue()) === '68.04' &&
+      (await page.getByLabel('Waist', { exact: true }).inputValue()) === '81.28',
+    'synthetic JPEG imperial units',
+  )
   for (const [name, mimeType, buffer] of [
     ['sample.pdf', 'application/pdf', pdf],
     ['sample.png', 'image/png', png],
@@ -89,6 +102,15 @@ try {
   await button('Save encrypted copy').click()
   await page.getByText('Encrypted copy saved.').waitFor()
   assert(!(await page.evaluate(() => JSON.stringify(localStorage).includes('Body fat 22'))), 'no raw report stored')
+  await pass.fill('test-only-phrase')
+  await button('Edit readings').click()
+  await page.getByLabel(/Measurement date/i).fill('2025-10-20')
+  await page.getByLabel('Weight', { exact: true }).fill('73')
+  await page.getByText(/I checked the date/).click()
+  await button('Confirm and preview').click()
+  await button('Compare with saved report').click()
+  await page.getByText(/Weight · 72 → 73 kg/).waitFor()
+  assert(await page.getByText(/Changes are shown from earlier/).isVisible(),'encrypted longitudinal comparison')
   await pass.fill('test-only-phrase')
   await button('Unlock').click()
   await page.getByText('Opened for review.').waitFor()
@@ -118,6 +140,8 @@ try {
     'screen gates profile changes',
   )
   await page.getByText(/I have no medical restrictions/).click()
+  await page.getByText(/Meal ideas using your food settings/).waitFor()
+  assert(await page.getByText(/Complete today’s training check-in/).isVisible(), 'screened meal preview and recovery prompt')
   await page.getByText(/Replace energy/).click()
   await button('Apply to profile and progress').click()
   const after = await page.evaluate(() => JSON.parse(localStorage['fitnessapp:v1']).state)
@@ -130,13 +154,11 @@ try {
   assert(!external.length, 'reconnect with no report replay')
   await page.goto(ORIGIN + '/body')
   await page.getByText(/Smart scale ·/).click()
-  await page
-    .locator('input[type=file][accept*=pdf]')
-    .setInputFiles({
-      name: 'weight.csv',
-      mimeType: 'text/csv',
-      buffer: Buffer.from('Date,Weight (kg),Fat mass (kg)\n2025-02-12,72,15\n2025-02-13,71,14'),
-    })
+  await page.locator('input[type=file][accept*=pdf]').setInputFiles({
+    name: 'weight.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Date,Weight (kg),Fat mass (kg)\n2025-02-12,72,15\n2025-02-13,71,14'),
+  })
   await page.getByLabel('Choose scale reading').selectOption('0')
   assert((await page.getByLabel('Weight', { exact: true }).inputValue()) === '71', 'CSV selection stages one reading')
   await page.goto(ORIGIN + '/nutrition')

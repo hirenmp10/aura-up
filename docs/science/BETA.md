@@ -1,4 +1,5 @@
 # Aura-Up science upgrade · private beta review
+See [the follow-up validation report](VALIDATION.md) for the latest scope and results. The notes below are historical.
 
 Initial checkpoint, 22 December 2026 · local branch codex/science-upgrade · parent d0da294
 
