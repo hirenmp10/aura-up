@@ -174,6 +174,7 @@ export function wranglerToml({ project, appUrl, clientId, d1Id, env = {} }) {
   const vars = {
     APP_ORIGIN: new URL(appUrl).origin,
     GOOGLE_CLIENT_ID: clientId,
+    PUBLIC_GOOGLE_SIGNIN: env.PUBLIC_GOOGLE_SIGNIN === 'true' ? 'true' : 'false',
     ...(/^\d{1,2}$/.test(env.SESSION_DAYS ?? '') && { SESSION_DAYS: env.SESSION_DAYS }),
     ...(/^\d{1,3}$/.test(env.SESSION_IDLE_HOURS ?? '') && { SESSION_IDLE_HOURS: env.SESSION_IDLE_HOURS }),
     AI_ENABLED: env.AI_ENABLED === 'false' ? 'false' : 'true',
@@ -221,7 +222,7 @@ export function secrets(env) {
  * sign-in page (the app's own address) or "This address is private" (any other address of the project), the API
  * answers 401 JSON and a built file a bare 401. A 200, a redirect or a "not set up" page means it isn't safe.
  */
-export async function checkProtected({ urls, fetch = globalThis.fetch }) {
+export async function checkProtected({ urls, publicGoogle = false, fetch = globalThis.fetch }) {
   const lines = []
   let ok = true
   for (const url of urls) {
@@ -237,6 +238,11 @@ export async function checkProtected({ urls, fetch = globalThis.fetch }) {
       continue
     }
     const text = await res.text().catch(() => '')
+    if (publicGoogle && url === urls[0] && !(res.status === 401 && text.includes('data-aura-signin="google"') && text.includes('start your own fitness journal'))) {
+      ok = false
+      lines.push('::error::Expected verified Google registration at the production origin')
+      continue
+    }
     const what = api ? (res.status === 401 && /"error":\s*"signed_out"/.test(text) ? 'refuses without a session' : '')
       : res.status !== 401 ? ''
       : text.includes('data-aura-signin="google"') ? 'shows the Google sign-in page'
@@ -327,7 +333,7 @@ async function main() {
   } else if (command === 'gate') {
     // A new deployment can take a little while to reach every Cloudflare location, so try for up to a minute.
     for (let i = 0; i < 6; i++) {
-      result = await checkProtected({ urls: rest })
+      result = await checkProtected({ urls: rest, publicGoogle: env.PUBLIC_GOOGLE_SIGNIN === 'true' })
       if (result.ok) break
       await new Promise((r) => setTimeout(r, 10_000))
     }

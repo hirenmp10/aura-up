@@ -57,7 +57,7 @@ h1{font-size:1.5rem;margin:0 0 6px}p{margin:8px 0;color:#aab6c3}#gsi{display:fle
 #msg{min-height:1.5em;color:#ffb4a8}#msg.ok{color:#9be3b0}small{color:#7d8996}a{color:#9be3b0}
 </style>${head}</head><body><main>${body}</main></body></html>`
 
-function signInPage(clientId: string, nonce: string, cspNonce: string): string {
+function signInPage(clientId: string, nonce: string, cspNonce: string, publicGoogle: boolean): string {
   const script = `
 (function(){
   var msg=document.getElementById('msg');
@@ -85,9 +85,9 @@ function signInPage(clientId: string, nonce: string, cspNonce: string): string {
     id.renderButton(document.getElementById('gsi'),{type:'standard',theme:'filled_black',size:'large',text:'signin_with',shape:'pill'});
   })();
 })();`
-  return shell('Sign in · Aura-Up', `<h1>Aura-Up</h1><p>A private beta for invited friends.</p>
+  return shell('Sign in · Aura-Up', `<h1>Aura-Up</h1><p>${publicGoogle ? 'Sign in with Google to start your own fitness journal.' : 'A private beta for invited friends.'}</p>
 <div id="gsi" data-aura-signin="google"></div><p id="msg" role="status" aria-live="polite"></p>
-<small>Only the email on your Google account is used, to check your invitation.</small>
+<small>We use your Google account ID and verified email for sign-in. Your workout data stays in this browser. Use a personal device and sign out when finished. AI sharing and encrypted report sync are optional. This beta does not provide medical advice.</small>
 <noscript><p>Sign-in needs JavaScript.</p></noscript>
 <script nonce="${cspNonce}" src="https://accounts.google.com/gsi/client" async></script>
 <script nonce="${cspNonce}">${script}</script>`, cspNonce)
@@ -146,7 +146,7 @@ export async function gate(request: Request, env: GatewayEnv, next: () => Promis
       { 'content-security-policy': `default-src 'none'; style-src 'nonce-${cspNonce}'; frame-ancestors 'none'` })
   }
   const nonce = randomToken()
-  return page(401, signInPage(auth.clientId, nonce, cspNonce), {
+  return page(401, signInPage(auth.clientId, nonce, cspNonce, auth.publicGoogle), {
     'content-security-policy': signInCsp(cspNonce),
     // Google's popup sign-in needs the opener link kept.
     'cross-origin-opener-policy': 'same-origin-allow-popups',

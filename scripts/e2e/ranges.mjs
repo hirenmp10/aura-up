@@ -77,8 +77,9 @@ for (const [w, h] of [[320, 640], [1366, 900]]) {
   await page.goto(`${ORIGIN}/progress?tab=workouts`)
   const sessions = page.getByRole('group', { name: 'Session date range' })
   await sessions.getByRole('button', { name: '7d', exact: true }).click()
-  await page.getByRole('button', { name: 'minutes', exact: true }).click()
-  await page.waitForTimeout(300)
+  // Bodyweight sessions already use minutes. There should be no kg volume selector.
+  check(w + 'px hides volume for bodyweight sessions', await page.getByRole('button', { name: 'volume', exact: true }).count() === 0)
+  await page.locator('.recharts-bar-rectangle').nth(2).waitFor({ state: 'attached' })
   check(`${w}px workouts 7d charts the three sessions (minutes)`, await page.locator('.recharts-bar-rectangle').count() === 3, String(await page.locator('.recharts-bar-rectangle').count()))
   check(`${w}px progress has no sideways scroll`, !(await overflow()))
   await page.screenshot({ path: `${OUT}/progress-workouts-${w}.png`, fullPage: true })

@@ -4,7 +4,7 @@
  * verified email, the sign-in page's nonce) and then swaps for its own session. Checks follow Google's
  * "Verify the Google ID token on your server side" guide; the JWT itself is verified with `jose`.
  *
- * Only invited people get a session: the verified email must be on BETA_EMAILS or OWNER_EMAILS, and it is
+ * By default only invited people get a session: the verified email must be on BETA_EMAILS or OWNER_EMAILS, and it is
  * checked again on every request, so removing someone from the list signs them out. Everything fails closed:
  * without a well-formed client ID and at least one invited email nobody can sign in.
  *
@@ -25,6 +25,7 @@ export interface AuthSettings {
   clientId: string
   /** lower-cased emails that may sign in (owners included) */
   allowed: Set<string>
+  publicGoogle: boolean
   /** lower-cased emails that also get the owner controls */
   owners: Set<string>
   /** absolute session lifetime */
@@ -51,11 +52,14 @@ const clamp = (v: unknown, def: number, min: number, max: number) => { const n =
 export function readAuth(env: Record<string, unknown>): AuthSettings | null {
   const clientId = String(env.GOOGLE_CLIENT_ID ?? '').trim()
   const owners = emailsFrom(env.OWNER_EMAILS)
+  const publicGoogle = env.PUBLIC_GOOGLE_SIGNIN === 'true'
+  if (publicGoogle && owners.size === 0) return null
   const allowed = new Set([...emailsFrom(env.BETA_EMAILS), ...owners])
   if (!CLIENT_ID.test(clientId) || allowed.size === 0) return null
   return {
     clientId,
     allowed,
+    publicGoogle,
     owners,
     sessionMs: clamp(env.SESSION_DAYS, 7, 1, 30) * 86_400_000,
     idleMs: clamp(env.SESSION_IDLE_HOURS, 72, 1, 720) * 3_600_000,
@@ -139,7 +143,11 @@ export async function verifyGoogleCredential(credential: string, settings: AuthS
     const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : ''
     if (typeof payload.sub !== 'string' || !payload.sub || !email || typeof payload.jti !== 'string' || !payload.jti || typeof payload.exp !== 'number') return { ok: false, error: 'invalid_credential' }
     if (payload.email_verified !== true) return { ok: false, error: 'unverified_email' }
-    if (!settings.allowed.has(email)) return { ok: false, error: 'not_invited' }
+    if (settings.publicGoogle && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'invalid_credential' }
+    // Do not grant an owner role based on an external mailbox that Google cannot vouch for.
+    if (settings.publicGoogle && settings.owners.has(email) && !email.endsWith('@gmail.com') &&
+        !(typeof payload.hd === 'string' && payload.hd.toLowerCase() === email.split('@')[1])) return { ok: false, error: 'unverified_email' }
+    if (!settings.publicGoogle && !settings.allowed.has(email)) return { ok: false, error: 'not_invited' }
     return { ok: true, sub: payload.sub, email, jti: payload.jti, exp: payload.exp }
   } catch {
     return { ok: false, error: 'invalid_credential' }
@@ -166,7 +174,7 @@ export function sessionStore(db: D1Database, clock: () => number) {
         .first<{ user_key: string; email: string; expires_at: number; last_seen: number }>()
       if (!row) return null
       const now = clock()
-      if (row.expires_at <= now || now - row.last_seen > settings.idleMs || !settings.allowed.has(row.email)) {
+      if (row.expires_at <= now || now - row.last_seen > settings.idleMs || (!settings.publicGoogle && !settings.allowed.has(row.email))) {
         await db.prepare('delete from auth_sessions where id_hash = ?1').bind(hash).run()
         return null
       }

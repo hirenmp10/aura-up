@@ -92,7 +92,8 @@ try {
   await page.screenshot({ path: `${OUT}/2-ready.png`, fullPage: true })
   await page.getByRole('button', { name: 'Skip' }).click()
   // The step label updates on the next render; wait for it rather than reading it straight away.
-  await page.getByTestId('guided-step').filter({ hasText: /Set 1 of/ }).waitFor({ timeout: 5000 }).catch(() => {})
+  await page.getByTestId('guided-step').filter({ hasText: /Set 1 of/ }).waitFor()
+  await page.getByTestId('guided-reps').waitFor()
   check('a rep set waits for Done', /Set 1 of/.test(await page.getByTestId('guided-step').textContent()) && await page.getByTestId('guided-reps').count() === 1)
   await page.waitForTimeout(6500)
   const cues = await said()

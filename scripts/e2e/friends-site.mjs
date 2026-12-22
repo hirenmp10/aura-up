@@ -39,7 +39,8 @@ const DIST = resolve('dist')
 // The gate and gateway accept only the https app origin. The local edge serves http, so it presents the site's own
 // https address to them (any other Origin is passed on unchanged and refused, as on the hosted site).
 const SITE = 'https://aura-up.pages.dev'
-const FRIEND = 'friend@example.com', OWNER = 'owner@example.com', STRANGER = 'stranger@example.com'
+const publicGoogle = process.env.PUBLIC_GOOGLE_SIGNIN === 'true'
+const FRIEND = 'friend@example.com', OWNER = publicGoogle ? 'owner@gmail.com' : 'owner@example.com', STRANGER = 'stranger@example.com'
 const STUB_TEXT = 'Synthetic stand-in reply (not a real AI): keep sessions short and enjoyable this week.'
 mkdirSync(OUT, { recursive: true })
 
@@ -80,7 +81,7 @@ const mf = new Miniflare({
   ...options,
   bindings: {
     AI_ENABLED: 'true', AI_PROVIDER: 'groq', AI_API_KEY: 'test-not-a-key', AI_MODEL: 'stand-in-model', AI_SIMULATED: 'true', AI_BASE_URL: 'http://127.0.0.1:54431/v1',
-    GOOGLE_CLIENT_ID: google.clientId, BETA_EMAILS: FRIEND, OWNER_EMAILS: OWNER, APP_ORIGIN: SITE, AI_PER_DAY: '10',
+    GOOGLE_CLIENT_ID: google.clientId, PUBLIC_GOOGLE_SIGNIN: String(publicGoogle), BETA_EMAILS: publicGoogle ? OWNER : FRIEND, OWNER_EMAILS: OWNER, APP_ORIGIN: SITE, AI_PER_DAY: '10',
   },
   serviceBindings: { ASSETS: asset },
   outboundService: async (req) => {
@@ -248,10 +249,10 @@ try {
   check('deleted archive is not silently restored from the other device',(await db.prepare('SELECT records FROM report_vaults').first()).records==='[]')
   await second.context.close()
   await a.page.goto(`${ORIGIN}/profile`)
-  await a.page.getByText('Friends-only beta.').waitFor()
+  await a.page.getByText('Personal account · Google sign-in.').waitFor()
   const card = await account(a.page).innerText()
-  check('Profile says how they signed in', card.includes('You signed in with this Google account'))
-  check('Profile shows the signed-in email, the friends-only notice and where data lives', card.includes(FRIEND) && /stay in this browser, on this device/.test(card))
+  check('Profile says how they signed in', card.includes('Personal account · Google sign-in.'))
+  check('Profile shows the signed-in email, Google sign-in and where data lives', card.includes(FRIEND) && /stay in this browser, on this device/.test(card))
   check('Profile shows today\'s AI usage', /AI Coach: 0 of 10 questions used today/.test(card), card.match(/AI Coach:[^\n]*/)?.[0])
   check('a friend sees no owner controls', !card.includes('Owner controls'))
   check('Profile fits a phone screen', await noSideways(a.page))
@@ -406,7 +407,7 @@ try {
   await signIn(e.page, FRIEND)
   await onboard(e.page)
   await e.page.goto(`${ORIGIN}/profile`)
-  await e.page.getByText('Friends-only beta.').waitFor()
+  await e.page.getByText('Personal account · Google sign-in.').waitFor()
   // Installing the app on a phone: Chrome reads the manifest (with the sign-in cookie) and the logo images.
   const cdp = await e.page.context().newCDPSession(e.page)
   const manifest = await cdp.send('Page.getAppManifest')
@@ -434,10 +435,17 @@ try {
   // A Google account that isn't invited: refused on the sign-in page, no session.
   const s = await device()
   await s.page.goto(ORIGIN)
+  if (publicGoogle) {
+    check('public landing page accurately describes open registration',anonHtml.includes('start your own fitness journal'))
+    await signIn(s.page, STRANGER)
+    const newcomer = await s.page.evaluate(async () => (await fetch('/api/me')).json())
+    check('a new verified account has independent quotas and no owner or consent privileges', newcomer.email===STRANGER && newcomer.owner===false && newcomer.usage.today===0 && newcomer.usage.perDay===10 && !newcomer.consent.latest && !('everyoneToday' in newcomer.usage))
+  } else {
   await signIn(s.page, STRANGER, { expectApp: false })
   await s.page.getByText(/isn’t invited to the Aura-Up beta/).waitFor()
   check('a Google account that isn\'t invited is refused on the sign-in page and gets no session', !(await s.context.cookies()).some((c) => c.name === '__Host-aura_session'))
   await shot(s.page, '6-not-invited')
+  }
 
   // Sign out everywhere: one device ends the friend's other device too.
   await signIn(e.page, FRIEND)
@@ -453,7 +461,7 @@ try {
   // Sign out on this device, then the owner signs in on the same browser: the friend's data never shows.
   await signIn(a.page, FRIEND)
   await a.page.goto(`${ORIGIN}/profile`)
-  await a.page.getByText('Friends-only beta.').waitFor()
+  await a.page.getByText('Personal account · Google sign-in.').waitFor()
   await a.page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await signInPage(a.page).waitFor()
   const afterOut = await a.page.evaluate(async () => (await fetch('/api/me')).status)

@@ -512,6 +512,7 @@ jobs:
         env:
           APP_URL: ${{ steps.address.outputs.app_url }}
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          PUBLIC_GOOGLE_SIGNIN: ${{ contains(github.event.head_commit.message, '[public google]') && 'true' || 'false' }}
           SESSION_DAYS: ${{ vars.SESSION_DAYS }}
           SESSION_IDLE_HOURS: ${{ vars.SESSION_IDLE_HOURS }}
           D1_ID: ${{ steps.setup.outputs.d1_id }}
@@ -557,6 +558,7 @@ jobs:
         env:
           HOST: ${{ steps.address.outputs.host }}
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment_url }}
+          PUBLIC_GOOGLE_SIGNIN: ${{ contains(github.event.head_commit.message, '[public google]') && 'true' || 'false' }}
         run: |
           asset="$(cd dist && find assets -name '*.js' | head -n1)"
           urls=("https://$HOST/" "https://$HOST/$asset" "https://$HOST/api/me")
@@ -571,7 +573,7 @@ jobs:
             fi
             exit 1
           fi
-          echo "ok  friends-only site published at https://$HOST" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "ok  Google sign-in site published at https://$HOST" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Remove the secrets file and the generated configuration
         if: always()
         run: rm -f "$RUNNER_TEMP/pages-secrets.json" "$RUNNER_TEMP/check.out" cloudflare/wrangler.toml

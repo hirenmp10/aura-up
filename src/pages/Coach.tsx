@@ -52,7 +52,7 @@ export default function Coach() {
   const [busy, setBusy] = useState(false)
   /** why the last question has no answer */
   const [failed, setFailed] = useState('')
-  const [status, setStatus] = useState<GatewayStatus>('offline')
+  const [status, setStatus] = useState<GatewayStatus | null>(null)
   const [sheet, setSheet] = useState<'history' | 'privacy' | null>(() => (params.get('settings') === 'privacy' ? 'privacy' : null))
   const navigate = useNavigate()
   const end = useRef<HTMLDivElement>(null)
@@ -73,6 +73,7 @@ export default function Coach() {
       setStatus('offline')
       return
     }
+    setStatus(null)
     statusCheck.current = gatewayStatus()
     void statusCheck.current.then((s) => {
       if (live) { setStatus(s); statusCheck.current = null }
@@ -202,6 +203,8 @@ export default function Coach() {
           : link === 'unreachable' ? 'Can’t reach Aura-Up. Using local answers while we reconnect.'
           : usingAi ? 'Connected · AI handles open questions. Logs and safety checks stay on this device.'
           : cloudProblem === 'signed_out' ? 'Your session ended. Local answers are available.'
+          : status === 'offline' ? 'Online · AI unavailable. Using local answers.'
+          : status === null ? 'Online · checking AI availability. Local answers are available.'
           : !consent ? 'Online · local answers. An AI is available if you allow it under Privacy.'
           : 'Online · checking AI availability. Local answers are available.'}
         {' This isn’t medical advice.'}
@@ -279,7 +282,7 @@ export default function Coach() {
           ))}
         </ul>
       </Sheet>
-      <PrivacySheet open={sheet === 'privacy'} onClose={() => setSheet(null)} status={status} />
+      <PrivacySheet open={sheet === 'privacy'} onClose={() => setSheet(null)} status={status ?? 'offline'} />
     </div>
   )
 }

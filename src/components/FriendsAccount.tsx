@@ -75,7 +75,7 @@ export function FriendsAccount() {
     <Card className="mt-4" id="friends-account">
       <SectionTitle title="Account" />
       <p className="font-bold break-all">{me.email}</p>
-      <p className="mb-3 flex items-start gap-2 text-sm text-fog"><ShieldCheck size={17} className="shrink-0 text-lime" /> Friends-only beta. You signed in with this Google account.</p>
+      <p className="mb-3 flex items-start gap-2 text-sm text-fog"><ShieldCheck size={17} className="shrink-0 text-lime" /> Personal account · Google sign-in.</p>
       <ul className="mb-3 list-disc space-y-1 pl-5 text-sm text-fog">
         <li>Your workouts, meals, photos and progress stay in this browser, on this device. Download a backup below to move them.</li>
         <li>The AI Coach only sees what you allow under Coach → Privacy. The Coach server keeps consent, request IDs, usage and sign-in details. Optional scale sync stores encrypted reports separately. Erase them in Measurements before deleting local records.</li>
@@ -96,7 +96,7 @@ export function FriendsAccount() {
           <Toggle label="AI Coach for everyone" checked={ai.configured && !ai.paused} onChange={(on) => on ? void switchAi(true) : setSheet('pause')} />
           <p className="mt-1 text-xs text-fog">The emergency switch. Off stops every AI request on the next question; nothing else changes.</p>
           <Button variant="ghost" className="mt-3" onClick={() => setSheet('everyone')}><LogOut size={15} /> Sign everyone out</Button>
-          <p className="mt-1 text-xs text-fog">Ends every session, yours included. To remove someone for good, take them off the invite list.</p>
+          <p className="mt-1 text-xs text-fog">Ends every session, yours included. This does not block future sign-ins.</p>
         </div>
       )}
       {message && <p role="status" className="mt-3 text-sm text-fog">{message}</p>}

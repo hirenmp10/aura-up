@@ -42,6 +42,13 @@ export interface Options { fetch?: typeof fetch; clock?: () => number; log?: (ev
 const strings = (env: GatewayEnv) => {
   const out: Record<string, string | undefined> = { ...WORKER_DEFAULTS }
   for (const [k, v] of Object.entries(env)) if (typeof v === 'string') out[k] = v
+  if (env.PUBLIC_GOOGLE_SIGNIN === 'true') {
+    // Default ceilings for open registration. Never relax a smaller configured allowance.
+    for (const [key, ceiling] of Object.entries({ AI_PER_DAY: 10, AI_PER_DAY_TOTAL: 40, AI_PER_MINUTE: 5 })) {
+      const n = Number(out[key])
+      out[key] = String(Number.isSafeInteger(n) && n >= 0 ? Math.min(n, ceiling) : ceiling)
+    }
+  }
   return out
 }
 

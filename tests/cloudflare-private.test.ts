@@ -168,6 +168,8 @@ describe('friends-only deploy: setting up', () => {
 describe('friends-only deploy: configuration and secrets', () => {
   it('writes bindings and non-secret settings only; the invite list goes to secrets', () => {
     const toml = wranglerToml({ project: 'aura-up', appUrl: APP_URL, clientId: CLIENT, d1Id: D1_ID, env: { AI_PER_DAY: '8', AI_PER_DAY_TOTAL: 'lots', SESSION_DAYS: '14', BETA_EMAILS: 'friend@example.com', AI_API_KEY: 'k' } })
+    expect(toml).toContain('PUBLIC_GOOGLE_SIGNIN = "false"')
+    expect(wranglerToml({project:"aura-up",appUrl:APP_URL,clientId:CLIENT,d1Id:D1_ID,env:{PUBLIC_GOOGLE_SIGNIN:"true"}})).toContain('PUBLIC_GOOGLE_SIGNIN = "true"')
     expect(toml).toContain('[ai]\nbinding = "AI"')
     expect(toml).toContain(`database_id = "${D1_ID}"`)
     expect(toml).toContain('APP_ORIGIN = "https://aura-up.pages.dev"')
@@ -301,4 +303,13 @@ describe('friends-only deploy: live evidence from Cloudflare\'s own AI Gateway l
     expect(r.ok).toBe(false)
     expect(r.lines[0]).toContain('AI Gateway · Read')
   })
+})
+
+it('requires the open Google screen on the primary URL for a public registration release', async () => {
+  const probe = (label: string) => checkProtected({
+    urls: [APP_URL], publicGoogle: true,
+    fetch: async () => new Response('<p data-aura-signin="google">' + label + '</p>', {status:401, headers:{'cache-control':'no-store'}}),
+  })
+  expect((await probe('invited friends')).ok).toBe(false)
+  expect((await probe('Sign in with Google to start your own fitness journal.')).ok).toBe(true)
 })

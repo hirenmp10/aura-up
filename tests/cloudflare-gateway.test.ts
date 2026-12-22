@@ -637,3 +637,48 @@ it('protects creative recipes with the same consent and daily limits as vision',
   expect((await t.call('/api/vision',{body:brief})).body).toEqual({error:'quota_exceeded'})
   expect(JSON.stringify(t.calls.inputs[0])).toContain('Sweet corn')
 })
+
+describe('open Google registration', () => {
+  const config = { PUBLIC_GOOGLE_SIGNIN: 'true', OWNER_EMAILS: 'boss@gmail.com' }
+  it('admits verified newcomers with separate storage while protecting the owner and anonymous routes', async () => {
+    const t = setup({ ...config, AI_PER_DAY: '500', AI_PER_DAY_TOTAL: '900' })
+    const jwt = await token({ email: 'new@example.com' })
+    const a = await t.call('/api/me', { jwt })
+    expect(a.body).toMatchObject({ owner: false, usage: { today: 0, perDay: 10 } })
+    expect(a.body.usage.everyoneToday).toBeUndefined()
+    const b = await t.call('/api/me', { jwt: await token({ email: 'boss@gmail.com' }) })
+    expect(b.body).toMatchObject({ owner: true, usage: { perDayTotal: 40 } })
+    expect(a.body.account).not.toEqual(b.body.account)
+    expect((await t.call('/api/reports', { jwt, body: { account: b.body.account, action: 'read' } })).status).toBe(403)
+    expect((await t.call('/api/admin/ai', { jwt, body: { enabled: false } })).status).toBe(403)
+    expect((await t.raw('/api/me')).status).toBe(401)
+    expect((await t.signIn(await token({ email_verified: false }))).session).toBeNull()
+    t.env.PUBLIC_GOOGLE_SIGNIN = 'false'
+    expect((await t.call('/api/me', { jwt })).status).toBe(401)
+  })
+  it('fails closed for missing owners, ambiguous flags and unauthoritative owner email', async () => {
+    const claims = { email: 'outsider@example.net' }
+    expect((await setup({ PUBLIC_GOOGLE_SIGNIN: 'true' }).signIn(await token(claims))).status).toBe(503)
+    expect((await setup({ ...config, PUBLIC_GOOGLE_SIGNIN: 'yes' }).signIn(await token(claims))).status).toBe(403)
+    expect((await setup({ ...config, OWNER_EMAILS: claims.email }).signIn(await token(claims))).status).toBe(403)
+  })
+  it('keeps consent, the per-account cap and the daily pool effective for new users', async () => {
+    const t = setup({ ...config, AI_PER_DAY: '1', AI_PER_DAY_TOTAL: '2' })
+    for (let i = 0; i < 3; i++) {
+      const jwt = await token({ email: 'new'+i+'@example.com' })
+      const ask = () => t.call('/api/coach', { body: ASK, jwt })
+      expect((await ask()).body.error).toBe('no_consent')
+      await t.agree(jwt)
+      if (i < 2) expect((await ask()).status).toBe(200)
+      expect((await ask()).body.error).toBe('quota_exceeded')
+    }
+    expect(t.calls.ai).toBe(2)
+  })
+})
+
+it('never increases a zero AI allowance during open registration', async () => {
+  const t = setup({ PUBLIC_GOOGLE_SIGNIN: 'true', OWNER_EMAILS: 'boss@gmail.com', AI_PER_DAY: '0' })
+  await t.agree()
+  expect((await t.call('/api/coach', { body: ASK })).body.error).toBe('quota_exceeded')
+  expect(t.calls.ai).toBe(0)
+})

@@ -266,10 +266,14 @@ describe('Coach function, real runtime, no provider configured', () => {
     expect([post.status, post.body.error]).toEqual([503, 'not_configured'])
   })
 
-  it('leaves the app on offline answers', async () => {
+  it('keeps answers local when online without a provider', async () => {
     const { page } = second
     await page.goto(`${cfg.app}/coach`)
-    await page.getByText(/Offline.*rule-based/i).first().waitFor()
+    await page.getByTestId('coach-mode').filter({ hasText: 'Online · AI unavailable. Using local answers.' }).waitFor()
+    await page.getByLabel('Ask the coach').fill('How can I keep training enjoyable?')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await page.getByText('Local answer', { exact: true }).last().waitFor()
+    expect(await page.getByText(/^AI answer/).count()).toBe(0)
   })
 })
 

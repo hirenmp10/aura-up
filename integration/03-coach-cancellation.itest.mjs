@@ -65,7 +65,7 @@ describe('stopping a Coach answer through the real function', () => {
       return rows?.at(-1)?.granted
     }, { timeout: 15_000, interval: 250 }).toBe(true)
     owner = await signedIn(emails.c, cfg.passwordC)
-    await step(page, 'AI connected', () => page.getByTestId('coach-mode').filter({ hasText: 'Connected:' }).waitFor())
+    await step(page, 'AI connected', () => page.getByTestId('coach-mode').filter({ hasText: 'Connected · AI handles open questions' }).waitFor())
   })
 
   it('keeps a no-Stop control open until the gateway returns its 30 s timeout', async () => {
@@ -169,7 +169,7 @@ describe('stopping a Coach answer through the real function', () => {
     await stub.wait('answered', 1, 30_000)
     await step(page, 'answer shown', () => page.getByText(STUB_ANSWER).waitFor({ timeout: 15_000 }))
     // Stage 8 declares the stub as a simulation (AI_SIMULATED=true), so the app must say so.
-    expect(await page.getByText('Simulated AI answer (test stand-in) · synthetic-model', { exact: true }).count()).toBe(1)
+    expect(await page.getByText(/^Simulated AI answer \(test stand-in\) · synthetic-model(?: · ref ….{8})?$/).count()).toBe(1)
     expect(await page.getByText('Thinking…').count()).toBe(0)
 
     const messages = await coachMessages()
