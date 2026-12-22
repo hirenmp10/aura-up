@@ -1,3 +1,4 @@
+import { networkFailure, reached } from './connection'
 /**
  * Browser side of the friends-only Cloudflare deployment (VITE_AI_GATEWAY=cloudflare). The whole site sits behind
  * Sign in with Google: the server checks the Google ID token once and sets its own session cookie (HttpOnly, so this
@@ -45,6 +46,7 @@ export type Problem = 'signed_out' | 'offline' | 'error'
 type Result<T> = { ok: true; status: number; body: T } | { ok: false; problem: Problem; status?: number; error?: string }
 
 export async function api<T = Record<string, unknown>>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal; keepalive?: boolean } = {}): Promise<Result<T>> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return {ok:false, problem:'offline'}
   let res: Response
   try {
     res = await fetch(path, {
@@ -60,9 +62,11 @@ export async function api<T = Record<string, unknown>>(path: string, init: { met
     })
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e
+    if (!init.signal?.aborted) networkFailure()
     return { ok: false, problem: 'offline' }
   }
   if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) return { ok: false, problem: 'error', status: res.status }
+  if (res.status === 401 || res.headers.get('content-type')?.includes('application/json')) reached()
   if (res.status === 401) return { ok: false, problem: 'signed_out', status: 401 }
   const json = (res.headers.get('content-type') ?? '').includes('application/json')
   const body = json ? await res.json().catch(() => null) : null

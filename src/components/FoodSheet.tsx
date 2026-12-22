@@ -9,7 +9,8 @@ import { CustomFoodForm } from './nutrition/CustomFoodForm'
 import { Button, Empty, Segmented, Sheet, Stepper, cx, inputClass } from './ui'
 import { provenanceLabel, shownKcal } from '../nutrition/provenance'
 
-const TABS = ['search', 'recent', 'custom'] as const
+import { Catalogue } from './nutrition/Catalogue'
+const TABS = ['search', 'recent', 'custom','database'] as const
 
 export function FoodSheet({ meal, date, onClose }: { meal: Meal | null; date: string; onClose: () => void }) {
   const { profile, nutritionPrefs, customFoods, favoriteFoods, food, addFood, toggleFavoriteFood } = useStore()
@@ -40,7 +41,7 @@ export function FoodSheet({ meal, date, onClose }: { meal: Meal | null; date: st
   return (
     <Sheet open={!!meal} onClose={onClose} title={`Add to ${meal ?? ''}`}>
       <Segmented id="foodtab" options={TABS} value={tab} onChange={setTab} />
-      {tab === 'search' ? (
+      {tab==='database' && meal ? <Catalogue meal={meal} date={date} close={onClose}/> : tab === 'search' ? (
         <>
           <div className="relative my-3">
             <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-fog" />

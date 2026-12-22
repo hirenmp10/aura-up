@@ -104,7 +104,7 @@ describe('asking the coach', () => {
 
   it('says why it fell back', async () => {
     const down = { complete: async () => { throw new CoachUnavailable('Too many requests. Wait a minute.') } }
-    expect((await askCoach(open, state(d), { consent: true, provider: down })).notice).toMatch(/Too many requests.*offline answer/)
+    expect((await askCoach(open, state(d), { consent: true, provider: down })).notice).toMatch(/Too many requests.*answer came from your device/)
   })
 
   it('can be stopped', async () => {

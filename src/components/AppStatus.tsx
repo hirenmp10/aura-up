@@ -1,19 +1,15 @@
+import {followReports} from '../science/sync'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { downloadBackup } from '../services/backup'
 import { saveHealth } from '../services/storage'
 
-const subscribe = (fn: () => void) => {
-  window.addEventListener('online', fn)
-  window.addEventListener('offline', fn)
-  return () => {
-    window.removeEventListener('online', fn)
-    window.removeEventListener('offline', fn)
-  }
-}
+import { useConnection } from '../services/connection'
 
 /** Offline indicator and "new version" prompt. The service worker only exists in production builds. */
 export function AppStatus() {
-  const online = useSyncExternalStore(subscribe, () => navigator.onLine, () => true)
+  useEffect(followReports,[])
+  const link = useConnection()
+  const online = link === 'online'
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null)
   const saveFailed = useSyncExternalStore(saveHealth.subscribe, saveHealth.failed, () => false)
 
@@ -59,7 +55,7 @@ export function AppStatus() {
       )}
       {!online && (
         <p role="status" data-testid="offline" className="rounded-full border border-line bg-raised px-4 py-1.5 text-xs font-bold shadow-lg">
-          Offline · changes are saved on this device
+          {link === 'offline' ? 'Offline' : 'Can’t reach Aura-Up · retrying'} · changes are saved on this device
         </p>
       )}
       {waiting && (

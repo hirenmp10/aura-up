@@ -1,3 +1,4 @@
+import {needsReview} from "../science/safety"
 /** Pure state transitions for the nutrition engine. The store wraps these. */
 import { addDays, fromKey, todayKey } from '../lib/date'
 import { estimateNutrition } from '../nutrition/estimate'
@@ -33,7 +34,7 @@ export function putMenus(d: Data, menus: DayMenu[]): Pick<Data, 'menus'> {
 
 export function generateMenus(d: Data, date: string, days: 1 | 7, variant = 0): Partial<Data> {
   const ctx = planContext(d)
-  if (!ctx) return {}
+  if (!ctx || !d.profile || needsReview(d.profile,d.nutritionPrefs.conditions)) return {}
   const next = days === 7
     ? generateWeekMenus(date, ctx, d.menus, variant)
     : [generateDay(date, ctx, d.menus.find((m) => m.date === date), new Map(), variant)]

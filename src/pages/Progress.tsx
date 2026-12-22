@@ -114,28 +114,30 @@ function History() {
   const unit = profile!.unit
   const [open, setOpen] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<string | null>(null)
-  const [metric, setMetric] = useState<'volume' | 'minutes'>('volume')
+  const [metric, setMetric] = useState<'volume' | 'minutes'>('minutes')
   const [shown, setShown] = useState(PAGE)
   const [range, setRange] = useState<Range>('28d')
-  const data = filterRange(workouts, range, todayKey()).map((w) => ({
+  const sessions = filterRange(workouts.filter(w=>!w.demo), range, todayKey())
+  const weighted = sessions.some(w=>workoutVolume(w)>0)
+  const data = sessions.map((w) => ({
     date: fmt(w.date),
-    value: metric === 'volume' ? Math.round(toUnit(workoutVolume(w), unit)) : w.durationMin,
+    value: weighted && metric === 'volume' ? Math.round(toUnit(workoutVolume(w), unit)) : w.durationMin,
   }))
 
   if (!workouts.length) return <Empty>No workouts yet. Finish one and it will appear here.</Empty>
   return (
     <div className="space-y-4">
       <Card>
-        <SectionTitle title={`Sessions${range === 'all' ? ', all time' : ` in the last ${range}`}`} action={<div className="w-44"><Segmented id="hmetric" options={['volume', 'minutes'] as const} value={metric} onChange={setMetric} /></div>} />
+        <SectionTitle title={`Sessions${range === 'all' ? ', all time' : ` in the last ${range}`}`} action={weighted && <div className="w-44"><Segmented id="hmetric" options={['volume', 'minutes'] as const} value={metric} onChange={setMetric} /></div>} />
         <div className="mb-3" role="group" aria-label="Session date range"><Segmented id="hrange" options={RANGE_OPTIONS} value={range} onChange={setRange} /></div>
-        {data.length ? <div className="h-56">
+        {data.length === 1 ? <p className="text-sm">{data[0].date} · {data[0].value} {weighted && metric === 'volume' ? unit : 'min'} · {doneSets(sessions[0])} completed sets</p> : data.length ? <div className="h-56">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ left: -8, right: 6 }}>
               <CartesianGrid stroke="#2c3134" vertical={false} />
               <XAxis dataKey="date" {...axis} minTickGap={16} />
               <YAxis {...axis} />
-              <Tooltip {...tooltip} cursor={{ fill: '#ffffff0d' }} formatter={(v) => [`${v} ${metric === 'volume' ? unit : 'min'}`, metric === 'volume' ? 'Volume' : 'Duration']} />
-              <Bar dataKey="value" fill="#c8f542" radius={[6, 6, 0, 0]} />
+              <Tooltip {...tooltip} cursor={{ fill: '#ffffff0d' }} formatter={(v) => [`${v} ${weighted && metric === 'volume' ? unit : 'min'}`, weighted && metric === 'volume' ? 'Volume' : 'Duration']} />
+              <Bar maxBarSize={36} dataKey="value" fill="#c8f542" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div> : <Empty>No sessions in this range.</Empty>}

@@ -258,7 +258,7 @@ describe('AI explains, the app decides', () => {
     const provider = { complete: async () => { throw new Error('network') } }
     const reply = await askCoach('Give me Beast Mode at home.', state(d), { consent: true, provider, history: [] })
     expect(reply.source).toBe('rules')
-    expect(reply.notice).toMatch(/offline answer/)
+    expect(reply.notice).toMatch(/answer came from your device/)
     expect(reply.proposals[0].type).toBe('custom_workout')
   })
 

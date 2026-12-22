@@ -44,7 +44,7 @@ export function PrivacySheet({ open, onClose, status }: { open: boolean; onClose
         <div>
           <Toggle label="Allow an external AI service" checked={consent} onChange={(v) => void changeConsent(v)} />
           <p className="mt-2 text-xs text-fog">
-            When on, open questions may be sent to an AI provider with a summary of your training, recovery and food logs. With personalisation, recent chat and saved preferences can also be sent. Keep private details out of messages and preferences. Switching off stops new requests but cannot unsend data.
+            With permission, AI is used automatically when connected. Photos and ingredient lists you submit for analysis may be shared. Open questions may be sent to an AI provider with a summary of your training, recovery and food logs. With personalisation, recent chat and saved preferences can also be sent. Keep private details out of messages and preferences. Switching off stops new requests but cannot unsend data.
             {status === 'offline' && ' No provider is connected right now, so nothing is being sent.'}
           </p>
           {warning && <p role="alert" className="mt-1 text-xs text-ember">{warning}</p>}

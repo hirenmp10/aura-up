@@ -84,6 +84,17 @@ check('usage counted in D1 (real tokens, hold released)', usage?.requests === 1 
 const me = (await call('/api/me', { cookie })).body
 check('/api/me shows the signed-in friend their own account and usage', me?.email === 'friend@example.com' && me.owner === false && /^[0-9a-f]{64}$/.test(me.account ?? '') && me.consent?.latest?.granted === true && me.consent.latest.version === me.consent.current && me.usage?.today === 1 && !('everyoneToday' in me.usage), JSON.stringify(me))
 const owner = (await signIn({ email: 'owner@example.com' })).session
+const vault=(session,body)=>call('/api/reports',{cookie:session,body:{account:me.account,...body}})
+check('report sync requires authentication',(await vault(null,{action:'read'})).status===401)
+check('another signed-in account cannot fetch reports',(await vault(owner,{action:'read'})).status===403)
+const v0=(await vault(cookie,{action:'read'})).body
+const push={action:'append',generation:v0.generation,revision:v0.revision,records:['A'.repeat(96)]}
+check('report sync rejects plaintext',(await vault(cookie,{...push,records:['Weight 70 kg']})).status===400)
+const v1=await vault(cookie,push)
+check('opaque record round trip',v1.status===200 && (await vault(cookie,{action:'read'})).body.records[0]===push.records[0])
+check('stale report writes conflict',(await vault(cookie,push)).status===409)
+const cleared=await vault(cookie,{...push,action:'erase',revision:1})
+check('erase rotates generation and blocks stale replays',cleared.status===200&&cleared.body.records.length===0&&(await vault(cookie,{...push,revision:2})).status===409)
 check('only the owner can pause the AI', (await call('/api/admin/ai', { body: { enabled: false }, cookie })).status === 403)
 check('owner switch pauses it', (await call('/api/admin/ai', { body: { enabled: false, reason: 'runtime check' }, cookie: owner })).status === 200 &&
   (await call('/api/coach', { body: ASK, cookie })).body?.error === 'paused' && providerCalls === 1)

@@ -110,3 +110,17 @@ Model documentation: https://ai.google.dev/edge/mediapipe/solutions/vision/objec
 - /photos/breathe.jpg — https://www.pexels.com/photo/4056535/
 - /photos/mat.jpg — https://www.pexels.com/photo/4056536/
 - /photos/twist.jpg — https://www.pexels.com/photo/4056724/
+
+## On-device report recognition
+
+PDF.js (pdfjs-dist 5.4.624), Tesseract.js 6.0.1 and tesseract.js-core 6.1.2 use Apache 2.0.
+The English recognition file comes from @tesseract.js-data/eng 1.0.0, whose wrapper declares MIT.
+Only the English trained data is copied from this package. Original projects and attribution sources
+are [PDF.js](https://github.com/mozilla/pdf.js), [Tesseract.js](https://github.com/naptha/tesseract.js),
+[English model distribution](https://github.com/naptha/tessdata) and
+[Tesseract language data](https://github.com/tesseract-ocr/tessdata_best).
+License and bundle notices are under public/licenses.
+
+## FoodData Central
+
+US Department of Agriculture, Agricultural Research Service. FoodData Central, SR Legacy, April 2018 edition. https://fdc.nal.usda.gov/ . The app uses a converted subset of nutrient columns and original food identifiers. The optional Indian Nutrient Databank workbook is obtained directly from Anuvaad by the user and is excluded from source and build artifacts.

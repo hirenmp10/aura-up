@@ -1,3 +1,4 @@
+import { reports } from './reports.ts'
 /**
  * Aura-Up's AI gateway as a Cloudflare Pages Function, on the same origin as the app:
  *   /api/coach     GET status, POST a question or a Stop (the shared gateway)
@@ -34,7 +35,7 @@ import type { GatewayEnv } from './types.ts'
  * 900 out) about 400. 40 questions a day for everyone keeps typical use near 6,600 Neurons.
  */
 const WORKER_DEFAULTS: Record<string, string> = { AI_PER_DAY: '10', AI_MAX_OUTPUT_TOKENS: '900', AI_PER_DAY_TOTAL: '40' }
-const ROUTES = ['/api/coach', '/api/consent', '/api/me', '/api/admin/ai', '/api/auth/google', '/api/auth/logout', '/api/auth/logout-all', '/api/admin/sessions', '/api/vision']
+const ROUTES = ['/api/reports', '/api/coach', '/api/consent', '/api/me', '/api/admin/ai', '/api/auth/google', '/api/auth/logout', '/api/auth/logout-all', '/api/admin/sessions', '/api/vision']
 
 export interface Options { fetch?: typeof fetch; clock?: () => number; log?: (event: unknown) => void }
 
@@ -147,6 +148,11 @@ export async function handleRequest(request: Request, env: GatewayEnv, options: 
     return path === '/api/me' ? me(forwarded, env, who, store, appOrigin, fetchFn) : admin(forwarded, who, store, appOrigin, log)
   }
 
+  if (path === '/api/reports') {
+    const who = await identify(session)
+    if (!who) return reply(401, { error: 'unauthorised' }, appOrigin)
+    try { return await reports(env.DB,who.key,forwarded) } catch (error) { return reply(error instanceof SyntaxError ? 400 : 503,{error:'reports_unavailable'},appOrigin) }
+  }
   if (path === '/api/vision') {
     if (request.method !== 'POST') return reply(405, { error: 'method' }, appOrigin)
     const who = await identify(session)

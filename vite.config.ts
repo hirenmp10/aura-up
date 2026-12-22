@@ -6,6 +6,29 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { checkPublished } from './scripts/media-lib.mjs'
 
+function localOCR(): Plugin {
+  const assets = new Map([
+    ['ocr/worker.js','tesseract.js/dist/worker.min.js'],
+    ['ocr/core.wasm.js','tesseract.js-core/tesseract-core-lstm.wasm.js'],
+    ['ocr/eng.traineddata.gz','@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz'],
+  ])
+  const read = (path:string) => readFileSync(new URL('./node_modules/'+path, import.meta.url))
+  return {
+    name:'local-ocr',
+    configureServer(server) {
+      server.middlewares.use((req,res,next)=>{
+        const path=assets.get(req.url?.slice(1) ?? '')
+        if(!path) return next()
+        res.setHeader('Content-Type',path.endsWith('.js')?'text/javascript':'application/octet-stream')
+        res.end(read(path))
+      })
+    },
+    generateBundle(){
+      for(const [fileName,path] of assets)this.emitFile({type:'asset',fileName,source:read(path)})
+    },
+  }
+}
+
 function exerciseMedia(): Plugin {
   return {
     name: 'exercise-media',
@@ -37,7 +60,7 @@ function serviceWorker(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), exerciseMedia(), serviceWorker()],
+  plugins: [react(), tailwindcss(), exerciseMedia(), localOCR(), serviceWorker()],
   server: {
     port: 5173,
     // Vite replaces its default deny list when this option is supplied.

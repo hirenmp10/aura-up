@@ -1,3 +1,4 @@
+import {needsReview,reviewMessage} from "../../science/safety"
 import { Check, Lock, LockOpen, RefreshCw, Shuffle, X } from 'lucide-react'
 import { useState } from 'react'
 import { sumFood } from '../../lib/calc'
@@ -13,6 +14,7 @@ import { Button, Card, Chip, Stepper, cx, inputClass } from '../ui'
 
 export function MealPlan() {
   const state = useStore()
+  const restricted=needsReview(state.profile!,state.nutritionPrefs.conditions)
   const today = todayKey()
   const [date, setDate] = useState(today)
   const [variant, setVariant] = useState(0)
@@ -35,11 +37,11 @@ export function MealPlan() {
       <div className="no-scrollbar flex gap-2 overflow-x-auto py-1">
         {Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((d) => <Chip key={d} active={d === date} onClick={() => setDate(d)}>{dayLabel(d)}</Chip>)}
       </div>
-      <div className="flex gap-2">
+      {restricted ? <p>{reviewMessage}</p> : <div className="flex gap-2">
         <Button className="flex-1" onClick={() => regenerate(1)}><RefreshCw size={15} /> {menu ? 'New options' : 'Plan this day'}</Button>
         <Button variant="ghost" className="flex-1" onClick={() => regenerate(7)}>Plan 7 days</Button>
-      </div>
-      {!menu && <p className="py-8 text-center text-sm text-fog">No plan for this day yet. Set your diet, allergies and budget under Setup, then generate one.</p>}
+      </div>}
+      {!restricted && !menu && <p className="py-8 text-center text-sm text-fog">No plan for this day yet. Set your diet, allergies and budget under Setup, then generate one.</p>}
 
       {menu && planned && cost && (
         <>
@@ -71,7 +73,8 @@ function MealCard({ menu, meal, ctx, showCalories }: { menu: DayMenu; meal: Plan
   const { saveMenu, logMeal, removeFood } = useStore.getState()
   const [message, setMessage] = useState('')
   const eaten = !!meal.loggedIds?.length
-  const frozen = eaten || meal.locked
+  const restricted=useStore(s=>needsReview(s.profile!,s.nutritionPrefs.conditions))
+  const frozen = eaten || meal.locked || restricted
   const n = totals(meal.items, ctx.custom)
   const cheaper = !frozen && meal.items.length ? cheaperOption(meal, ctx) : null
   const put = (meals: PlannedMeal[]) => saveMenu(checkMenu({ ...menu, meals }, ctx))
@@ -121,7 +124,7 @@ function MealCard({ menu, meal, ctx, showCalories }: { menu: DayMenu; meal: Plan
         ) : (
           <>
             {menu.date <= todayKey() && meal.items.length > 0 && !unsafe && <Button className="!min-h-9" onClick={() => logMeal(menu.date, meal.slot)}><Check size={15} /> Ate this ({mealOfSlot(meal.slot)})</Button>}
-            {!meal.locked && (
+            {!restricted && !meal.locked && (
               <Button variant="ghost" className="!min-h-9" onClick={() => {
                 const next = replaceMeal(menu, meal.slot, ctx)
                 setMessage(next === menu ? 'No other meal fits your rules.' : '')

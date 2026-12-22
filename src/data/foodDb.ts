@@ -162,6 +162,7 @@ export const FOOD_DB: FoodItem[] = [
   f('peanut-butter', 'Peanut butter', 'nut', [588, 25.1, 19.6, 50.4, 6], '1 tbsp', 16, 'vegan', { peanut: 100 }, { jain: true, allergens: ['peanut'], ready: true, typical: true, cooking: 'none' }),
   f('fries', 'French fries', 'snack', [312, 3.4, 41.4, 14.7, 3.8], '1 medium serving', 117, 'vegan', { fries: 100 }, { ready: true, cooking: 'none' }),
   f('pizza', 'Cheese pizza', 'meal', [266, 11.4, 33.3, 9.7, 2.3], '1 slice', 107, 'vegetarian', { pizza: 100 }, { allergens: ['gluten', 'milk'], ready: true, cooking: 'none' }),
+  f('rice-dry', 'Rice, long-grain white, unenriched (dry weight)', 'grain', [365, 7.13, 79.95, 0.66, 1.3], '50 g dry', 50, 'vegan', { rice: 100 }, { raw: true, typical: true }),
 ]
 
 export const foodById = (id: string) => FOOD_DB.find((x) => x.id === id)

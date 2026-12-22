@@ -1,3 +1,4 @@
+import { BodyReport } from "../components/BodyReport"
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -65,6 +66,7 @@ export default function Body() {
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <PageHeader eyebrow="Progress" title="Measurements" />
+      <BodyReport key={useStore.persist.getOptions().name} owner={useStore.persist.getOptions().name!} />
       {message && <p role="status" className="rounded-2xl border border-line p-3 text-sm">{message}</p>}
       <Card>
         <SectionTitle title="Record" />

@@ -17,9 +17,9 @@ describe('nutrition provenance', () => {
     }
   })
 
-  it('marks every food unverified until a reviewer adds a published reference', () => {
-    expect(REFERENCES).toEqual([])
-    expect(FOOD_DB.every((f) => provenanceOf(f).status === 'unverified')).toBe(true)
+  it('matches only the two transcribed source records', () => {
+    expect(REFERENCES.map(r => r.foodId)).toEqual(['banana','rice-dry'])
+    for (const f of FOOD_DB) expect(provenanceOf(f).status).toBe(['banana','rice-dry'].includes(f.id) ? 'source_matched' : 'unverified')
     expect(provenanceOf(curry).confidence).toBe('low')
     expect(provenanceOf(bread).confidence).toBe('medium')
   })
@@ -39,15 +39,15 @@ describe('nutrition provenance', () => {
     expect(shownKcal(42, { status: 'unverified' })).toBe('~40')
     expect(shownKcal(287, { status: 'reviewed' })).toBe('287')
     expect(shownKcal(287, null)).toBe('287') // the user's own entry
-    for (const v of allViews([])) expect(shownKcal(v.kcal, v.provenance)).toMatch(/^~/)
+    for (const v of allViews([])) if(v.provenance?.status === "unverified") expect(shownKcal(v.kcal, v.provenance)).toMatch(/^~/)
     expect(provenanceLabel(provenanceOf(curry))).toBe('Unverified estimate, depends on recipe')
   })
 
   it('upgrades a food only for a matching, cited entry, and needs a second person to call it reviewed', () => {
     const entry: Reference = { foodId: bread.id, source: 'ifct2017', reference: 'TEST01', preparation: 'Raw', per100: { ...bread.per100 }, enteredBy: 'A', enteredOn: '2026-12-21' }
     const check = (entries: Reference[]) => {
-      REFERENCES.splice(0, REFERENCES.length, ...entries)
-      try { return provenance.provenanceOf(bread) } finally { REFERENCES.splice(0) }
+      const original = REFERENCES.splice(0, REFERENCES.length, ...entries)
+      try { return provenance.provenanceOf(bread) } finally { REFERENCES.splice(0, REFERENCES.length, ...original) }
     }
     expect(check([entry])).toMatchObject({ status: 'source_matched', source: 'ifct2017', reference: 'TEST01', confidence: 'medium' })
     expect(check([{ ...entry, reviewedBy: 'B', reviewedOn: '2026-12-22' }])).toMatchObject({ status: 'reviewed', confidence: 'high' })

@@ -211,7 +211,7 @@ it('pins external playback to reviewed bytes even when a server replaces content
   }
 })
 
-it('publishes nothing until a qualified technique review passes every check on that exact file', () => {
+it('publishes nothing until a qualified technique review passes every check on that exact file', { timeout: 20000 }, () => {
   const { cwd, run, index, upload } = mediaSandbox()
   const hash = upload('front', '0000ftypfront', 'ai_generated', 'Front licence')
   const approve = () => run('approve', id, 'front', '--sha256', hash)

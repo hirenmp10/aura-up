@@ -1,3 +1,5 @@
+import { Reading } from '../components/Reading'
+import { useConnection, connection } from '../services/connection'
 import { useAuth } from '../auth/useAuth'
 import { statedEquipment } from '../coach/statedEquipment'
 import { supabase } from '../services/supabase'
@@ -58,20 +60,25 @@ export default function Coach() {
   const messages = conversations.find((c) => c.id === activeId)?.messages ?? []
   const last = messages.at(-1)
   const today = todayKey()
-  const usingAi = status === 'connected' && consent
+  const link = useConnection()
+  const online = link === 'online'
+  const usingAi = online && status === 'connected' && consent
 
   // A question sent before the first status check finishes waits for it instead of going offline.
   const statusCheck = useRef<Promise<GatewayStatus> | null>(null)
   useEffect(() => {
     let live = true
-    statusCheck.current = gatewayStatus()
-    void statusCheck.current.then((s) => live && setStatus(s))
-    return () => {
-      live = false
-      abort.current?.abort()
-      abort.current = null
+    if (!online) {
+      statusCheck.current = null
+      setStatus('offline')
+      return
     }
-  }, [])
+    statusCheck.current = gatewayStatus()
+    void statusCheck.current.then((s) => {
+      if (live) { setStatus(s); statusCheck.current = null }
+    })
+    return () => { live = false; statusCheck.current = null }
+  }, [online])
   useEffect(() => {
     if (messages.length) end.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [messages.length, busy])
@@ -94,10 +101,11 @@ export default function Coach() {
     // Read from the user's own words, never from the reply.
     const stated = statedEquipment(question)
     try {
-      const gateway = status === 'connected' ? status : await (statusCheck.current ?? Promise.resolve(status)).catch(() => status)
+      const gateway = connection() !== 'online' || !hasAiConsent(s) ? 'offline' : status === 'connected' ? status : await (statusCheck.current ?? gatewayStatus())
+      if (!controller.signal.aborted && connection() === 'online' && hasAiConsent(s)) setStatus(gateway)
       const reply = await askCoach(question, { input: t.input, constraints: t.constraints, plan: t.plan, session: t.session, readiness: t.readiness, nutrition }, {
         consent: hasAiConsent(s),
-        provider: gateway === 'connected' ? gatewayProvider : null,
+        provider: connection() === 'online' && gateway === 'connected' ? gatewayProvider : null,
         getContext: () => buildContext(s,todayKey(),question),
         shareHistory: followUp.test(question),
         // Offline answers can mention sample data, so they are never sent to an AI.
@@ -184,19 +192,19 @@ export default function Coach() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader eyebrow={usingAi ? 'AI gateway ready' : 'Offline · rule-based'} title="Coach" />
+      <PageHeader eyebrow={usingAi ? 'AI gateway ready' : link === 'offline' ? 'Offline · on device' : 'On-device Coach'} title="Coach" />
       <DemoBanner />
       {import.meta.env.DEV && <details className="text-xs text-fog"><summary>Coach diagnostics</summary>
         Supabase {supabase ? 'configured' : 'absent'} · signed in {signedIn ? 'yes' : 'no'} · gateway {status === 'connected' ? 'configured' : 'unconfirmed'} · consent {consent ? 'on' : 'off'} · personalisation {personalise ? 'on' : 'off'} · {busy ? 'pending' : diagnostic || 'no recent request'}. A model name appears only when the gateway reports one; it is the configured model, not proof of a paid call.
       </details>}
       <p className="mb-3 rounded-2xl border border-line bg-panel p-3 text-sm text-fog" data-testid="coach-mode">
-        {usingAi
-          ? 'Connected: gateway configured. Simple tasks stay local. Open questions can use AI. Check anything important. This isn’t medical advice.'
-          : status === 'connected'
-            ? 'Offline answers from your own data and fixed rules. An AI is available if you allow it under Privacy. This isn’t medical advice.'
-            : cloudProblem === 'signed_out'
-              ? 'Offline: you’re signed out, so answers come from the app’s own rules. Sign in again to use the AI Coach. This isn’t medical advice.'
-              : 'Offline: local rules are available. AI requires sign-in, a configured gateway and your consent. This isn’t medical advice.'}
+        {link === 'offline' ? 'Offline · using your device. AI resumes automatically when you reconnect.'
+          : link === 'unreachable' ? 'Can’t reach Aura-Up. Using local answers while we reconnect.'
+          : usingAi ? 'Connected · AI handles open questions. Logs and safety checks stay on this device.'
+          : cloudProblem === 'signed_out' ? 'Your session ended. Local answers are available.'
+          : !consent ? 'Online · local answers. An AI is available if you allow it under Privacy.'
+          : 'Online · checking AI availability. Local answers are available.'}
+        {' This isn’t medical advice.'}
         {cloudProblem === 'signed_out' && <button type="button" className="ml-1 font-bold text-lime underline" onClick={() => location.reload()}>Sign in again</button>}
       </p>
       <div className="mb-4 flex flex-wrap gap-2">
@@ -207,10 +215,11 @@ export default function Coach() {
 
       {!messages.length && <CoachOverview t={t} fill={setDraft} />}
       <div className="space-y-3" aria-live="polite">
-        {messages.map((m) => (
+        {messages.map((m, index) => (
           <motion.div key={m.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={cx('flex', m.role === 'user' && 'justify-end')}>
             <div className={cx('max-w-[88%] rounded-3xl px-4 py-3 text-sm', m.role === 'user' ? 'bg-lime font-bold text-ink' : 'border border-line bg-panel')}>
               <p className="whitespace-pre-line [overflow-wrap:anywhere]">{m.text}</p>
+              {m.role === 'coach' && messages[index-1]?.role === 'user' && <Reading question={messages[index-1].text} />}
               {m.source === 'rules' && <p className="mt-1 text-xs text-fog">Local answer</p>}
               {m.source === 'ai' && <p className="mt-1 text-xs text-fog">{m.simulated ? 'Simulated AI answer (test stand-in)' : 'AI answer'}{m.model ? ` · ${m.model}` : ''}{m.ref ? ` · ref …${m.ref.slice(-8)}` : ''}</p>}
               {m.notice && <p className="mt-1 text-xs text-ember">{m.notice}</p>}

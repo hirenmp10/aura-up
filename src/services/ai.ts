@@ -1,3 +1,4 @@
+import {needsReview,reviewMessage} from "../science/safety"
 /**
  * The coach: safety rules first, then the offline rule-based coach, then (only when a provider
  * is connected and the user consented) an external AI for questions the rules don't cover.
@@ -130,6 +131,7 @@ export async function askCoach(question: string, state: CoachState, options: Ask
   if (hit && hit.category !== 'pain') return answer({ safety: true, text: hit.reply })
   if (hit || detectIntent(asked) === 'safety') return answer({ safety: true, ...coachReply('pain', state), text: coachReply(asked.match(/pain|hurt|injur|dizz/i) ? asked : 'pain', state).text })
 
+  if (needsReview(state.input.profile,state.nutrition?.ctx.prefs.conditions ?? []) && !isFoodLog(asked)) return answer({safety:true,text:reviewMessage})
   const history = options.history ?? []
   const prior = [...history].reverse().find(h => h.role === 'user')?.text.trim()
   const effective = /^(please )?remember that[.!?]*$/i.test(asked.trim()) && prior && /^I (like|prefer|dislike|hate|avoid|don['’]t like|can['’]t stand) /i.test(prior) && prior.length <= 200 && !screenQuestion(prior, minor)
@@ -161,7 +163,7 @@ export async function askCoach(question: string, state: CoachState, options: Ask
       const lines = logs.map(w => `${w.date} · ${doneSets(w)} completed set${doneSets(w) === 1 ? '' : 's'} · ${w.durationMin} min`)
       return answer({
         text: logs.length ? ['Recorded sessions, oldest first', ...lines, 'Different exercises and loads can change these totals.'].join('\n')
-          : 'Offline, I can show a comparison once you finish a workout. No completed sessions are recorded yet.',
+          : 'On this device, I can show a comparison once you finish a workout. No completed sessions are recorded yet.',
         actions: [{type:'open',path:'/progress',label:'Review progress'}],
       })
     }
@@ -171,7 +173,7 @@ export async function askCoach(question: string, state: CoachState, options: Ask
       actions: [{ type: 'open', path: '/workouts', label: 'Build a session' }, { type: 'open', path: '/progress', label: 'Practice history' }],
     })
     if (route === 'reasoning') return answer({
-      text: 'Offline, I can show your recorded progress or help you build a session with your available equipment. I can’t interpret all of those details here.',
+      text: 'On this device, I can show your recorded progress or help you build a session with your available equipment. I can’t interpret all of those details here.',
       actions: [{ type: 'open', path: '/progress', label: 'Review progress' }, { type: 'open', path: '/workouts', label: 'Build a session' }],
     })
     return answer(coachReply('help', state))
@@ -234,7 +236,7 @@ export async function askCoach(question: string, state: CoachState, options: Ask
     if (options.signal?.aborted) throw new DOMException('Stopped', 'AbortError')
     // Not logged: errors may echo the user's question.
     const why = e instanceof CoachUnavailable ? e.message : 'The AI service couldn’t be reached.'
-    return { ...offline(), notice: `${why} This is an offline answer.` }
+    return { ...offline(), notice: `${why} This answer came from your device.` }
   } finally {
     clearTimeout(timer)
     options.signal?.removeEventListener('abort', stop)

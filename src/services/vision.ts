@@ -1,3 +1,4 @@
+import { connection } from './connection'
 import type { Brief, Dish } from '../../cloudflare/coach/recipe'
 /**
  * Client for /api/vision: sends a small, metadata-free copy of a photo to the signed-in friends' server, which asks
@@ -13,7 +14,7 @@ export type VisionResult = { ok: true; items: SeenItem[] } | { ok: false; reason
 export const VISION_AVAILABLE = CLOUDFLARE
 
 const REASONS: Record<string, string> = {
-  no_consent: 'Photo recognition uses the AI Coach, which is off. Turn on AI, then try again.',
+  no_consent: 'Photo recognition needs your permission to share a photo with AI.',
   not_configured: 'Photo recognition isn’t switched on for this site.',
   paused: 'AI is paused by the site owner right now.',
   quota_exceeded: 'Today’s AI allowance is used up. Add foods by hand, or try again tomorrow.',
@@ -40,6 +41,7 @@ export async function photoForVision(file: Blob, max = 640): Promise<string> {
 }
 
 export async function recognisePhoto(task: VisionTask, image: string, signal?: AbortSignal): Promise<VisionResult> {
+  if (connection() !== 'online') return {ok:false,code:'offline',reason:'No connection. Use live labels or add foods by hand.'}
   if (!VISION_AVAILABLE) return { ok: false, reason: 'Photo recognition is only on the friends’ site. Add foods by hand.' }
   // Check consent before transmitting any pixels. The server checks it again.
   const account = await api<Me>('/api/me', { signal })
@@ -60,12 +62,14 @@ export const AI_SETTINGS_PATH = '/coach?settings=privacy'
 
 
 export async function requestDish(brief: Brief, signal: AbortSignal): Promise<{dish?:Dish; error?:string}> {
+  if (connection() !== 'online') return {error:'offline'}
   if (!VISION_AVAILABLE) return {error:'not_configured'}
   const me = await api<Me>('/api/me',{signal})
   if (!me.ok) return {error:me.problem}
   const { consent, ai } = me.body
   if (!consent?.latest?.granted || consent.current !== consent.latest.version) return {error:'no_consent'}
   if (!ai?.configured || ai.paused) return {error:ai?.paused ? 'paused' : 'not_configured'}
+  if (connection() !== 'online') return {error:'offline'}
   const result = await api<{items:Dish[]}>('/api/vision',{body:brief, signal})
   if (!result.ok) return {error:result.problem==='error' ? result.error : result.problem}
   return {dish:result.body.items?.[0]}

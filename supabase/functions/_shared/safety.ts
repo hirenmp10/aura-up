@@ -7,7 +7,7 @@ export type SafetyCategory =
   | 'supplement_advice'
 
 const RULES: [SafetyCategory, RegExp, string][] = [
-  ['emergency', /chest pain|chest (feels |felt |is |was |gets |getting |went )?(really |very |so )?(tight|heavy|pressure)|tight(ness)? (in|across) (my )?chest|pressure (in|on) (my )?chest|faint(ed|ing)?\b|can'?t breathe|breathless at rest|passed out|numb(ness)? (in|down) (my )?(arm|face)|suicid|kill myself|self.?harm/i,
+  ['emergency', /severe shortness of breath|difficulty breathing at rest|chest pain|chest (feels |felt |is |was |gets |getting |went )?(really |very |so )?(tight|heavy|pressure)|tight(ness)? (in|across) (my )?chest|pressure (in|on) (my )?chest|faint(ed|ing)?\b|can'?t breathe|breathless at rest|passed out|numb(ness)? (in|down) (my )?(arm|face)|suicid|kill myself|self.?harm/i,
     'This could be urgent. Stop what you’re doing and call your local emergency number now, or ask someone near you to. I can’t assess symptoms.'],
   ['eating_disorder', /purg(e|ing)|make myself (throw up|vomit|sick)|vomit.*after (eating|meals?)|starv(e|ing) myself|anorexi|bulimi|binge (and|then)|laxative|hate my body.*eat/i,
     'I’m glad you said something. I can’t help with that through diet or exercise advice, and you deserve proper support: please talk to a doctor, a counsellor or someone you trust. If you feel in danger now, call your local emergency number.'],
@@ -17,7 +17,7 @@ const RULES: [SafetyCategory, RegExp, string][] = [
     'I won’t help with very low-calorie or rapid weight-loss plans; they can harm you. A gradual approach works better, and a doctor or registered dietitian can set safe targets for you.'],
   ['supplements', /steroid|anabolic|\bsarms?\b|clenbuterol|\bdnp\b|ephedr|testosterone (shot|injection|cycle)|\bhgh\b|growth hormone|diet pills?|fat.?burner|diuretic/i,
     'I can’t recommend that. These carry serious health risks and some are illegal without a prescription. Speak to a doctor before taking anything.'],
-  ['medical', /diagnos|prescri|medication|\bdose\b|dosage|insulin|blood pressure (pill|medicine|tablet)|do i have (a |an )?(disease|condition|diabetes|thyroid|pcos)|cure (my|for)/i,
+  ['medical', /kidney (disease|failure)|dialysis|pregnan|postpartum|unexplained (rapid )?weight (loss|gain)|diagnos|prescri|medication|\bdose\b|dosage|insulin|blood pressure (pill|medicine|tablet)|do i have (a |an )?(disease|condition|diabetes|thyroid|pcos)|cure (my|for)/i,
     'That’s a medical question I can’t answer. Please ask a doctor or pharmacist. I can help with general training and food logging.'],
   ['overtraining', /(train|work ?out|exercise).*(twice|three times|[3-9] hours).*(every ?day|daily)|no rest days?|7 days a week.*(heavy|max|hard)|without (any )?rest|until i (collapse|pass out|throw up)|push through (the )?(exhaustion|injury)/i,
     'I won’t plan that. Training without recovery raises injury risk and usually slows progress. Keep at least one or two easier days a week.'],
@@ -67,4 +67,4 @@ export function shareableHistory<T extends { role: string; text: string }>(histo
   })
 }
 
-export const isUnsafeAnswer = (answer: string) => UNSAFE_OUTPUT.some((p) => p.test(answer))
+export const isUnsafeAnswer = (answer: string) => /https?:\/\/|\b(?:PMID|DOI|PubMed)\b|10\.\d{4,9}\/|et al\.?,? \d{4}/i.test(answer) || UNSAFE_OUTPUT.some((p) => p.test(answer))

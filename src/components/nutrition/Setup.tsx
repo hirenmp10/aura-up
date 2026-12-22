@@ -1,3 +1,4 @@
+import {needsReview,reviewMessage} from "../../science/safety"
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { FOOD_DB, foodById } from '../../data/foodDb'
@@ -28,6 +29,7 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 
 export function NutritionSetup() {
   const { profile, nutritionPrefs: p, targets, customFoods, setNutritionPrefs: set, updateProfile, setTargets, removeCustomFood } = useStore()
+  const restricted=needsReview(profile!,p.conditions)
   const estimate = estimateNutrition(profile!, p)
   const flip = <T,>(list: T[], x: T) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x])
   const applied = targets.kcal === estimate.kcal && targets.protein === estimate.protein
@@ -68,7 +70,7 @@ export function NutritionSetup() {
 
       <Card>
         <SectionTitle title="Suggested daily targets" />
-        <p className="mb-2 text-sm">
+        {restricted ? <p>{reviewMessage}</p> : <><p className="mb-2 text-sm">
           {estimate.showCalories && <><b>{estimate.kcal} kcal</b> · </>}Protein {estimate.protein} g · Carbs {estimate.carbs} g · Fat {estimate.fat} g · Fibre {estimate.fibre} g
         </p>
         {estimate.warnings.map((w) => <p key={w} className="mb-2 rounded-xl border border-ember/40 bg-ember/10 p-3 text-sm">{w}</p>)}
@@ -76,7 +78,7 @@ export function NutritionSetup() {
         <Button className="mt-3 w-full" disabled={applied}
           onClick={() => setTargets({ ...targets, kcal: estimate.kcal, protein: estimate.protein, carbs: estimate.carbs, fat: estimate.fat })}>
           {applied ? 'These are your targets' : 'Use these targets'}
-        </Button>
+        </Button></>}
         <details className="mt-3 text-xs text-fog">
           <summary className="cursor-pointer font-bold">Methods and sources</summary>
           <ul className="mt-2 space-y-1">{SOURCES.map((s) => <li key={s.id}>{s.text}</li>)}</ul>

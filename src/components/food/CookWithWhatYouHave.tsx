@@ -1,3 +1,5 @@
+import {needsReview,reviewMessage} from '../../science/safety'
+import { useConnection } from '../../services/connection'
 import { CreativeCook } from './CreativeCook'
 import { inventory, photoEntry } from '../../nutrition/supplies'
 import { groupFrame } from '../../vision/food'
@@ -22,6 +24,8 @@ const MEALS: Meal[] = ['Breakfast', 'Lunch', 'Snack', 'Dinner']
 const nameOf = (id: string) => ingredientById(id)?.name ?? id
 
 export function CookWithWhatYouHave() {
+  const link = useConnection()
+  const [fallback, setFallback] = useState(false)
   const state = useStore()
   const ctx = planContext(state)
   const [text, setText] = useState('')
@@ -34,10 +38,13 @@ export function CookWithWhatYouHave() {
   const [logged, setLogged] = useState<string | null>(null)
   const [meal, setMeal] = useState<Meal>('Lunch')
   if (!ctx) return null
+  if (needsReview(state.profile!,ctx.prefs.conditions)) return <Card>{reviewMessage}</Card>
 
   const {pantry,omitted} = inventory(text,ctx)
   const { have } = pantryFrom(splitList(text).map(s=>s.replace(/^\d+x /,'').replace(/\d+ ?g$/i,'').trim()))
-  const recipes = have.length ? cookSuggestions(have, ctx).filter(r => !exact || !r.missing.length) : []
+  const onlineCook = VISION_AVAILABLE && link === 'online'
+  const local = !onlineCook || fallback || !pantry.length
+  const recipes = local && have.length ? cookSuggestions(have, ctx).filter(r => !exact || !r.missing.length) : []
 
   const fromPhoto = async (blob: Blob, local?: import('../../vision/food').FoodBoxes) => {
     setCamera(false)
@@ -88,7 +95,7 @@ export function CookWithWhatYouHave() {
           {text && !busy && <Button variant="ghost" onClick={() => { setText(''); setNote(null); setScan(undefined) }}><X size={15} /> Clear</Button>}
         </div>
         {note && <p className="mt-2 text-sm text-fog" role="status">{note}</p>}
-        {note && needsConsent && <Link to={AI_SETTINGS_PATH} className="mt-2 inline-flex items-center rounded-full bg-lime px-4 py-2 text-sm font-extrabold text-ink" data-testid="turn-on-ai">Turn on AI</Link>}
+        {note && needsConsent && <Link to={AI_SETTINGS_PATH} className="mt-2 inline-flex items-center rounded-full bg-lime px-4 py-2 text-sm font-extrabold text-ink" data-testid="turn-on-ai">Review sharing permission</Link>}
         {scan && <div className="relative mt-3">
           <img className="w-full rounded-xl" src={scan.image} alt="Original pantry scan"/>
           {scan.items.map(item=>item.x!==undefined && item.y!==undefined && <span key={item.name}
@@ -101,18 +108,19 @@ export function CookWithWhatYouHave() {
       </Card>
       {text && <div className="flex flex-wrap gap-2">{MEALS.map(m=><Chip key={m} active={m===meal} onClick={()=>setMeal(m)}>{m}</Chip>)}</div>}
       {VISION_AVAILABLE && text && <>
-        {omitted.length>0 && <p className="text-sm text-fog">Excluded from AI due to preferences, duplicates or unverified inputs (up to 12 foods) · {omitted.join(', ')}</p>}
-        <CreativeCook key={JSON.stringify([pantry,meal])} pantry={pantry} meal={meal}/>
+        {onlineCook && omitted.length>0 && <p className="text-sm text-fog">Excluded from AI due to preferences, duplicates or unverified inputs (up to 12 foods) · {omitted.join(', ')}</p>}
+        <CreativeCook key={JSON.stringify([pantry,meal])} pantry={pantry} meal={meal} online={onlineCook} onFallback={setFallback}/>
       </>}
-      {text && <div>
-        <h3 className="display text-2xl">Offline recipes</h3>
+      {text && local && <div data-testid="local-recipes">
+        <h3 className="display text-2xl">{link === 'offline' ? 'Offline recipes' : 'On-device recipes'}</h3>
+        {link !== 'online' && <p className="my-2 text-sm text-lime">Using your saved recipe list. AI returns automatically when you reconnect.</p>}
         <p className="text-xs text-fog">Matches by ingredient only. Assumes oil, spices, sugar and tea.</p>
         <label className="mt-3 flex items-center gap-2 text-sm font-bold">
           <input type="checkbox" className="size-4 accent-lime" checked={exact} onChange={e => setExact(e.target.checked)} />
           Only show meals with no missing ingredients
         </label>
       </div>}
-      {text && !recipes.length && <Empty>No meal in the recipe list fits these ingredients and your diet yet. Add a staple or two, such as rice, dal or eggs.</Empty>}
+      {text && local && !recipes.length && <Empty>No meal in the recipe list fits these ingredients and your diet yet. Add a staple or two, such as rice, dal or eggs.</Empty>}
       {recipes.length > 0 && (
         <>
           <ul className="space-y-3">

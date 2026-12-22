@@ -25,6 +25,7 @@ export function PhotoMeal({ date, onDone }: { date: string; onDone: () => void }
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [needsConsent, setNeedsConsent] = useState(false)
+  const [checkedLines, confirmLines] = useState<PhotoLine[] | null>(null)
   const [lines, setLines] = useState<PhotoLine[]>([])
   const [meal, setMeal] = useState<Meal>(() => { const h = new Date().getHours(); return h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 19 ? 'Snack' : 'Dinner' })
   const [adding, setAdding] = useState('')
@@ -49,6 +50,7 @@ export function PhotoMeal({ date, onDone }: { date: string; onDone: () => void }
   }
 
   const total = photoTotal(lines)
+  const needsReview = lines.some(l => l.seen) && checkedLines !== lines
   const loggable = lines.filter((l) => l.food && l.nutrients)
   const log = () => {
     for (const l of loggable) {
@@ -83,7 +85,7 @@ export function PhotoMeal({ date, onDone }: { date: string; onDone: () => void }
         </div>
       )}
       {note && <p className="rounded-2xl border border-line p-3 text-sm text-fog" role="status">{note}</p>}
-      {note && needsConsent && <Link to={AI_SETTINGS_PATH} className="mt-2 inline-flex items-center rounded-full bg-lime px-4 py-2 text-sm font-extrabold text-ink" data-testid="turn-on-ai">Turn on AI</Link>}
+      {note && needsConsent && <Link to={AI_SETTINGS_PATH} className="mt-2 inline-flex items-center rounded-full bg-lime px-4 py-2 text-sm font-extrabold text-ink" data-testid="turn-on-ai">Review sharing permission</Link>}
 
       <ul className="space-y-3">
         {lines.map((l, i) => {
@@ -130,10 +132,11 @@ export function PhotoMeal({ date, onDone }: { date: string; onDone: () => void }
         <p className="mt-1 text-xs text-fog">Check the estimated food and weight before logging. Calories use approximate catalogue values. Oil, ghee and sauces are easy to miss.</p>
       </div>
 
+       {lines.some(l => l.seen) && <label className="block"><input type="checkbox" checked={!needsReview} onChange={e=>confirmLines(e.target.checked ? lines : null)} /> I checked the foods and portions against my meal.</label>}
       <div className="flex flex-wrap gap-2">{MEALS.map((m) => <Chip key={m} active={m === meal} onClick={() => setMeal(m)}>{m}</Chip>)}</div>
       <div className="flex gap-2">
         <Button variant="ghost" onClick={() => { setPhoto(null); setLines([]); setNote(null) }}><RotateCcw size={15} /> Retake</Button>
-        <Button className="flex-1" disabled={!loggable.length || busy} onClick={log}>Log {loggable.length} item{loggable.length === 1 ? '' : 's'} to {meal}</Button>
+        <Button className="flex-1" disabled={needsReview || !loggable.length || busy || loggable.length !== lines.length} onClick={log}>Log {loggable.length} item{loggable.length === 1 ? '' : 's'} to {meal}</Button>
       </div>
     </div>
   )

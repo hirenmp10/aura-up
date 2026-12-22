@@ -72,7 +72,7 @@ describe('real-stack integration check: configuration', () => {
   const workflow = read('.github/workflows/integration.yml')
   const pkg = JSON.parse(read('package.json'))
 
-  it('is manual only and needs no secrets or hosted credentials', () => {
+  it('is manual or reusable and needs no secrets or hosted credentials', () => {
     expect(workflow).toMatch(/^on:\n  workflow_dispatch:\n/m)
     expect(workflow).not.toMatch(/\bpush:|pull_request|schedule:/)
     expect(workflow).not.toMatch(/\$\{\{\s*(secrets|vars)\./)

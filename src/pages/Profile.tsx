@@ -1,3 +1,5 @@
+import {needsReview,reviewMessage} from '../science/safety'
+import { forgetReports } from "../science/vault"
 import { Check, RotateCcw, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -40,13 +42,14 @@ export default function Profile() {
   useEffect(() => setGoals(targets), [targets])
 
   const change = (patch: Partial<ProfileType>) => { setSaved(false); setDraft((d) => ({ ...d, ...patch })) }
+  const restricted=needsReview(draft,useStore(s=>s.nutritionPrefs.conditions))
   const dirty = JSON.stringify(draft) !== JSON.stringify(profile) || JSON.stringify(goals) !== JSON.stringify(targets)
   const save = () => {
     const name = draft.name.trim() || profile!.name
     if (draft.weightKg !== profile!.weightKg) logWeight(todayKey(), draft.weightKg)
     updateProfile({ ...draft, name })
     setDraft({ ...draft, name })
-    setTargets(goals)
+    if(!restricted)setTargets(goals)
     setSaved(true)
   }
 
@@ -60,7 +63,7 @@ export default function Profile() {
         <Card><SectionTitle title="Experience" /><ExperienceFields value={draft} onChange={change} /></Card>
         <Card><SectionTitle title="Preferences" /><PreferenceFields value={draft} onChange={change} /></Card>
         <Card className="lg:col-span-2">
-          <SectionTitle title="Daily targets" action={<Button variant="ghost" className="!min-h-9" onClick={() => { setSaved(false); setGoals(estimateTargets(draft)) }}><Sparkles size={14} /> Recalculate</Button>} />
+          {restricted?<p>{reviewMessage}</p>:<><SectionTitle title="Daily targets" action={<Button variant="ghost" className="!min-h-9" onClick={() => { setSaved(false); setGoals(estimateTargets(draft)) }}><Sparkles size={14} /> Recalculate</Button>} />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {TARGET_FIELDS.map(([key, label, min, max]) => (
               <Field key={key} label={label}>
@@ -68,7 +71,7 @@ export default function Profile() {
               </Field>
             ))}
           </div>
-          <p className="mt-3 text-xs text-fog">Recalculate gives a formula-based estimate, not medical advice.</p>
+          <p className="mt-3 text-xs text-fog">Recalculate gives a formula-based estimate, not medical advice.</p></>}
         </Card>
       </div>
 
@@ -95,10 +98,10 @@ export default function Profile() {
       <DataPrivacy />
 
       <Sheet open={confirmReset} onClose={closeReset} title="Reset everything?">
-        <p className="mb-5 text-fog">This permanently deletes your profile, workouts, meals, weigh-ins and progress photos from this browser.</p>
+        <p className="mb-5 text-fog">This permanently deletes your profile, workouts, meals, weigh-ins progress photos and encrypted reports from this browser.</p>
         <div className="flex gap-2">
           <Button variant="ghost" className="flex-1" onClick={closeReset}>Cancel</Button>
-          <Button variant="danger" className="flex-1" onClick={() => { setConfirmReset(false); navigate('/'); void forgetPhotos(useStore.persist.getOptions().name!); reset() }}>Delete all data</Button>
+          <Button variant="danger" className="flex-1" onClick={() => { setConfirmReset(false); navigate('/'); forgetReports(useStore.persist.getOptions().name!); void forgetPhotos(useStore.persist.getOptions().name!); reset() }}>Delete all data</Button>
         </div>
       </Sheet>
     </>

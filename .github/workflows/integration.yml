@@ -1,10 +1,11 @@
 # Runs the app against a disposable local Supabase stack (real Auth, Edge Functions and database) on a Linux runner.
-# Manual only. It needs no secrets: no hosted Supabase project and no AI provider key are used or read.
+# Manual or from the isolated science setup check. It needs no secrets: no hosted Supabase project and no AI provider key are used or read.
 # The same check runs locally with `npm run integration` (needs Docker).
 name: Integration (real Supabase stack)
 
 on:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

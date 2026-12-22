@@ -1,4 +1,34 @@
 {
-  "_readme": "Published reference values a reviewer has copied by hand, one entry per food. A food counts as source-matched only when an entry here cites a known source and reference id, describes the same preparation, and agrees with the app's per-100 g values within tolerance (see src/nutrition/provenance.ts). Leave this empty rather than guess: no entry means the food stays an unverified estimate.",
-  "entries": []
+  "entries": [
+    {
+      "foodId": "banana",
+      "source": "usda_fdc",
+      "reference": "173944",
+      "preparation": "Bananas, raw",
+      "per100": {
+        "kcal": 89,
+        "protein": 1.09,
+        "carbs": 22.84,
+        "fat": 0.33,
+        "fibre": 2.6
+      },
+      "enteredBy": "Codex",
+      "enteredOn": "2026-12-22"
+    },
+    {
+      "foodId": "rice-dry",
+      "source": "usda_fdc",
+      "reference": "169756",
+      "preparation": "White long-grain rice, raw, unenriched",
+      "per100": {
+        "kcal": 365,
+        "protein": 7.13,
+        "carbs": 79.95,
+        "fat": 0.66,
+        "fibre": 1.3
+      },
+      "enteredBy": "Codex",
+      "enteredOn": "2026-12-22"
+    }
+  ]
 }

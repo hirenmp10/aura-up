@@ -72,7 +72,7 @@ export function fitFor(profile: Profile, history: WorkoutLog[], planPrefix: stri
   if (strength < 0.995) {
     factor *= strength
     const who = profile.sex === 'male' ? 'men' : profile.sex === 'female' ? 'women' : 'adults'
-    reasons.push({ basis: 'research', text: `Reps and holds at ${Math.round(strength * 100)}%: median strength for ${who} aged ${Math.round(age)} compared with its peak (${GRIP_SOURCE}).` })
+    reasons.push({ basis: 'research', text: `App rule for reps and holds at ${Math.round(strength * 100)}%: using median grip strength for ${who} aged ${Math.round(age)} compared with its peak (${GRIP_SOURCE}).` })
   }
   if (age >= 50) {
     restSec += age >= 65 ? 10 : 5
@@ -82,7 +82,7 @@ export function fitFor(profile: Profile, history: WorkoutLog[], planPrefix: stri
   const bmi = bmiOf(profile)
   const heavy = bmi >= 30
   const noImpact = c.noImpact || heavy
-  if (heavy) reasons.push({ basis: 'standard', text: `BMI ${bmi.toFixed(1)} (WHO: 30 or more is obesity), so jumping moves are swapped for low-impact ones to spare the knees and ankles.` })
+  if (heavy) reasons.push({ basis: 'standard', text: `BMI ${bmi.toFixed(1)} (WHO: 30 or more is obesity), and the app chooses lower impact as a precaution. BMI alone cannot measure fitness.` })
   else if (c.noImpact) reasons.push({ basis: 'you', text: age >= 65 ? 'Low-impact moves only from 65.' : 'Low-impact moves only, as set in your profile.' })
   if (c.areas.size) reasons.push({ basis: 'you', text: `Moves that load your ${[...c.areas].map((a) => a.replace('_', ' ')).join(', ')} are swapped or left out.` })
 

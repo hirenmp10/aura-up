@@ -1,3 +1,4 @@
+import { useConnection } from '../../services/connection'
 /**
  * Live camera viewfinder with a framing guide drawn over the picture, or a file picker where the camera isn't
  * available (no permission, desktop without a camera, or an insecure page). Nothing is recorded or uploaded here;
@@ -29,7 +30,9 @@ export function CameraCapture({ hint, onPhoto }: { hint: string; onPhoto: (photo
     return () => { cancelled = true; live?.getTracks().forEach((t) => t.stop()) }
   }, [])
 
-  const [local, setLocal] = useState(false)
+  const online = useConnection() === 'online'
+  const [labels, setLocal] = useState(false)
+  const local = !online || labels
   const [boxes, setBoxes] = useState<FoodBoxes>([])
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
@@ -51,7 +54,7 @@ export function CameraCapture({ hint, onPhoto }: { hint: string; onPhoto: (photo
     let timer: number | undefined
     const fail = () => {
       if (cancelled) return
-      setError('Live labels unavailable. Switch to photo mode or enter foods manually.')
+      setError('Live labels unavailable. Enter foods manually or retry when connected.')
       setStatus('')
       setBoxes([])
       scanner.current?.close()
@@ -95,7 +98,7 @@ export function CameraCapture({ hint, onPhoto }: { hint: string; onPhoto: (photo
     }, 'image/jpeg', 0.9)
   }
 
-  const notice = VISION_AVAILABLE && <p className="text-xs text-fog">Photo mode sends one resized image to Cloudflare AI if you have enabled AI. Keep faces and private details out of the frame.</p>
+  const notice = online && VISION_AVAILABLE && <p className="text-xs text-fog">Photo mode sends one resized image to Cloudflare AI with your sharing permission. Keep faces and private details out of the frame.</p>
   const picker = (
     <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-line px-4 text-sm font-bold">
       <ImagePlus size={16} /> {failed ? 'Take or choose a photo' : 'Choose a photo instead'}
@@ -121,7 +124,7 @@ export function CameraCapture({ hint, onPhoto }: { hint: string; onPhoto: (photo
         <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-xs font-bold text-chalk drop-shadow">{hint}</p></>}
       </div>
       <button type="button" className="w-full rounded-2xl border border-line p-3 text-sm font-bold aria-pressed:bg-lime aria-pressed:text-ink"
-        aria-pressed={local} onClick={() => { setError(''); setBoxes([]); setLocal(!local) }}>Live labels · {local ? 'On' : 'Off'}</button>
+        disabled={!online} aria-pressed={local} onClick={() => { setError(''); setBoxes([]); setLocal(!local) }}>Live labels · {local ? 'On' : 'Off'}</button>
       {local && <div className="space-y-1 text-xs text-fog">
         <p className="font-bold text-chalk">{status}</p>
         <p>On this device only · apple, banana, orange, carrot, broccoli and pizza. Each box assumes one standard serving. The camera cannot weigh food.</p>

@@ -78,7 +78,7 @@ export function FriendsAccount() {
       <p className="mb-3 flex items-start gap-2 text-sm text-fog"><ShieldCheck size={17} className="shrink-0 text-lime" /> Friends-only beta. You signed in with this Google account.</p>
       <ul className="mb-3 list-disc space-y-1 pl-5 text-sm text-fog">
         <li>Your workouts, meals, photos and progress stay in this browser, on this device. Download a backup below to move them.</li>
-        <li>The AI Coach only sees what you allow under Coach → Privacy. The server keeps no questions, answers or fitness data: only your consent, request ids for Stop, daily counts, and your email while you’re signed in.</li>
+        <li>The AI Coach only sees what you allow under Coach → Privacy. The Coach server keeps consent, request IDs, usage and sign-in details. Optional scale sync stores encrypted reports separately. Erase them in Measurements before deleting local records.</li>
         <li>Signing out removes this site’s offline copy from this browser. Your records stay on the device until you delete them under Privacy.</li>
       </ul>
       <p role="status" className="mb-2 text-sm">{aiLine}</p>
