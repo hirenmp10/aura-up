@@ -28,11 +28,17 @@ export function PhotoMeal({ date, onDone }: { date: string; onDone: () => void }
   const [meal, setMeal] = useState<Meal>(() => { const h = new Date().getHours(); return h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 19 ? 'Snack' : 'Dinner' })
   const [adding, setAdding] = useState('')
 
-  const take = async (blob: Blob) => {
+  const take = async (blob: Blob, local?: import('../../vision/food').FoodBoxes) => {
     setNote(null)
     let image: string
     try { image = await photoForVision(blob) } catch { setNote('That file couldn’t be read as a photo.'); return }
     setPhoto(image)
+    setNeedsConsent(false)
+    if (local) {
+      setLines(photoLines(local))
+      setNote(local.length ? 'On-device suggestions. Correct each food and standard serving before logging.' : 'No supported items found. Add foods below or retake in photo mode.')
+      return
+    }
     if (!VISION_AVAILABLE) { setNote('Photo recognition is only on the friends’ site. Add what’s on the plate below; the photo stays on this device.'); return }
     setBusy(true)
     const r = await recognisePhoto('meal', image).finally(() => setBusy(false))
@@ -51,7 +57,7 @@ export function PhotoMeal({ date, onDone }: { date: string; onDone: () => void }
     onDone()
   }
 
-  if (!photo) return <CameraCapture hint="Fit the whole plate inside the circle, from above" onPhoto={(b) => void take(b)} />
+  if (!photo) return <>{note && <p role="alert">{note}</p>}<CameraCapture hint="Fit the whole plate inside the circle, from above" onPhoto={take} /></>
 
   return (
     <div className="space-y-4" data-testid="photo-meal">
@@ -120,7 +126,7 @@ export function PhotoMeal({ date, onDone }: { date: string; onDone: () => void }
       <div className="rounded-2xl border border-lime/40 p-3" data-testid="photo-total">
         <p className="display text-3xl">≈ {total.kcal} kcal</p>
         <p className="text-sm text-fog">P {total.protein} g · C {total.carbs} g · F {total.fat} g</p>
-        <p className="mt-1 text-xs text-fog">An estimate: foods and grams come from the photo{VISION_AVAILABLE ? ' (AI)' : ''} and your edits; calories come from the app’s food table, which is approximate. Oil, ghee and sauces are easy to miss.</p>
+        <p className="mt-1 text-xs text-fog">Check the estimated food and weight before logging. Calories use approximate catalogue values. Oil, ghee and sauces are easy to miss.</p>
       </div>
 
       <div className="flex flex-wrap gap-2">{MEALS.map((m) => <Chip key={m} active={m === meal} onClick={() => setMeal(m)}>{m}</Chip>)}</div>

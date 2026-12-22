@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LimitNote, useConstraints } from '../components/LimitNote'
-import { MuscleMap } from '../components/MuscleMap'
+import { mapSets, trainingOverlay } from '../engine/muscleMap'
+import { FRONT, BACK, MuscleMap } from '../components/MuscleMap'
 import { Card, Chip, DemoBanner, Empty, PageHeader, Segmented } from '../components/ui'
 import { EXERCISES, exerciseById, isCustomId } from '../data/exercises'
 import { GROUP_IDS, MUSCLE_GROUPS, musclesFor } from '../data/muscles'
@@ -24,10 +25,17 @@ export default function Muscles() {
   const stats = muscleStats(workouts, today)
   const recovery = recoveryMap(workouts, soreness, today)
   const next = trainNext(workouts, soreness, today)
-  // Brightness follows main-muscle sets only, so a muscle that merely assisted (shoulders in a push-up) stays dim.
-  const most = Math.max(1, ...GROUP_IDS.map((g) => stats[g].primarySets))
-  const intensity = Object.fromEntries(GROUP_IDS.map((g) => [g, stats[g].primarySets ? stats[g].primarySets / most : stats[g].weeklySets ? 0.08 : 0]))
-  const colors = view === 'recovery' ? Object.fromEntries(GROUP_IDS.map((g) => [g, RECOVERY_COLOR[recovery[g].state]])) : undefined
+  const [filter, setFilter] = useState('')
+  const week = mapSets(workouts, today)
+  const ids = [...new Set(week.map(row => row.exercise))]
+  const active = ids.includes(filter) ? filter : ''
+  const rows = active ? week.filter(row => row.exercise === active) : week
+  const { intensity, colors: assists, main, supporting } = trainingOverlay(rows)
+  const colors = view === 'recovery' ? Object.fromEntries(GROUP_IDS.map((g) => [g, RECOVERY_COLOR[recovery[g].state]])) : assists
+  const selectGroup = (g: MuscleGroup) => {
+    setSelected(g)
+    if (!(side === 'front' ? FRONT : BACK).some(([id]) => id === g)) setSide(side === 'front' ? 'back' : 'front')
+  }
   const rec = selected && recovery[selected]
   const unit = profile!.unit
   const stat = selected && stats[selected]
@@ -47,13 +55,43 @@ export default function Muscles() {
       <PageHeader eyebrow="Training" title="Muscle map" />
       <DemoBanner />
       <div className="grid grid-cols-2 gap-2">
-        <Segmented id="side" options={['front', 'back'] as const} value={side} onChange={setSide} />
+        <Segmented id="side" options={['front', 'back'] as const} value={side} onChange={v => { setSide(v); setSelected(null) }} />
         <Segmented id="view" options={['training', 'recovery'] as const} value={view} onChange={setView} />
       </div>
       <Card className="mt-4">
+        {view === 'training' && <>
+          <label className="block text-xs font-bold text-fog">Completed sets · last 7 days
+            <select className="mt-1 block w-full rounded-xl border border-line bg-raised p-3 text-sm text-chalk"
+              value={active} onChange={e => { setFilter(e.target.value); setSelected(null) }}>
+              <option value="">All exercises</option>
+              {ids.map(id => <option key={id} value={id}>{exerciseById(id).name}</option>)}
+            </select>
+          </label>
+          <div className="mt-3 flex flex-wrap justify-center gap-4 text-xs font-bold">
+            <span className="text-lime">● Main</span><span className="text-[#70b6db]">● Assisting only</span>
+            <span className="text-fog">○ No sets</span>
+          </div>
+        </>}
         <MuscleMap side={side} intensity={intensity} selected={selected} onSelect={setSelected} colors={colors} />
         {view === 'training'
-          ? <p className="mt-2 text-center text-xs text-fog">Brighter means more sets in the last 7 days where it was a main muscle. Muscles that only assisted stay dim.</p>
+          ? <div className="mt-2 space-y-2 text-center text-xs text-fog" aria-live="polite">
+              {!rows.length ? <p>Finish and save a set to see it here.</p> : <>
+                <p>Brighter green means more main sets. Tap a group to see what counted.</p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {GROUP_IDS.filter(g => main.has(g) || supporting.has(g)).map(g =>
+                    <button key={g} onClick={() => selectGroup(g)} className="rounded-xl bg-raised px-3 py-2">
+                      {MUSCLE_GROUPS[g]} <strong className={main.has(g) ? 'text-lime' : 'text-[#70b6db]'}>{main.get(g) ?? 'assist'}</strong>
+                    </button>)}
+                  {!main.size && !supporting.size && <span>No mapped groups for these movements.</span>}
+                </div>
+              </>}
+              {selected && <div className="rounded-xl bg-raised p-3 text-left">
+                <strong className="text-chalk">{MUSCLE_GROUPS[selected]} · {active ? exerciseById(active).name : 'All exercises'}</strong>
+                {rows.filter(r => r.primary.includes(selected) || r.secondary.includes(selected)).map((r,i) =>
+                  <div key={i} className="mt-1 flex justify-between gap-2"><span>{exerciseById(r.exercise).name} · {dayLabel(r.date)}</span><span>{r.sets} × {r.primary.includes(selected) ? 'main' : 'assist'}</span></div>)}
+                {!main.has(selected) && !supporting.has(selected) && <p>No matching sets.</p>}
+              </div>}
+            </div>
           : <>
               <ul className="mt-2 flex flex-wrap justify-center gap-3 text-xs" aria-label="Recovery legend">
                 {(['ready', 'recovering', 'rest', 'fresh'] as const).map((s) => (
@@ -67,7 +105,7 @@ export default function Muscles() {
         <p className="mt-3 text-sm" data-testid="train-next"><span className="font-bold">Ready to train:</span> {next.map((g) => MUSCLE_GROUPS[g]).join(', ')}</p>
       )}
       <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto py-1">
-        {GROUP_IDS.map((g) => <Chip key={g} active={g === selected} onClick={() => setSelected(g)}>{MUSCLE_GROUPS[g]}</Chip>)}
+        {GROUP_IDS.map((g) => <Chip key={g} active={g === selected} onClick={() => selectGroup(g)}>{MUSCLE_GROUPS[g]}</Chip>)}
       </div>
 
       {!selected || !stat ? <div className="mt-4"><Empty>Tap a muscle to see your training for it.</Empty></div> : (
@@ -83,6 +121,7 @@ export default function Muscles() {
               <p className="mt-1 text-xs text-fog">Estimated recovery. {RECOVERY_NOTE}</p>
             </div>
           )}
+          {view === 'training' && active && <p className="mb-2 text-xs text-fog">Weekly totals below include all exercises.</p>}
           <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
             {[
               ['Main sets, last 7 days', String(stat.primarySets)],

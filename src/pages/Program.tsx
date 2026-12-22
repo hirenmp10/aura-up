@@ -1,8 +1,12 @@
 import { Check, Clock, Flame, Moon, Play } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Button, Card, Chip, PageHeader, cx } from '../components/ui'
+import { Button, Card, Chip, cx } from '../components/ui'
 import { exerciseById } from '../data/exercises'
+import { startLevel } from '../engine/personalise'
+import { PhotoBg } from '../components/PhotoBg'
+import { areaPhoto } from '../data/images'
+import { FitCard, fitted, usePersonalFit } from '../components/training/PersonalFit'
 import { combineProgram, COMBO_ID, COMBO_ORDER, completedDays, DAYS, nextDay, programById, programDay, programSession, PROGRAM_LEVELS, PROGRAMS, type ProgramLevel } from '../data/programs'
 import { uid, useStore } from '../store/useStore'
 
@@ -27,20 +31,27 @@ export function ProgramList() {
   const workouts = useStore((s) => s.workouts)
   return (
     <div className="grid gap-4 md:grid-cols-2" data-testid="program-list">
-      <Link to={`/programs/${COMBO_ID}`} data-testid="combo-card" className="rounded-3xl border border-lime/60 bg-lime/10 p-5 hover:border-lime md:col-span-2">
+      <Link to={`/programs/${COMBO_ID}`} data-testid="combo-card" className="relative isolate overflow-hidden rounded-3xl border border-lime/60 bg-panel p-5 hover:border-lime md:col-span-2">
+        <PhotoBg name={areaPhoto('combo')} />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-lime/20 to-transparent" />
+        <div className="relative">
         <p className="text-xs font-extrabold uppercase tracking-widest text-lime">Mix and match</p>
         <h2 className="display text-3xl italic">My Combined 30</h2>
         <p className="mt-1 text-sm text-fog">Pick any of fat burn, arms, abs and face, and do them as one daily session.</p>
         <p className="mt-1 text-xs font-bold text-fog">{(() => { const n = Math.max(...PROGRAM_LEVELS.map((l) => completedDays(workouts, COMBO_ID, l).size)); return n ? `${n} days done` : '30 days · 3 levels · timed' })()}</p>
+        </div>
       </Link>
       {PROGRAMS.map((p) => {
         const best = Math.max(...PROGRAM_LEVELS.map((l) => completedDays(workouts, p.id, l).size))
         return (
-          <Link key={p.id} to={`/programs/${p.id}`} className="rounded-3xl border border-line bg-panel p-5 hover:border-lime/60">
+          <Link key={p.id} to={`/programs/${p.id}`} className="relative isolate overflow-hidden rounded-3xl border border-line bg-panel p-5 hover:border-lime/60">
+            <PhotoBg name={areaPhoto(p.id)} />
+            <div className="relative">
             <h2 className="display text-3xl italic">{p.name}</h2>
             <p className="mt-1 text-sm text-fog">{p.tagline}</p>
             <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-raised"><div className="h-full bg-lime" style={{ width: `${(best / DAYS) * 100}%` }} /></div>
             <p className="mt-1 text-xs font-bold text-fog">{best ? `${best} days done` : '30 days · 3 levels · timed'}</p>
+            </div>
           </Link>
         )
       })}
@@ -57,9 +68,10 @@ export default function Program() {
   const navigate = useNavigate()
   const [level, setLevelState] = useState<ProgramLevel>(() => {
     const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(LEVEL_KEY(id ?? '')) : null
-    return PROGRAM_LEVELS.find((l) => l === saved) ?? 'beginner'
+    return PROGRAM_LEVELS.find((l) => l === saved) ?? startLevel(useStore.getState().profile)
   })
   const done = program ? completedDays(workouts, program.id, level) : new Set<number>()
+  const { fit, on, setOn } = usePersonalFit(`program:${program?.id ?? ''}:`)
   const [picked, setPicked] = useState<number | null>(null)
   if (!program) return <p className="py-20 text-center text-fog">That programme doesn’t exist. <Link to="/workouts?tab=30-day" className="underline">See all</Link></p>
 
@@ -72,23 +84,32 @@ export default function Program() {
   const setLevel = (l: ProgramLevel) => { setLevelState(l); setPicked(null); try { localStorage.setItem(LEVEL_KEY(program.id), l) } catch { /* storage off */ } }
   const next = nextDay(program, done)
   const dayNo = picked ?? next
-  const day = programDay(program, level, dayNo, measureOf)
+  const standard = programDay(program, level, dayNo, measureOf)
+  const tailored = fitted(standard.items, fit)
+  const day = { ...standard, items: tailored.items }
+  const restSec = program.restSec + (fit?.restSec ?? 0)
   const minutes = Math.max(1, Math.round(day.items.reduce((a, it) => {
     const m = measureOf(it.exerciseId)
     const work = m === 'reps' ? it.amount * 3 : m === 'sec' ? it.amount : it.amount * 60
-    return a + it.sets * (work + program.restSec)
+    return a + it.sets * (work + restSec)
   }, 0) / 60))
 
   const start = () => {
     stopRest()
-    const s = programSession(program, level, day, uid(), Date.now())
+    const s = programSession(program, level, day, uid(), Date.now(), { items: day.items, restSec })
     update(() => ({ session: s }))
     navigate('/session?mode=timed')
   }
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader eyebrow={isCombo ? '30-day combined plan' : '30-day programme'} title={program.name} />
+      <div className="relative isolate -mx-4 mb-4 h-44 overflow-hidden sm:mx-0 sm:rounded-3xl">
+        <PhotoBg name={areaPhoto(program.id)} fade="top" />
+        <div className="absolute inset-x-4 bottom-4">
+          <p className="text-xs font-extrabold uppercase tracking-widest text-lime">{isCombo ? '30-day combined plan' : '30-day programme'}</p>
+          <h1 className="display text-5xl">{program.name}</h1>
+        </div>
+      </div>
       <p className="text-fog">{program.tagline}</p>
       <p className="mt-2 rounded-2xl border border-line p-3 text-sm text-fog" data-testid="program-note">{program.note}</p>
 
@@ -140,7 +161,8 @@ export default function Program() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-xs text-fog">{program.restSec} s rest between sets. Runs in timed mode; you can switch to logging sets yourself at any time.</p>
+              <FitCard fit={fit} changes={tailored.changes} on={on} setOn={setOn} />
+              <p className="mt-2 text-xs text-fog">{restSec} s rest between sets. Runs in timed mode; you can switch to logging sets yourself at any time.</p>
               {session && <p className="mt-3 text-sm text-fog">Finish or discard your current workout before starting another.</p>}
               <Button className="mt-4 w-full" disabled={!!session} onClick={start}><Play size={16} /> {done.has(dayNo) ? `Repeat day ${dayNo}` : `Start day ${dayNo}`}</Button>
             </>}

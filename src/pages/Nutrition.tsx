@@ -11,7 +11,7 @@ import { Shopping } from '../components/nutrition/Shopping'
 import { Rings } from '../components/Rings'
 import { Button, Card, DemoBanner, DemoTag, PageHeader, Photo, ProgressBar, Segmented, Sheet, Stepper, inputClass } from '../components/ui'
 import { WaterTracker } from '../components/WaterTracker'
-import { IMAGES } from '../data/images'
+import { PHOTOS, pick } from '../data/images'
 import { sumFood } from '../lib/calc'
 import { foodById } from '../data/foodDb'
 import { entryProvenance, shownKcal } from '../nutrition/provenance'
@@ -83,7 +83,7 @@ function FoodLog() {
 
         <div className="space-y-4 lg:col-span-7">
           <div className="relative h-32 overflow-hidden rounded-3xl">
-            <Photo src={IMAGES.food} alt="Indian meal" className="absolute inset-0" />
+            <Photo src={PHOTOS[pick('food')]} alt="A healthy meal" className="absolute inset-0" />
             <div className="absolute inset-0 bg-ink/55" />
             <p className="display absolute bottom-4 left-5 text-3xl italic">Eat to perform</p>
           </div>

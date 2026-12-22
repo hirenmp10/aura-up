@@ -3,7 +3,7 @@
  * Workers AI what foods or ingredients it shows. Only on the hosted friends site (VITE_AI_GATEWAY=cloudflare) and
  * only with AI consent; elsewhere the photo stays on the device and the person picks foods by hand.
  */
-import { api, CLOUDFLARE, useCloudAccount } from './cloudflareGateway'
+import { api, CLOUDFLARE, useCloudAccount, type Me } from './cloudflareGateway'
 
 export type VisionTask = 'meal' | 'pantry'
 export interface SeenItem { name: string; grams?: number; confidence: 'low' | 'medium' | 'high' }
@@ -40,6 +40,13 @@ export async function photoForVision(file: Blob, max = 640): Promise<string> {
 
 export async function recognisePhoto(task: VisionTask, image: string, signal?: AbortSignal): Promise<VisionResult> {
   if (!VISION_AVAILABLE) return { ok: false, reason: 'Photo recognition is only on the friends’ site. Add foods by hand.' }
+  // Check consent before transmitting any pixels. The server checks it again.
+  const account = await api<Me>('/api/me', { signal })
+  if (!account.ok) return { ok: false, reason: reasonText(account.problem), code: account.problem }
+  const { consent, ai } = account.body
+  if (!consent?.latest?.granted || consent.latest.version !== consent.current)
+    return { ok: false, reason: reasonText('no_consent'), code: 'no_consent' }
+  if (!ai?.configured || ai.paused) return { ok: false, reason: reasonText(ai?.paused ? 'paused' : 'not_configured') }
   const r = await api<{ items?: SeenItem[] }>('/api/vision', { body: { task, image }, signal })
   if (r.ok) return Array.isArray(r.body.items) ? { ok: true, items: r.body.items } : { ok: false, reason: reasonText('invalid_response') }
   if (r.problem === 'signed_out') useCloudAccount.setState({ problem: 'signed_out' })

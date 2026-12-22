@@ -6,8 +6,12 @@ import { Check, ChevronRight, Clock, Flame, Play } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { MuscleMap } from '../components/MuscleMap'
-import { Button, Card, Chip, PageHeader, cx } from '../components/ui'
+import { Button, Card, Chip, cx } from '../components/ui'
 import { exerciseById } from '../data/exercises'
+import { startLevel } from '../engine/personalise'
+import { PhotoBg } from '../components/PhotoBg'
+import { areaPhoto, pick } from '../data/images'
+import { FitCard, fitted, usePersonalFit } from '../components/training/PersonalFit'
 import { areaById, FOCUS_AREAS, focusMinutes, focusSession, focusWorkout, REST_SEC, type FocusArea } from '../data/focusWorkouts'
 import { combineProgram, COMBO_ID, completedDays, DAYS, nextDay, parseProgramKey, programById, PROGRAM_LEVELS, type ProgramLevel } from '../data/programs'
 import { savedParts } from './Program'
@@ -67,11 +71,15 @@ function ChallengeCard() {
   const program = last ? (last.id === COMBO_ID ? combineProgram(savedParts()) : programById(last.id)) : null
   if (!last || !program) {
     return (
-      <Link to="/workouts?tab=30-day" className="block rounded-3xl bg-gradient-to-br from-lime/30 to-panel p-5" data-testid="challenge">
+      <Link to="/workouts?tab=30-day" className="relative isolate block overflow-hidden rounded-3xl border border-lime/30 bg-panel p-5" data-testid="challenge">
+        <PhotoBg name={pick('fat-burn')} />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-lime/25 to-transparent" />
+        <div className="relative">
         <p className="text-xs font-extrabold uppercase tracking-widest text-lime">30-day challenge</p>
         <h2 className="display text-3xl italic">Start a 30-day plan</h2>
         <p className="mt-1 text-sm text-fog">Fat burn, abs, arms, face, or all of them combined.</p>
         <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-lime px-4 py-2 text-sm font-extrabold text-ink">Choose a plan <ChevronRight size={15} /></span>
+        </div>
       </Link>
     )
   }
@@ -80,7 +88,10 @@ function ChallengeCard() {
   const pct = Math.round((done.size / training) * 100)
   const next = nextDay(program, done)
   return (
-    <Link to={`/programs/${program.id}`} className="block rounded-3xl bg-gradient-to-br from-lime/30 to-panel p-5" data-testid="challenge">
+    <Link to={`/programs/${program.id}`} className="relative isolate block overflow-hidden rounded-3xl border border-lime/30 bg-panel p-5" data-testid="challenge">
+      <PhotoBg name={areaPhoto(program.id)} />
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-lime/25 to-transparent" />
+      <div className="relative">
       <p className="text-xs font-extrabold uppercase tracking-widest text-lime">Your challenge · <span className="capitalize">{last.level}</span></p>
       <h2 className="display text-3xl italic">{program.name}</h2>
       <p className="mt-1 text-sm text-fog">{training - done.size} training days left</p>
@@ -89,6 +100,7 @@ function ChallengeCard() {
         <span className="text-sm font-extrabold">{pct}%</span>
       </div>
       <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-lime px-4 py-2 text-sm font-extrabold text-ink"><Play size={14} /> Day {next}</span>
+      </div>
     </Link>
   )
 }
@@ -102,7 +114,7 @@ function TodayPlan() {
 export function TrainingHome() {
   const [level, setLevelState] = useState<ProgramLevel>(() => {
     const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(LEVEL_KEY) : null
-    return PROGRAM_LEVELS.find((l) => l === saved) ?? 'beginner'
+    return PROGRAM_LEVELS.find((l) => l === saved) ?? startLevel(useStore.getState().profile)
   })
   const setLevel = (l: ProgramLevel) => { setLevelState(l); try { localStorage.setItem(LEVEL_KEY, l) } catch { /* storage off */ } }
   return (
@@ -118,13 +130,14 @@ export function TrainingHome() {
           const w = focusWorkout(a.id, level)!
           const lit = Object.fromEntries(a.groups.map((g) => [g, 1]))
           return (
-            <Link key={a.id} to={`/focus/${a.id}/${level}`} className="flex items-center gap-3 overflow-hidden rounded-3xl border border-line bg-panel p-4 hover:border-lime/60">
-              <div className="min-w-0 flex-1">
+            <Link key={a.id} to={`/focus/${a.id}/${level}`} className="relative isolate flex items-center gap-3 overflow-hidden rounded-3xl border border-line bg-panel p-4 hover:border-lime/60">
+              <PhotoBg name={areaPhoto(a.id)} />
+              <div className="relative min-w-0 flex-1">
                 <p className="text-xs font-extrabold uppercase tracking-widest text-fog">{level}</p>
                 <h3 className="display text-2xl">{a.name}</h3>
                 <p className="mt-1 flex gap-3 text-xs font-bold text-fog"><span className="flex items-center gap-1"><Clock size={12} />{focusMinutes(w, measureOf)} min</span><span className="flex items-center gap-1"><Flame size={12} />{w.items.length} exercises</span></p>
               </div>
-              <MuscleMap side={a.side} intensity={lit} selected={null} onSelect={() => {}} decorative className="h-28 w-16 shrink-0" />
+              <MuscleMap side={a.side} intensity={lit} selected={null} onSelect={() => {}} decorative className="relative h-28 w-16 shrink-0 drop-shadow-[0_2px_8px_rgba(0,0,0,.8)]" />
             </Link>
           )
         })}
@@ -138,24 +151,34 @@ export default function FocusWorkoutPage() {
   const { area = '', level = '' } = useParams()
   const a = areaById(area)
   const lv = PROGRAM_LEVELS.find((l) => l === level)
-  const w = a && lv ? focusWorkout(a.id as FocusArea, lv) : null
+  const base = a && lv ? focusWorkout(a.id as FocusArea, lv) : null
   const { session, update, stopRest } = useStore()
   const navigate = useNavigate()
+  const { fit, on, setOn } = usePersonalFit(`focus:${area}:`)
+  const tailored = fitted((base?.items ?? []).map(([exerciseId, amount, sets = 1]) => ({ exerciseId, amount, sets })), fit)
+  const w = base && { ...base, items: tailored.items.map((it) => [it.exerciseId, it.amount, it.sets] as [string, number, number]) }
+  const rest = REST_SEC + (fit?.restSec ?? 0)
   if (!a || !w) return <p className="py-20 text-center text-fog">That workout doesn’t exist. <Link to="/workouts" className="underline">See all</Link></p>
   const start = () => {
     stopRest()
-    update(() => ({ session: focusSession(w, uid(), Date.now()) }))
+    update(() => ({ session: focusSession(w, uid(), Date.now(), rest) }))
     navigate('/session?mode=timed')
   }
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader eyebrow={`Body focus · ${w.level}`} title={a.name} />
+      <div className="relative isolate -mx-4 mb-4 h-48 overflow-hidden sm:mx-0 sm:rounded-3xl">
+        <PhotoBg name={areaPhoto(a.id)} fade="top" />
+        <div className="absolute inset-x-4 bottom-4">
+          <p className="text-xs font-extrabold uppercase tracking-widest text-lime">Body focus · {w.level}</p>
+          <h1 className="display text-5xl">{a.name}</h1>
+        </div>
+      </div>
       <Card data-testid="focus-workout">
         <div className="flex items-center gap-4">
           <MuscleMap side={a.side} intensity={Object.fromEntries(a.groups.map((g) => [g, 1]))} selected={null} onSelect={() => {}} decorative className="h-40 w-20 shrink-0" />
           <div>
             <p className="flex gap-3 text-sm font-bold text-fog"><span className="flex items-center gap-1"><Clock size={14} />~{focusMinutes(w, measureOf)} min</span><span className="flex items-center gap-1"><Flame size={14} />{w.items.length} exercises</span></p>
-            <p className="mt-2 text-sm text-fog">{REST_SEC} s rest between sets. Runs in timed mode with a get-ready countdown, timers and voice cues if sound is on.</p>
+            <p className="mt-2 text-sm text-fog">{rest} s rest between sets. Runs in timed mode with a get-ready countdown, timers and a voice coach.</p>
           </div>
         </div>
         <ol className="mt-4 divide-y divide-line">
@@ -170,6 +193,7 @@ export default function FocusWorkoutPage() {
             </li>
           ))}
         </ol>
+        <FitCard fit={fit} changes={tailored.changes} on={on} setOn={setOn} />
         {session && <p className="mt-3 text-sm text-fog">Finish or discard your current workout before starting another.</p>}
         <Button className="mt-4 w-full" disabled={!!session} onClick={start}><Play size={16} /> Start</Button>
       </Card>

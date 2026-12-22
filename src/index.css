@@ -37,3 +37,9 @@ input[type='number'] { appearance: textfield; }
   scrollbar-width: none;
   &::-webkit-scrollbar { display: none; }
 }
+
+/* The breathing circle: grows on the breath in, shrinks on the breath out (Calm player). Slow and essential to the
+   exercise, so it is kept even with reduced motion. */
+@keyframes calm-breath {
+  to { transform: scale(var(--to)); }
+}

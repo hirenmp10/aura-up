@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import { Apple, ChartNoAxesCombined, Dumbbell, MessageCircle, Play, UserRound } from 'lucide-react'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom'
@@ -11,11 +11,12 @@ import { syncLabel } from './Account'
 import { ReminderBanner } from './Reminders'
 import { RestTimer } from './RestTimer'
 import { AuraMark } from './AuraMark'
+import { backdropFor, PHOTOS } from '../data/images'
 import { Button, cx, Sheet } from './ui'
 
 const NAV = [
   // Training is the home screen, like most home-workout apps; its sub-pages keep this tab lit.
-  { to: '/', label: 'Training', icon: Dumbbell, also: ['/workouts', '/programs', '/focus', '/session', '/builder', '/calendar', '/muscles'] },
+  { to: '/', label: 'Training', icon: Dumbbell, also: ['/workouts', '/programs', '/focus', '/session', '/builder', '/calendar', '/muscles', '/calm'] },
   { to: '/nutrition', label: 'Food', icon: Apple, also: [] },
   { to: '/coach', label: 'Coach', icon: MessageCircle, also: [] },
   { to: '/progress', label: 'Report', icon: ChartNoAxesCombined, also: ['/analytics', '/body', '/rewards'] },
@@ -64,8 +65,26 @@ function UnfinishedWorkout() {
   )
 }
 
+/** The screen's photo behind everything, blurred and darkened; it changes with the tab and fades between them. */
+function Backdrop({ pathname }: { pathname: string }) {
+  const name = backdropFor(pathname)
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden lg:left-60" data-testid="backdrop" data-photo={name}>
+      <AnimatePresence initial={false}>
+        <motion.img
+          key={name} src={PHOTOS[name]} alt="" decoding="async"
+          initial={{ opacity: 0, scale: 1.12 }} animate={{ opacity: 0.55, scale: 1 }} exit={{ opacity: 0 }}
+          transition={{ opacity: { duration: 0.8 }, scale: { duration: 14, ease: 'easeOut' } }}
+          className="absolute inset-0 size-full object-cover blur-[2px]"
+        />
+      </AnimatePresence>
+      <div className="absolute inset-0 bg-gradient-to-b from-ink/50 via-ink/90 via-40% to-ink" />
+    </div>
+  )
+}
+
 export function Layout() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const outlet = useOutlet()
   const session = useStore((s) => s.session)
   const name = useStore((s) => s.profile?.name)
@@ -77,6 +96,7 @@ export function Layout() {
 
   return (
     <div className="min-h-dvh lg:pl-60">
+      <Backdrop pathname={pathname + search} />
       <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-line bg-panel p-4 lg:flex">
         <div className="px-2 py-3"><Logo /></div>
         <nav className="mt-6 space-y-1" aria-label="Main">
