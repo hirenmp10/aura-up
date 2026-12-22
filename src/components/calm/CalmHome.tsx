@@ -23,7 +23,7 @@ export function CalmHome() {
   return (
     <div className="space-y-6" data-testid="calm-home">
       <Link to={pickedHref} className="relative isolate block overflow-hidden rounded-3xl border border-lime/30 bg-panel p-5" data-testid="calm-pick">
-        <PhotoBg name={picked.photo ?? pick('calm')} />
+        <PhotoBg name={pick('calm', new Date(), 1)} />
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-lime/20 to-transparent" />
         <div className="relative">
           <p className="text-xs font-extrabold uppercase tracking-widest text-lime">Picked for you · {minutes} mindful min this week</p>

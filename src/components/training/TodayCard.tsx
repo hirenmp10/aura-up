@@ -2,7 +2,7 @@ import { CalendarClock, Check, Clock, Dumbbell, Play, Shuffle, Timer, BatteryLow
 import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { exerciseById } from '../../data/exercises'
-import { IMAGES } from '../../data/images'
+import { PHOTOS, pick } from '../../data/images'
 import { planById } from '../../data/plans'
 import { FOCUS_TITLES, generateSession, sessionMuscles } from '../../engine/generator'
 import { changeFocus, makeEasier, makeSafe, shorten, withoutEquipment } from '../../engine/modify'
@@ -66,7 +66,7 @@ export function TodayCard({ t }: { t: Training }) {
   return (
     <section className="overflow-hidden rounded-3xl border border-line/70 bg-panel">
       <div className="relative flex min-h-60 flex-col justify-end p-5">
-        <Photo src={IMAGES.gym} alt="" className="absolute inset-0" />
+        <Photo src={PHOTOS[pick('today')]} alt="" className="absolute inset-0" />
         <div className="absolute inset-0 bg-gradient-to-t from-panel via-ink/70 to-ink/20" />
         <div className="relative">
           <p className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-lime">

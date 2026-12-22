@@ -76,3 +76,37 @@ Google MediaPipe Object Detector, COCO labels. Original unmodified model from
 https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite
 (SHA-256 0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb).
 Model documentation: https://ai.google.dev/edge/mediapipe/solutions/vision/object_detector
+
+## Additional training, calm and nutrition photography (Pexels)
+
+- /photos/curl.jpg — https://www.pexels.com/photo/1229356/
+- /photos/loaded.jpg — https://www.pexels.com/photo/1431282/
+- /photos/front-squat.jpg — https://www.pexels.com/photo/1552106/
+- /photos/battle.jpg — https://www.pexels.com/photo/1552242/
+- /photos/treadmill.jpg — https://www.pexels.com/photo/1954524/
+- /photos/chalk.jpg — https://www.pexels.com/photo/2261482/
+- /photos/high-plank.jpg — https://www.pexels.com/photo/2294361/
+- /photos/side-plank.jpg — https://www.pexels.com/photo/2294363/
+- /photos/bar-squat.jpg — https://www.pexels.com/photo/2475878/
+- /photos/floor-press.jpg — https://www.pexels.com/photo/2780762/
+- /photos/seated-curl.jpg — https://www.pexels.com/photo/3838389/
+- /photos/crunch.jpg — https://www.pexels.com/photo/416778/
+- /photos/power.jpg — https://www.pexels.com/photo/841130/
+- /photos/meditate.jpg — https://www.pexels.com/photo/917732/
+- /photos/fruit.jpg — https://www.pexels.com/photo/1092730/
+- /photos/noodles.jpg — https://www.pexels.com/photo/1279330/
+- /photos/garden.jpg — https://www.pexels.com/photo/1640777/
+- /photos/grains.jpg — https://www.pexels.com/photo/1640772/
+- /photos/pancakes.jpg — https://www.pexels.com/photo/376464/
+- /photos/park.jpg — https://www.pexels.com/photo/2908175/
+- /photos/balance.jpg — https://www.pexels.com/photo/317157/
+- /photos/start-line.jpg — https://www.pexels.com/photo/3764011/
+- /photos/stretch.jpg — https://www.pexels.com/photo/3822167/
+- /photos/lotus.jpg — https://www.pexels.com/photo/3822621/
+- /photos/namaste.jpg — https://www.pexels.com/photo/3822623/
+- /photos/still.jpg — https://www.pexels.com/photo/3822864/
+- /photos/grounded.jpg — https://www.pexels.com/photo/3822906/
+- /photos/release.jpg — https://www.pexels.com/photo/3823039/
+- /photos/breathe.jpg — https://www.pexels.com/photo/4056535/
+- /photos/mat.jpg — https://www.pexels.com/photo/4056536/
+- /photos/twist.jpg — https://www.pexels.com/photo/4056724/

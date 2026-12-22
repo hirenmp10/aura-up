@@ -626,3 +626,14 @@ describe('cloudflare gateway: photo recognition (/api/vision)', () => {
     expect((await f.call('/api/vision', { body: MEAL })).body).toEqual({ error: 'provider_error' })
   })
 })
+
+it('protects creative recipes with the same consent and daily limits as vision', async()=>{
+  const brief = {task:'recipe',meal:'Snack',style:0,pantry:[{id:'egg'},{id:'corn'},{id:'onion'}],pair:[],avoid:[]}
+  const dish = {title:'Golden folds',ingredients:brief.pantry.map(i=>({...i,grams:50})),steps:['Steam the corn and onion.','Fold into eggs and cook until set.']}
+  const t = setup({AI_PER_DAY:'1'},async()=>({response:dish,usage:{total_tokens:600}}))
+  expect((await t.call('/api/vision',{body:brief})).body).toEqual({error:'no_consent'})
+  await t.agree()
+  expect((await t.call('/api/vision',{body:brief})).body).toMatchObject({items:[dish]})
+  expect((await t.call('/api/vision',{body:brief})).body).toEqual({error:'quota_exceeded'})
+  expect(JSON.stringify(t.calls.inputs[0])).toContain('Sweet corn')
+})

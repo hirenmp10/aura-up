@@ -1,3 +1,4 @@
+import type { Brief, Dish } from '../../cloudflare/coach/recipe'
 /**
  * Client for /api/vision: sends a small, metadata-free copy of a photo to the signed-in friends' server, which asks
  * Workers AI what foods or ingredients it shows. Only on the hosted friends site (VITE_AI_GATEWAY=cloudflare) and
@@ -6,7 +7,7 @@
 import { api, CLOUDFLARE, useCloudAccount, type Me } from './cloudflareGateway'
 
 export type VisionTask = 'meal' | 'pantry'
-export interface SeenItem { name: string; grams?: number; confidence: 'low' | 'medium' | 'high' }
+export interface SeenItem { name: string; grams?: number; count?: number; x?: number; y?: number; confidence: 'low' | 'medium' | 'high' }
 export type VisionResult = { ok: true; items: SeenItem[] } | { ok: false; reason: string; code?: string }
 
 export const VISION_AVAILABLE = CLOUDFLARE
@@ -56,3 +57,16 @@ export async function recognisePhoto(task: VisionTask, image: string, signal?: A
 
 /** Where the person turns AI on: the Coach's privacy settings. */
 export const AI_SETTINGS_PATH = '/coach?settings=privacy'
+
+
+export async function requestDish(brief: Brief, signal: AbortSignal): Promise<{dish?:Dish; error?:string}> {
+  if (!VISION_AVAILABLE) return {error:'not_configured'}
+  const me = await api<Me>('/api/me',{signal})
+  if (!me.ok) return {error:me.problem}
+  const { consent, ai } = me.body
+  if (!consent?.latest?.granted || consent.current !== consent.latest.version) return {error:'no_consent'}
+  if (!ai?.configured || ai.paused) return {error:ai?.paused ? 'paused' : 'not_configured'}
+  const result = await api<{items:Dish[]}>('/api/vision',{body:brief, signal})
+  if (!result.ok) return {error:result.problem==='error' ? result.error : result.problem}
+  return {dish:result.body.items?.[0]}
+}

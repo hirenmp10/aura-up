@@ -96,27 +96,27 @@ export interface Flow {
 
 export const FLOWS: Flow[] = [
   {
-    id: 'morning', name: 'Morning Wake-Up', level: 'beginner', photo: 'sunrise-yoga',
+    id: 'morning', name: 'Morning Wake-Up', level: 'beginner', photo: 'stretch',
     blurb: 'Loosen the spine, open the hips and finish standing tall. Good before breakfast.',
     poses: [['easy-seat', 60], ['cat-cow', 60], ['down-dog', 45], ['low-lunge', 40], ['forward-fold', 40], ['mountain', 30], ['chair-pose', 30], ['warrior-2', 40], ['tree', 30], ['childs-pose', 45], ['rest', 60]],
   },
   {
-    id: 'back-hips', name: 'Back & Hips Release', level: 'beginner', photo: 'downdog',
+    id: 'back-hips', name: 'Back & Hips Release', level: 'beginner', photo: 'release',
     blurb: 'For stiff backs and long days sitting: slow stretches on the floor.',
     poses: [['cat-cow', 60], ['childs-pose', 60], ['low-lunge', 50], ['cobra', 30], ['bridge', 30], ['reclined-butterfly', 60], ['supine-twist', 45], ['seated-fold', 60], ['legs-up', 90], ['rest', 60]],
   },
   {
-    id: 'strength-balance', name: 'Strength & Balance', level: 'intermediate', photo: 'yoga',
+    id: 'strength-balance', name: 'Strength & Balance', level: 'intermediate', photo: 'balance',
     blurb: 'Standing poses held a little longer, with balance work and a plank.',
     poses: [['mountain', 30], ['chair-pose', 40], ['forward-fold', 30], ['plank', 30], ['cobra', 30], ['down-dog', 45], ['warrior-2', 45], ['triangle', 40], ['tree', 45], ['chair-pose', 40], ['bridge', 40], ['supine-twist', 30], ['rest', 60]],
   },
   {
-    id: 'bedtime', name: 'Bedtime Wind-Down', level: 'gentle', photo: 'sunrise-yoga',
+    id: 'bedtime', name: 'Bedtime Wind-Down', level: 'gentle', photo: 'twist',
     blurb: 'Slow, low poses to settle before sleep. No standing.',
     poses: [['childs-pose', 60], ['cat-cow', 45], ['seated-fold', 60], ['reclined-butterfly', 60], ['supine-twist', 45], ['legs-up', 120], ['rest', 120]],
   },
   {
-    id: 'chair', name: 'Chair Yoga', level: 'gentle', photo: 'kit',
+    id: 'chair', name: 'Chair Yoga', level: 'gentle', photo: 'grounded',
     blurb: 'Everything on a sturdy chair: kind to knees, wrists and balance.',
     poses: [['shoulder-rolls', 45], ['neck-release', 30], ['chair-cat-cow', 60], ['chair-side-bend', 30], ['chair-twist', 30], ['seated-march', 45], ['ankle-circles', 45], ['chair-fold', 30], ['seated-rest', 60]],
   },
@@ -151,31 +151,31 @@ const hold = (sec: number, scale: number): Phase => ({ kind: 'hold', sec, say: '
 
 export const MEDITATIONS: Meditation[] = [
   {
-    id: 'sigh', name: 'Cyclic Sighing', kind: 'breath', photo: 'dusk-run', minutes: [5, 3, 10], source: 'balban',
+    id: 'sigh', name: 'Cyclic Sighing', kind: 'breath', photo: 'namaste', minutes: [5, 3, 10], source: 'balban',
     blurb: 'Two breaths in through the nose, one long breath out. Five minutes a day lifted mood in a month-long study.',
     intro: 'This is cyclic sighing. Breathe in through your nose, then take a second short sip of air to fill up completely. Then let it all go in a long, slow breath out through your mouth. Follow the circle and my voice.',
     breath: [inn(2, 0.85), { kind: 'sip', sec: 1, say: 'And a little more', scale: 1 }, out(6, 'Long breath out')],
   },
   {
-    id: 'box', name: 'Box Breathing', kind: 'breath', photo: 'focus', minutes: [4, 2, 8],
+    id: 'box', name: 'Box Breathing', kind: 'breath', photo: 'still', minutes: [4, 2, 8],
     blurb: 'In, hold, out, hold, four seconds each. A steady rhythm to focus before a task.',
     intro: 'This is box breathing. Breathe in for four, hold for four, breathe out for four, and hold for four. If holding feels uncomfortable, simply pause without straining.',
     breath: [inn(4), hold(4, 1), out(4), hold(4, 0.55)],
   },
   {
-    id: 'slow', name: 'Slow Breathing', kind: 'breath', photo: 'sunrise-yoga', minutes: [5, 3, 10], source: 'zaccaro',
+    id: 'slow', name: 'Slow Breathing', kind: 'breath', photo: 'park', minutes: [5, 3, 10], source: 'zaccaro',
     blurb: 'Six breaths a minute, five seconds in and five out. Slow breathing is linked with calmer heart rhythms.',
     intro: 'We will breathe at about six breaths a minute: five seconds in, five seconds out, through the nose if you can. Let the breath be smooth, not forced.',
     breath: [inn(5), out(5)],
   },
   {
-    id: 'unwind', name: 'Longer Breath Out', kind: 'breath', photo: 'empty-gym', minutes: [3, 5, 10],
+    id: 'unwind', name: 'Longer Breath Out', kind: 'breath', photo: 'meditate', minutes: [3, 5, 10],
     blurb: 'Four in, six out. A simple way to wind down after training or a busy day.',
     intro: 'Breathe in for four, and out for six. Letting the breath out take longer than the breath in is one of the simplest ways to slow down.',
     breath: [inn(4), out(6)],
   },
   {
-    id: 'body-scan', name: 'Body Scan', kind: 'guided', photo: 'downdog', minutes: [10, 5, 15],
+    id: 'body-scan', name: 'Body Scan', kind: 'guided', photo: 'mat', minutes: [10, 5, 15],
     blurb: 'Move your attention slowly from your feet to your head, noticing without changing anything.',
     intro: 'Welcome to the body scan.',
     script: [
@@ -197,7 +197,7 @@ export const MEDITATIONS: Meditation[] = [
     ],
   },
   {
-    id: 'mindful', name: 'Breath Awareness', kind: 'guided', photo: 'focus', minutes: [10, 5, 15],
+    id: 'mindful', name: 'Breath Awareness', kind: 'guided', photo: 'breathe', minutes: [10, 5, 15],
     blurb: 'Rest your attention on the breath and practise coming back when the mind wanders.',
     intro: 'Welcome. This is a breath awareness meditation.',
     script: [
@@ -213,7 +213,7 @@ export const MEDITATIONS: Meditation[] = [
     ],
   },
   {
-    id: 'sleep', name: 'Sleep Wind-Down', kind: 'guided', photo: 'lift', minutes: [10, 15, 20], sleep: true,
+    id: 'sleep', name: 'Sleep Wind-Down', kind: 'guided', photo: 'lotus', minutes: [10, 15, 20], sleep: true,
     blurb: 'Lie down, breathe out slowly and let the body grow heavy. The sound fades out at the end.',
     intro: 'Time to wind down for sleep.',
     script: [

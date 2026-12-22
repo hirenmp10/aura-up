@@ -83,7 +83,7 @@ function FoodLog() {
 
         <div className="space-y-4 lg:col-span-7">
           <div className="relative h-32 overflow-hidden rounded-3xl">
-            <Photo src={PHOTOS[pick('food')]} alt="A healthy meal" className="absolute inset-0" />
+            <Photo src={PHOTOS[pick('food', new Date(), 1)]} alt="A healthy meal" className="absolute inset-0" />
             <div className="absolute inset-0 bg-ink/55" />
             <p className="display absolute bottom-4 left-5 text-3xl italic">Eat to perform</p>
           </div>

@@ -18,9 +18,9 @@ export type VisionTask = (typeof VISION_TASKS)[number]
 /** About 300 KB of JPEG; the app sends a 640-pixel copy well under this. */
 export const MAX_IMAGE_CHARS = 400_000
 export const MAX_ITEMS = 12
-const MAX_OUTPUT_TOKENS = 400
+const MAX_OUTPUT_TOKENS = 900
 
-export interface VisionItem { name: string; grams?: number; confidence: 'low' | 'medium' | 'high' }
+export interface VisionItem { name: string; grams?: number; count?: number; x?: number; y?: number; confidence: 'low' | 'medium' | 'high' }
 export interface VisionRequest { task: VisionTask; image: string }
 
 const DATA_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/
@@ -42,10 +42,11 @@ const SCHEMA = (task: VisionTask) => ({
         type: 'object',
         properties: {
           name: { type: 'string' },
-          ...(task === 'meal' && { grams: { type: 'number' } }),
+          grams: { type: 'number' },
+          ...(task === 'pantry' && {count:{type:'integer'}, x:{type:'number'}, y:{type:'number'}}),
           confidence: { type: 'string', enum: ['low', 'medium', 'high'] },
         },
-        required: task === 'meal' ? ['name', 'grams', 'confidence'] : ['name', 'confidence'],
+        required: task === 'meal' ? ['name', 'grams', 'confidence'] : ['name','grams','count','x','y','confidence'],
       },
     },
   },
@@ -60,7 +61,7 @@ export const VISION_PROMPTS: Record<VisionTask, string> = {
     + 'return an empty list. Answer only with JSON: {"items":[{"name":"...","grams":120,"confidence":"low|medium|high"}]}.',
   pantry: 'You list cooking ingredients visible in a photo of a kitchen, fridge or shopping. Name each ingredient once with a '
     + 'short common name (for example "eggs", "onion", "tomato", "rice", "paneer", "spinach"). Ignore brands, packaging text and '
-    + 'non-food items. If you see no food, return an empty list. Answer only with JSON: {"items":[{"name":"...","confidence":"low|medium|high"}]}.',
+    + 'non-food items. Estimate TOTAL edible grams for each ingredient. Count visible units (0 for loose food or uncertain). Give center x and y as fractions 0 to 1 from top left. Lower confidence if scale unclear. Return JSON items, empty if no food.',
 }
 
 const clean = (s: string) => s.toLowerCase().replace(/[^a-z\s'()-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40)
@@ -87,7 +88,12 @@ export function parseVisionAnswer(v: unknown, task: VisionTask): VisionItem[] | 
       if (!Number.isFinite(grams) || grams < 1 || grams > 2000) continue
       out.push({ name, grams: Math.round(grams), confidence })
     } else {
-      out.push({ name, confidence })
+      const {count, x, y, grams} = r
+      out.push({ name, confidence,
+        ...(typeof grams === 'number' && grams >= 1 && grams <= 5000 && {grams: Math.round(grams)}),
+        ...(typeof count === 'number' && Number.isInteger(count) && count >= 1 && count <= 100 && {count}),
+        ...(typeof x === 'number' && x >= 0 && x <= 1 && typeof y === 'number' && y >= 0 && y <= 1 && {x,y}),
+      })
     }
     seen.add(name)
   }

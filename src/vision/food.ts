@@ -34,3 +34,21 @@ export async function createFoodScanner() {
     close: () => detector.close(),
   }
 }
+
+// Count only the current frame. Two overlapping boxes for one item don't add a serving.
+export function groupFrame(boxes: FoodBoxes) {
+  const unique: FoodBoxes = []
+  for (const b of boxes) {
+    if (unique.some(a => {
+      if (a.name !== b.name) return false
+      const area = Math.max(0, Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)) *
+        Math.max(0, Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y))
+      return area / (a.w*a.h+b.w*b.h-area) > 0.55
+    })) continue
+    unique.push(b)
+  }
+  return [...new Set(unique.map(b=>b.name))].map(name => {
+    const items = unique.filter(b=>b.name===name)
+    return {name, count:items.length, grams:items.reduce((sum,b)=>sum+b.grams,0), confidence:'low' as const}
+  })
+}

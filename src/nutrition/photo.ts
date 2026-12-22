@@ -115,10 +115,13 @@ export function pantryFrom(names: string[]): { have: string[]; unknown: string[]
     if (!name) continue
     const found = ingredientsInText(name)
     const direct = INGREDIENTS.filter((i) => norm(i.name) === name || i.id === name).map((i) => i.id)
-    const ids = [...new Set([...found, ...direct])]
+    const alias = PHRASES.find(([word])=>word===name)?.[1]
+    const ids = direct.length ? direct : alias && INGREDIENTS.some(i=>i.id===alias) ? [alias] : found.filter(id => id !== 'onion-tomato')
+    if (/\bonions?\b/.test(name)) ids.push('onion')
     if (ids.length) ids.forEach((id) => have.add(id))
     else unknown.push(raw.trim().slice(0, 40))
   }
+  if (have.has('onion') && have.has('tomato')) have.add('onion-tomato')
   return { have: [...have], unknown }
 }
 

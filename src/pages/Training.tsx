@@ -72,7 +72,7 @@ function ChallengeCard() {
   if (!last || !program) {
     return (
       <Link to="/workouts?tab=30-day" className="relative isolate block overflow-hidden rounded-3xl border border-lime/30 bg-panel p-5" data-testid="challenge">
-        <PhotoBg name={pick('fat-burn')} />
+        <PhotoBg name={pick('challenge')} />
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-lime/25 to-transparent" />
         <div className="relative">
         <p className="text-xs font-extrabold uppercase tracking-widest text-lime">30-day challenge</p>
@@ -89,7 +89,7 @@ function ChallengeCard() {
   const next = nextDay(program, done)
   return (
     <Link to={`/programs/${program.id}`} className="relative isolate block overflow-hidden rounded-3xl border border-lime/30 bg-panel p-5" data-testid="challenge">
-      <PhotoBg name={areaPhoto(program.id)} />
+      <PhotoBg name={pick('challenge')} />
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-lime/25 to-transparent" />
       <div className="relative">
       <p className="text-xs font-extrabold uppercase tracking-widest text-lime">Your challenge · <span className="capitalize">{last.level}</span></p>

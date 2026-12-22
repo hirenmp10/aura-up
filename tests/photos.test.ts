@@ -26,8 +26,8 @@ describe('photos', () => {
   it('shows the same photo all day and a different one on other days', () => {
     const d = new Date(2026, 11, 21, 9)
     expect(pick('food', d)).toBe(pick('food', new Date(2026, 11, 21, 22)))
-    const week = new Set(Array.from({ length: 7 }, (_, i) => pick('food', new Date(2026, 11, 21 + i, 12))))
-    expect(week.size).toBe(POOLS.food.length)
+    const rotation = new Set(Array.from({ length: POOLS.food.length }, (_, i) => pick('food', new Date(2026, 11, 21 + i, 12))))
+    expect(rotation.size).toBe(POOLS.food.length)
   })
 
   it('gives each tab its own background and Training one that follows the time of day', () => {
@@ -38,4 +38,21 @@ describe('photos', () => {
     expect(POOLS.evening).toContain(backdropFor('/', d(20)))
     expect(POOLS.abs).toContain(backdropFor('/focus/abs/beginner', d(12)))
   })
+})
+
+it('keeps the workout grid, challenge, programme cards and backdrop distinct', () => {
+  for (let day = 1; day <= 365; day++) for (const hour of [8, 14, 21]) {
+    const date = new Date(2027, 0, day, hour)
+    const names = ['today','abs','chest','arms','legs','shoulders-back','full-body','challenge','fat-burn','face','combo'].map(k => pick(k, date))
+    names.push(backdropFor('/workouts', date))
+    expect(new Set(names).size).toBe(names.length)
+  }
+})
+
+import { FLOWS, MEDITATIONS } from '../src/data/calm'
+it('uses distinct calm and meal imagery within each tab',()=>{
+  const rows = [...FLOWS,...MEDITATIONS].map(m=>m.photo)
+  expect(new Set(rows).size).toBe(rows.length)
+  for (const p of POOLS.calm) expect(rows).not.toContain(p)
+  for (const pool of ['calm','food']) expect(pick(pool)).not.toEqual(pick(pool,new Date(),1))
 })

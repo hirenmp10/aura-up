@@ -1,8 +1,7 @@
-/**
- * Cook with what you have: type the ingredients, or take a photo of the fridge or shelf (friends' site, with AI
- * consent). Meals come from the app's recipe list, ranked by how little is missing; diet and allergy rules are
- * hard limits; nutrition for each is worked out from the food table.
- */
+import { CreativeCook } from './CreativeCook'
+import { inventory, photoEntry } from '../../nutrition/supplies'
+import { groupFrame } from '../../vision/food'
+import type { SeenItem } from '../../services/vision'
 import { Camera, ChefHat, Loader2, X } from 'lucide-react'
 import { useState } from 'react'
 import { foodById } from '../../data/foodDb'
@@ -26,6 +25,7 @@ export function CookWithWhatYouHave() {
   const state = useStore()
   const ctx = planContext(state)
   const [text, setText] = useState('')
+  const [scan, setScan] = useState<{image:string; items:SeenItem[]}>()
   const [exact, setExact] = useState(false)
   const [camera, setCamera] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -35,27 +35,31 @@ export function CookWithWhatYouHave() {
   const [meal, setMeal] = useState<Meal>('Lunch')
   if (!ctx) return null
 
-  const { have, unknown } = pantryFrom(splitList(text))
+  const {pantry,omitted} = inventory(text,ctx)
+  const { have } = pantryFrom(splitList(text).map(s=>s.replace(/^\d+x /,'').replace(/\d+ ?g$/i,'').trim()))
   const recipes = have.length ? cookSuggestions(have, ctx).filter(r => !exact || !r.missing.length) : []
 
   const fromPhoto = async (blob: Blob, local?: import('../../vision/food').FoodBoxes) => {
     setCamera(false)
     setNote(null)
     setNeedsConsent(false)
+    setScan(undefined)
     if (local) {
-      setText(t => [...new Set([...splitList(t), ...local.map(b => b.name)])].join(', '))
-      setNote(local.length ? 'Check the on-device suggestions before cooking.' : 'Nothing recognized. Type ingredients or try photo mode.')
+      setText(t => [...new Set([...splitList(t), ...groupFrame(local).map(photoEntry)])].join(', '))
+      setNote(local.length ? 'Counts are from one frame. Grams assume standard servings. Edit the list before cooking.' : 'Nothing recognized. Type ingredients or try photo mode.')
       return
     }
     if (!VISION_AVAILABLE) { setNote('Photo recognition is only on the friends’ site. Type what you have instead.'); return }
     setBusy(true)
     try {
-      const r = await recognisePhoto('pantry', await photoForVision(blob))
+      const image = await photoForVision(blob)
+      const r = await recognisePhoto('pantry', image)
       if (!r.ok) { setNote(r.reason); setNeedsConsent(r.code === 'no_consent'); return }
       if (!r.items.length) { setNote('No ingredients were recognised. Type what you have instead.'); return }
-      const names = r.items.map((i) => i.name)
+      setScan({image, items:r.items})
+      const names = r.items.map(photoEntry)
       setText((t) => [...splitList(t), ...names].join(', '))
-      setNote(`Added from the photo (AI): ${names.join(', ')}. Remove anything that’s wrong.`)
+      setNote(`AI estimates · check counts and total grams in the list above. The camera cannot weigh food.`)
     } catch {
       setNote('That file couldn’t be read as a photo.')
     } finally {
@@ -78,25 +82,39 @@ export function CookWithWhatYouHave() {
       <Card>
         <h2 className="display flex items-center gap-2 text-3xl"><ChefHat size={24} /> Cook with what you have</h2>
         <label className="mt-3 block text-sm font-bold" htmlFor="pantry">What’s in your kitchen?</label>
-        <textarea id="pantry" rows={3} maxLength={600} className={`${inputClass} mt-1 w-full`} placeholder="eggs, onion, tomato, rice, curd…" value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea id="pantry" disabled={busy} rows={3} maxLength={600} className={`${inputClass} mt-1 w-full`} placeholder="eggs, onion, tomato, rice, curd…" value={text} onChange={(e) => { setText(e.target.value); setScan(undefined); setNote(null) }} />
         <div className="mt-2 flex flex-wrap gap-2">
           <Button variant="ghost" disabled={busy} onClick={() => setCamera(true)}>{busy ? <Loader2 size={15} className="animate-spin" /> : <Camera size={15} />} Use a photo</Button>
-          {text && <Button variant="ghost" onClick={() => { setText(''); setNote(null) }}><X size={15} /> Clear</Button>}
+          {text && !busy && <Button variant="ghost" onClick={() => { setText(''); setNote(null); setScan(undefined) }}><X size={15} /> Clear</Button>}
         </div>
         {note && <p className="mt-2 text-sm text-fog" role="status">{note}</p>}
         {note && needsConsent && <Link to={AI_SETTINGS_PATH} className="mt-2 inline-flex items-center rounded-full bg-lime px-4 py-2 text-sm font-extrabold text-ink" data-testid="turn-on-ai">Turn on AI</Link>}
-        {have.length > 0 && <p className="mt-3 text-sm"><span className="font-bold">Using:</span> {have.map(nameOf).join(', ')} <span className="text-fog">(plus oil, spices, sugar and tea, assumed in the kitchen)</span></p>}
+        {scan && <div className="relative mt-3">
+          <img className="w-full rounded-xl" src={scan.image} alt="Original pantry scan"/>
+          {scan.items.map(item=>item.x!==undefined && item.y!==undefined && <span key={item.name}
+            className="absolute max-w-[42%] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-black/90 px-2 py-1 text-xs text-lime"
+            style={{left:Math.max(22,Math.min(78,item.x*100))+'%',top:Math.max(12,Math.min(88,item.y*100))+'%'}}>
+            {item.name}{item.count?' × '+item.count:''}{item.grams?' ≈'+item.grams+' g':''} · {item.confidence}
+          </span>)}
+        </div>}
+        <p className="mt-2 text-xs text-fog">Separate with commas. Try 2 eggs, 1 onion, 120g sweet corn. Weights are totals.</p>
+      </Card>
+      {text && <div className="flex flex-wrap gap-2">{MEALS.map(m=><Chip key={m} active={m===meal} onClick={()=>setMeal(m)}>{m}</Chip>)}</div>}
+      {VISION_AVAILABLE && text && <>
+        {omitted.length>0 && <p className="text-sm text-fog">Excluded from AI due to preferences, duplicates or unverified inputs (up to 12 foods) · {omitted.join(', ')}</p>}
+        <CreativeCook key={JSON.stringify([pantry,meal])} pantry={pantry} meal={meal}/>
+      </>}
+      {text && <div>
+        <h3 className="display text-2xl">Offline recipes</h3>
+        <p className="text-xs text-fog">Matches by ingredient only. Assumes oil, spices, sugar and tea.</p>
         <label className="mt-3 flex items-center gap-2 text-sm font-bold">
           <input type="checkbox" className="size-4 accent-lime" checked={exact} onChange={e => setExact(e.target.checked)} />
           Only show meals with no missing ingredients
         </label>
-        {unknown.length > 0 && <p className="mt-1 text-xs text-fog">Not in the app’s ingredient list, so not used: {unknown.join(', ')}</p>}
-      </Card>
-
+      </div>}
       {text && !recipes.length && <Empty>No meal in the recipe list fits these ingredients and your diet yet. Add a staple or two, such as rice, dal or eggs.</Empty>}
       {recipes.length > 0 && (
         <>
-          <div className="flex flex-wrap gap-2">{MEALS.map((m) => <Chip key={m} active={m === meal} onClick={() => setMeal(m)}>{m}</Chip>)}</div>
           <ul className="space-y-3">
             {recipes.map((r) => (
               <li key={r.template.id}>

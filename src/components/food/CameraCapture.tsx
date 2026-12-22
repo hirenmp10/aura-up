@@ -5,7 +5,7 @@
  */
 import { Camera, ImagePlus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { FoodBoxes } from '../../vision/food'
+import { groupFrame, type FoodBoxes } from '../../vision/food'
 import { VISION_AVAILABLE } from '../../services/vision'
 import { Button } from '../ui'
 
@@ -125,7 +125,7 @@ export function CameraCapture({ hint, onPhoto }: { hint: string; onPhoto: (photo
       {local && <div className="space-y-1 text-xs text-fog">
         <p className="font-bold text-chalk">{status}</p>
         <p>On this device only · apple, banana, orange, carrot, broccoli and pizza. Each box assumes one standard serving. The camera cannot weigh food.</p>
-        {boxes.map((b,i) => <p key={i}>{b.name} · {b.label} ({b.grams} g) · ≈{b.kcal} kcal</p>)}
+        {groupFrame(boxes).map(b => <p key={b.name}>{b.name} × {b.count} · ≈{b.grams} g total</p>)}
       </div>}
       {error && <p role="alert">{error}</p>}
       {!local && notice}

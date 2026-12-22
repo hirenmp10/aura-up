@@ -24,6 +24,7 @@ import { NONCE_COOKIE, SESSION_COOKIE, cookie, readAuth, readCookie, sessionStor
 import { d1Store } from './store.ts'
 import { DEFAULT_MODEL, JSON_MODE_MODELS, workersAiProvider } from './workers-ai.ts'
 import { MAX_IMAGE_CHARS, parseVisionRequest, recognise, VISION_MODEL } from './vision.ts'
+import { parseBrief, invent } from './recipe.ts'
 import type { GatewayEnv } from './types.ts'
 
 /**
@@ -266,14 +267,14 @@ async function vision(request: Request, env: GatewayEnv, who: Identity, store: R
   if (text.length > MAX_IMAGE_CHARS + 200) return reply(413, { error: 'too_large' }, origin)
   let body: unknown
   try { body = JSON.parse(text) } catch { return reply(400, { error: 'invalid_request' }, origin) }
-  const parsed = parseVisionRequest(body)
+  const parsed = parseVisionRequest(body) ?? parseBrief(body)
   if (!parsed) return reply(400, { error: 'invalid_request' }, origin)
   const limits = readLimits(e)
   const reservation = await store.reserve(who.key, { ...limits, perDayTotal: dailyLimits(env).perDayTotal }, VISION_HOLD)
   if (reservation === 'minute') return reply(429, { error: 'rate_limited' }, origin)
   if (reservation !== 'ok') return reply(429, { error: 'quota_exceeded' }, origin)
   try {
-    const { items, tokens } = await recognise(env.AI, parsed, AbortSignal.timeout(limits.timeoutMs))
+    const { items, tokens } = parsed.task === 'recipe' ? await invent(env.AI, parsed, AbortSignal.timeout(limits.timeoutMs)) : await recognise(env.AI, parsed, AbortSignal.timeout(limits.timeoutMs))
     await store.addTokens(who.key, tokens - VISION_HOLD).catch(() => {})
     // Only the task and a count: never the photo or what was in it.
     log({ event: 'vision', task: parsed.task, items: items?.length ?? null })

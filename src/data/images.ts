@@ -4,7 +4,10 @@
 const NAMES = [
   'squat', 'gym', 'run', 'arms', 'dumbbells', 'food', 'bowl', 'yoga', 'back', 'stairs', 'dinner', 'deadlift', 'dips', 'press',
   'sunrise-yoga', 'row', 'grip', 'focus', 'empty-gym', 'back-squat', 'rack', 'kit', 'situp', 'dusk-run', 'pushup', 'ropes',
-  'downdog', 'lift',
+  'downdog', 'lift', 'curl', 'loaded', 'front-squat', 'battle', 'treadmill', 'chalk', 'high-plank',
+  'side-plank', 'bar-squat', 'floor-press', 'seated-curl', 'crunch', 'power', 'meditate',
+  'fruit', 'noodles', 'garden', 'grains', 'pancakes', 'park', 'balance', 'start-line', 'stretch', 'lotus', 'namaste',
+  'still', 'grounded', 'release', 'breathe', 'mat', 'twist',
 ] as const
 export type PhotoName = (typeof NAMES)[number]
 export const PHOTOS = Object.fromEntries(NAMES.map((n) => [n, `/photos/${n}.jpg`])) as Record<PhotoName, string>
@@ -15,11 +18,15 @@ export const IMAGES = {
 
 /** Photos for each body-focus workout, programme and screen; one is picked per day so the app looks different daily. */
 export const POOLS: Record<string, PhotoName[]> = {
-  abs: ['situp', 'back', 'yoga'], chest: ['pushup', 'dips', 'press'], arms: ['arms', 'dips', 'grip'],
-  legs: ['squat', 'back-squat', 'stairs', 'deadlift'], 'shoulders-back': ['press', 'back', 'row'],
-  'full-body': ['ropes', 'deadlift', 'lift', 'run'], 'fat-burn': ['ropes', 'dusk-run', 'run', 'stairs'],
-  face: ['yoga', 'downdog', 'sunrise-yoga', 'focus'], combo: ['gym', 'ropes', 'press'],
-  food: ['food', 'bowl', 'dinner'], coach: ['focus', 'grip', 'kit'], report: ['empty-gym', 'run', 'dusk-run', 'rack'],
+  // Disjoint pools for all neighbouring cards, including a separate challenge banner.
+  abs: ['situp', 'crunch', 'side-plank'], chest: ['pushup', 'dips', 'floor-press'], arms: ['arms', 'curl', 'seated-curl'],
+  legs: ['squat', 'back-squat', 'front-squat', 'bar-squat'], 'shoulders-back': ['press', 'back', 'row', 'loaded'],
+  'full-body': ['ropes', 'deadlift', 'lift', 'high-plank'], 'fat-burn': ['battle', 'treadmill', 'stairs'],
+  face: ['yoga', 'meditate', 'focus'], combo: ['gym', 'chalk', 'power'],
+  challenge: ['grip', 'kit', 'rack', 'empty-gym'],
+  today: ['start-line','dumbbells','dusk-run','run'],
+  practice: ['park','balance','stretch','lotus','namaste','still','grounded','release','breathe','mat','twist','meditate'],
+  food: ['food', 'bowl', 'dinner','fruit','noodles','garden','grains','pancakes'], coach: ['focus', 'grip', 'kit'], report: ['empty-gym', 'run', 'dusk-run', 'rack'],
   me: ['kit', 'rack', 'downdog'], morning: ['sunrise-yoga', 'run', 'stairs', 'yoga'],
   calm: ['sunrise-yoga', 'downdog', 'yoga', 'dusk-run'],
   day: ['squat', 'press', 'deadlift', 'pushup', 'row'], evening: ['gym', 'lift', 'dumbbells', 'arms', 'back-squat', 'dusk-run'],
@@ -30,6 +37,11 @@ const dayNumber = (d: Date) => Math.floor((d.getTime() - d.getTimezoneOffset() *
 /** Today's photo from a pool (the same all day, a different one tomorrow). */
 export function pick(pool: string, date = new Date(), offset = 0): PhotoName {
   const list = POOLS[pool] ?? POOLS.day
+  if (['today', 'abs', 'chest', 'arms', 'legs', 'shoulders-back', 'full-body', 'fat-burn', 'face', 'combo'].includes(pool)) {
+    const bg = backdropFor('/workouts', date)
+    const index = (dayNumber(date) + offset) % list.length
+    return list[index] === bg ? list[(index + 1) % list.length] : list[index]
+  }
   return list[(dayNumber(date) + offset) % list.length]
 }
 

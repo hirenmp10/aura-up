@@ -239,6 +239,40 @@ try {
   await a.page.goto(`${ORIGIN}/profile`)
   await a.page.getByText(/AI Coach: 1 of 10 questions used today/).waitFor()
   check('today\'s usage goes up after a question', true)
+  // Kitchen UI fixture only. Gateway/provider behaviour is covered separately.
+  await a.page.goto(ORIGIN + '/nutrition?tab=cook')
+  const kitchen = a.page.getByLabel('What’s in your kitchen?')
+  await kitchen.fill('2 carrots, 1 onion, 120g sweet corn')
+  const briefs = []
+  await a.page.route('**/api/vision', route => {
+    const brief = route.request().postDataJSON()
+    briefs.push(brief)
+    return route.fulfill({json:{items:[{
+      title: briefs.length === 1 ? 'Test corn folds' : 'Test corn cups',
+      ingredients:brief.pantry.map(p=>({id:p.id,grams:40})),steps:['Test step one','Test step two'],
+    }]}})
+  })
+  await a.page.getByRole('button',{name:'Create with AI'}).click()
+  await a.page.getByText('Test corn folds').waitFor()
+  check('Cook sends corrected quantities and only named foods (simulated response)', briefs[0].pantry.length===3 &&
+    briefs[0].pantry[0].count===2 && briefs[0].pantry[2].grams===120 && !JSON.stringify(briefs[0]).includes('tomato'))
+  await a.page.getByRole('button',{name:'Try another idea'}).click()
+  await a.page.getByText('Test corn cups').waitFor()
+  check('a second kitchen idea avoids the first title and fits a phone',briefs[1].avoid[0]==='Test corn folds' && await noSideways(a.page))
+  await shot(a.page,'kitchen-simulation')
+  await kitchen.fill('apple')
+  check('changing stock clears the previous recipe',await a.page.getByText('Test corn cups').count()===0)
+  await a.page.unroute('**/api/vision')
+  await kitchen.fill('')
+  await a.page.route('**/api/vision', route => route.fulfill({json:{items:[
+    {name:'carrot',grams:140,count:2,x:0.5,y:0.5,confidence:'medium'},
+  ]}}))
+  await a.page.getByRole('button',{name:'Use a photo'}).click()
+  await a.page.getByTestId('photo-input').setInputFiles('public/photos/garden.jpg')
+  await a.page.getByAltText('Original pantry scan').waitFor()
+  check('a simulated photo estimate overlays a position and populates editable total grams',
+    await kitchen.inputValue()==='2x carrot 140g' && await a.page.getByText(/carrot × 2 ≈140 g/).isVisible())
+  await a.page.unroute('**/api/vision')
 
   // 4. The owner pauses the AI for everyone.
   const o = await device()

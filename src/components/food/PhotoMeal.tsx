@@ -1,3 +1,4 @@
+import { groupFrame } from '../../vision/food'
 /**
  * Meal photo → calorie estimate. The camera view frames the plate; on the friends' site, with AI consent, the
  * photo model names the foods and guesses grams. Calories and macros always come from the app's food table and
@@ -35,7 +36,7 @@ export function PhotoMeal({ date, onDone }: { date: string; onDone: () => void }
     setPhoto(image)
     setNeedsConsent(false)
     if (local) {
-      setLines(photoLines(local))
+      setLines(photoLines(groupFrame(local)))
       setNote(local.length ? 'On-device suggestions. Correct each food and standard serving before logging.' : 'No supported items found. Add foods below or retake in photo mode.')
       return
     }
